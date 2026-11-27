@@ -1,6 +1,6 @@
 # Maillet – Funktionen und Ideen-Pool
 
-> **Stand 2026-11-26:** Beschreibung der Ideen zum Click-Dummy (Problem, Nutzen, Kern, Erweiterungen). Ob und wann eine Idee kommt, steht in [../../PLAN.md](../../PLAN.md); die Kennzeichnung 🟢 🟡 🔵 unten ist die ursprüngliche Einordnung, nicht der Stand der App.
+> **Stand 2026-11-26:** Beschreibung der Ideen zum Click-Dummy (Problem, Nutzen, Kern, Erweiterungen). Ob und wann eine Idee kommt, steht in [../../ROADMAP.md](../../ROADMAP.md) und [../../IDEAS.md](../../IDEAS.md); die Kennzeichnung 🟢 🟡 🔵 unten ist die ursprüngliche Einordnung, nicht der Stand der App.
 
 Dieses Dokument sammelt die Funktionen, die bei der täglichen Mailarbeit helfen. Jede Funktion beginnt beim **Problem** aus dem Alltag, beschreibt den **Nutzen**, den **Kern** und mögliche **Erweiterungen**.
 

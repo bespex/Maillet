@@ -17,7 +17,7 @@ Maillet ist ein Fork von [OTP Scout](https://github.com/Skrrytch/OTP-Scout) und 
 
 Die OTP-spezifischen Teile (Regeln, Katalog, lokale API) bleiben vorerst erhalten, werden aber nicht mehr zentral. Ob sie ganz entfallen oder als optionales Modul weiterleben, ist offen.
 
-Was noch kommen soll, steht in [PLAN.md](PLAN.md).
+Was noch kommen soll, steht in [ROADMAP.md](ROADMAP.md), [TODO.md](TODO.md) und [IDEAS.md](IDEAS.md).
 
 ## Hinweis zum Regelkatalog
 

@@ -1,6 +1,6 @@
 # Maillet – Design-Konzept
 
-> **Stand 2026-11-26:** das ursprüngliche Design-Konzept. Gebaut ist, was README und `docs/` beschreiben; was noch kommen soll, steht in [PLAN.md](PLAN.md). Abschnitt 5.9 (Themes) beschreibt den aktuellen Stand.
+> **Stand 2026-11-26:** das ursprüngliche Design-Konzept. Gebaut ist, was README und `docs/` beschreiben; was noch kommen soll, steht in [ROADMAP.md](ROADMAP.md), [TODO.md](TODO.md) und [IDEAS.md](IDEAS.md). Abschnitt 5.9 (Themes) beschreibt den aktuellen Stand.
 
 Maillet überwacht Postfächer und zeigt Mails so, wie man sie wirklich braucht: als fokussierte Karten statt endloser Listen. Es sitzt im System-Tray, meldet sich nur, wenn es etwas zu tun gibt, und läuft auf GNOME, KDE, Cinnamon, XFCE und anderen Desktops.
 
