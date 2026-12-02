@@ -1,12 +1,12 @@
 # Maillet – Aktionen an Mails
 
-Konzept für eine flexible Werkzeugleiste pro Mail. Ergänzt das [Bedienkonzept](Bedienkonzept.md), Abschnitt 5. Wie es aussieht, zeigt [aktionen.html](aktionen.html).
+Konzept für eine flexible Werkzeugleiste pro Mail. Ergänzt das [Bedienkonzept](Bedienkonzept.md), Abschnitt 5.
 
 ---
 
 ## 1. Ausgangslage
 
-Die Zahl der Aktionen wächst: Anpinnen, Erledigt, Gelesen, Noise, Aufgabe, Info, Löschen. Bald kommen Später, Antworten und KI-Vorschläge dazu. Die Werkzeugleiste der Karte hat aber nur wenige Plätze, und Nutzer arbeiten verschieden:
+Die Zahl der Aktionen wächst: Anpinnen, Erledigt, Gelesen, Noise, Aufgabe, Info, Löschen. Bald kommt Antworten dazu. Die Werkzeugleiste der Karte hat aber nur wenige Plätze, und Nutzer arbeiten verschieden:
 
 - **Durchgangsstation:** Jede Mail verlässt den Eingang (archivieren, ablegen, löschen). „Gelesen“ braucht hier niemand.
 - **Lager:** Mails bleiben im Eingang, gelesen oder ungelesen. Ablegen ist selten.
@@ -23,7 +23,7 @@ Aktionen unterscheiden sich darin, **was mit der Mail passiert**. Das ordnet die
 |---|---|---|
 | **Ausgänge** | Die Mail verlässt den Eingang. | Erledigt, Aufgabe, Ablegen (in eine Kategorie), Löschen |
 | **Markierungen** | Die Mail bleibt, ihr Zustand ändert sich. | Anpinnen, Gelesen/Ungelesen, Noise/Person |
-| **Werkzeuge** | Etwas Neues entsteht, die Mail bleibt. | Antworten, Später, KI (künftig) |
+| **Werkzeuge** | Etwas Neues entsteht, die Mail bleibt. | Antworten (künftig) |
 
 Die L-Form der Karte bekommt damit eine Bedeutung:
 
@@ -141,10 +141,9 @@ Englische Buchstaben, weil die Oberfläche englisch ist. Sie wirken auf die geö
 
 ---
 
-## 9. Später
+## 9. Möglicher Ausbau
 
-- **Ziehen:** Wird eine Karte gegriffen, erscheinen die Kategorien als Dock (Bedienkonzept 5.2).
-- **Vorschläge:** Maillet merkt sich, wohin Mails eines Absenders gehen, und zeigt die Kategorie gestrichelt als Vorschlag. Nach mehrfachem Übernehmen: „Immer so ablegen?“ als Regel.
+- **Vorschläge:** Maillet merkt sich, wohin Mails eines Absenders gehen, und zeigt die Kategorie als Vorschlag. Nach mehrfachem Übernehmen: „Immer so ablegen?“ als Regel.
 - **Kategorie-Ansicht:** Ein Eintrag in der Navigation zeigt die abgelegten Mails einer Kategorie.
 
 ---

@@ -17,7 +17,7 @@ Maillet is built in layers; dependencies only point downwards:
 - **Features:** mails arriving while Maillet runs go through the feature pipeline (`features::Feature`). A feature may ask for the full body; it is fetched once for all features. The OTP feature matches its rules and opens the code popup.
 - **Commands:** reading, marking and archiving use a second connection per account (the watcher sits in IDLE), kept for reuse for up to 4 minutes. *Erledigt* marks the mail as read and moves it to the `\Archive` folder, Gmail's `\All`, or a folder named *Archive*/*Archiv*. Deleting moves to `\Trash`.
 - **Microsoft 365:** `mail/graph.rs` offers the same operations through Microsoft Graph (device code sign-in, polling every minute, immutable ids mapped to numeric uids). `Commands` and the watcher pass Graph accounts on to it; the app does not distinguish. User guide: [docs/outlook.md](docs/outlook.md). `cargo test graph` runs it against a fake Graph server.
-- **Tray:** the number of unread mails is drawn into the icon; a left click opens the window at the icon. Built on StatusNotifierItem directly, because libappindicator does not report left clicks. On X11 the window activates itself like a pager would (`_NET_ACTIVE_WINDOW`), otherwise focus-stealing prevention keeps it unfocused.
+- **Tray:** the number of unread mails is drawn into the icon; a left click opens the window at the icon. Built on StatusNotifierItem directly, because libappindicator does not report left clicks. On X11 the window activates itself like a pager would (`_NET_ACTIVE_WINDOW`), otherwise focus-stealing prevention keeps it unfocused. The click delivers the screen coordinates of the icon, so on X11 the window opens at the icon whether the panel is at the top or bottom (tested on Cinnamon/X11, 2026-11-11; KDE and GNOME still to test); under Wayland the compositor places it.
 - Bodies are decoded with `mail-parser` (multipart, quoted-printable, base64, charsets); cut-off MIME parts of the preview are closed before parsing.
 
 ## Translations
@@ -92,17 +92,39 @@ The demo data and the scenario for each image are in `mock-tauri.js`; size and p
 ## Architecture
 
 ```
-dist/                — Settings, popup and about pages (HTML/CSS/JS, no build step)
+dist/                  — Windows (HTML/CSS/JS, no build step)
+├── app.html           — the Maillet window (inbox, tasks, mailboxes)
+├── index.html         — settings
+├── code.html          — code popup
+├── about.html         — about
+├── i18n/              — translations, shared with the backend
+├── kit/               — shared be spex kit (look.js, look-early.js apply it)
 src-tauri/src/
-├── main.rs          — App setup, tray menu, IPC commands, popup, reconnect loop
-├── config.rs        — JSON config, keyring storage, legacy migration
-├── rule_store.rs    — rules.json, account tags, migration from config.json
-├── rules.rs         — Rule model and matching (sender, subject, code, link)
-├── imap.rs          — IMAP IDLE loop, SSL/STARTTLS, two-stage fetch, MIME parsing, delete
-├── api.rs           — Local HTTP API
-├── status.rs        — Per-account connection status
-├── log.rs           — In-memory log of checked mails and connection events (Log tab)
-└── html.rs          — HTML-to-text conversion
+├── main.rs            — entry point
+├── app/               — state, Tauri commands, watcher tasks
+│   ├── tray.rs        — tray icon and menu (StatusNotifierItem via ksni)
+│   ├── windows.rs     — Maillet window, settings, about, code popup
+│   ├── shortcut.rs    — global shortcut (X11)
+│   ├── attachments.rs — view and save attachments
+│   └── updates.rs     — AppImage updates
+├── features/          — look at new mails, attach findings
+│   ├── notify.rs      — desktop notifications for mails from people
+│   └── otp/           — one-time codes and login links
+│       ├── rules.rs, rule_store.rs — rule model, matching, rules.json
+│       ├── catalog.rs — rule catalog from GitHub, with local cache
+│       ├── suggest.rs — rule suggested from an open mail
+│       ├── api.rs     — local HTTP API
+│       └── popup.rs   — code popup window
+├── mail/              — mail core
+│   ├── imap.rs        — IMAP: watcher (IDLE) and command connection
+│   ├── graph.rs       — Microsoft 365 / Outlook.com via Graph
+│   ├── store.rs       — the mails of all accounts
+│   ├── model.rs, parse.rs — mail model, MIME parsing
+│   ├── sanitize.rs    — makes mail HTML safe to show
+│   └── classify.rs    — person/bulk detection and the user's corrections
+└── base/              — configuration, keyring, log, status
+    ├── config.rs, migrate.rs, status.rs, log.rs
+    └── i18n.rs, notify.rs, open.rs, html.rs
 ```
 
 | Component | Technology |
@@ -130,3 +152,8 @@ A rule needs a sender or a subject. Each account checks the rules tagged with it
 ## Local HTTP API
 
 Endpoints, token handling and a Tampermonkey example: [docs/api.md](docs/api.md). The server is in `src-tauri/src/api.rs`.
+
+## Look (be spex kit)
+
+Colour theme and style come from the shared be spex kit (`dist/kit`, fetched with `tools/update-kit.sh <tag>`): colour theme and style are chosen separately, as in every be spex app. They are picked in the settings under *Theme*. While the settings window is open the main window stays open so the choice is visible at once; closing the settings gives the focus back. The choice is stored as `appearance` in `config.json`, and all windows follow immediately (`dist/look.js`). Without a choice Maillet follows the system's light/dark setting (`auto`). Maillet offers the style axes shape, outline and bars. An earlier light/dark choice is carried over once (paper/graphite).
+

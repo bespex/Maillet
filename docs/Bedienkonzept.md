@@ -1,0 +1,226 @@
+# Maillet – Bedienkonzept
+
+> **Stand 2026-12-02:** bereinigt nach den Entscheidungen vom selben Tag (Themen, Wissen, Ablage, Zustandskarten, KI, Fokus, Triage und weitere Ideen sind verworfen, siehe [IDEAS.md](../IDEAS.md)). Tasten und Reiter entsprechen der App.
+
+Dieses Dokument beschreibt, **wie** Maillet bedient wird: die Grundhaltung, das mentale Modell und die Regeln, nach denen jede Funktion gestaltet wird. Welche Funktionen es gibt oder geben könnte, steht in [ROADMAP.md](../ROADMAP.md) und [IDEAS.md](../IDEAS.md).
+
+---
+
+## 1. Zielbild
+
+> **Maillet macht aus dem Posteingang eine Durchgangsstation.** Jede Mail wird einmal angesehen, bekommt mit einer Geste ihren Platz und verlässt den Eingang wieder.
+
+Klassische Mailprogramme sind Lager: Mails bleiben liegen, werden gelesen, wieder gelesen, irgendwann vergessen. Maillet ist eine **Sortierstation**: Es sieht, was hereinkommt, und lässt den Menschen mit einem Klick entscheiden.
+
+Maillet ist bewusst **kein vollständiger Mail-Client mit allem**. Es ist schlank, sitzt im Tray und kümmert sich um das, was im Alltag Zeit kostet: Sichten und Entscheiden.
+
+---
+
+## 2. Leitprinzipien
+
+| # | Prinzip | Bedeutet in der Praxis |
+|---|---|---|
+| 1 | **Durchgangsstation statt Lager** | Ziel ist ein leerer Eingang. Jede Mail hat einen Ausgang. |
+| 2 | **Wenige Verben, überall gleich** | Dieselbe Taste tut in jeder Ansicht dasselbe. |
+| 3 | **Vorschlagen, nicht bevormunden** | Maillet schlägt vor. Ausgeführt wird erst nach einem Klick, außer der Nutzer hat selbst eine Regel angelegt. |
+| 4 | **Rückgängig statt Nachfragen** | Keine „Sind Sie sicher?“-Dialoge. Jede Aktion lässt sich zurücknehmen (`Strg+Z`). |
+| 5 | **Ruhe als Standard** | Nur Menschen und Codes dürfen stören. Alles andere wartet still. |
+| 6 | **Klick und Taste** | Anfänger klicken, Geübte tippen. |
+| 7 | **Schrittweise Tiefe** | Der erste Tag braucht kein Handbuch. Regeln und Kürzel entdeckt man, wenn man sie braucht. |
+| 8 | **Lokal und privat** | Keine Cloud-Dienste außer den eigenen Mailservern, keine Bilder aus dem Netz, keine Telemetrie. |
+| 9 | **Fluss und Bestand trennen** | Was erscheint, um abgearbeitet zu werden, lebt woanders als das, was dauerhaft da ist. |
+| 10 | **Einfach bleiben** | Aufgaben sind Mails in Ordnern auf dem Server, ohne Fristen und Planung. Maillet baut kein Projektmanagement nach. |
+
+---
+
+## 3. Mentales Modell
+
+### 3.1 Der Fluss einer Mail
+
+```
+            ┌───────────────────────────────────────────────┐
+            │                  EINGANG                       │
+            │  automatisch vorsortiert: Menschen · Maschinen │
+            │  · Rauschen, Codes als betonte Karte           │
+            └───────────────────────┬───────────────────────┘
+                                    │  sichten
+                                    ▼
+          ┌──────────────── eine Entscheidung ────────────────┐
+          │                                                   │
+   ┌──────┴──────┐                ┌─────────────┐     ┌───────┴──────┐
+   │  TUN        │                │  ABLEGEN    │     │  ERLEDIGT    │
+   │  → Aufgabe  │                │  → Ordner   │     │  → Archiv    │
+   └─────────────┘                └─────────────┘     └──────────────┘
+
+   Nebenweg:  📌 Anpinnen (bleibt griffbereit)
+```
+
+Die Verbindung zur Mail bleibt immer erhalten: Eine Aufgabe ist die Mail selbst in einem Ordner auf dem Server.
+
+### 3.2 Begriffe
+
+| Begriff | Bedeutung |
+|---|---|
+| **Konto** | Ein Postfach (IMAP oder Outlook/Graph). |
+| **Gruppe** | Automatische Grobeinteilung jeder Mail: *Menschen*, *Maschinen*, *Rauschen*. Steuert Aufmerksamkeit. |
+| **Regel** | Erkennt Codes und Login-Links, später auch Gruppen. Entsteht aus dem Katalog oder aus einer geöffneten Mail. |
+| **Aufgabe** | Eine Mail in einem Aufgaben-Ordner auf dem Server (*Offen, In Arbeit, Erledigt*). |
+| **Ablegen** | Die Mail in einen Ordner auf dem Server verschieben. |
+| **Anpinnen** | Die Mail bleibt sichtbar, unabhängig vom Eingang. |
+| **Fluss** | Alles, was erscheint, um abgearbeitet zu werden und wieder zu verschwinden. |
+| **Bestand** | Alles, was dauerhaft sichtbar bleibt (Angepinntes, Konten). |
+
+### 3.3 Fluss und Bestand
+
+| | **Fluss** | **Bestand** |
+|---|---|---|
+| Zweck | erscheint, um abgearbeitet zu werden | bleibt, um nachzuschlagen |
+| Beispiele | neue Mails, Rauschen, Codes | Angepinntes |
+| Zielzustand | **leer** | **stabil** |
+| Zähler | ja: Badge, „Ziel: 0“ | nein: erzeugt keinen Druck |
+
+Was dauerhaft gebraucht wird, steht nicht zwischen dem, was abgearbeitet werden soll.
+
+---
+
+## 4. Oberfläche
+
+### 4.1 Ebenen
+
+Jede tiefere Ebene ist einen Klick entfernt, und `Esc` führt immer eine Ebene zurück.
+
+| Ebene | Wann | Inhalt |
+|---|---|---|
+| **1. Tray-Icon** | immer | Zustand auf einen Blick: neutral, neue Mail (Zahl), Verbindungsproblem. |
+| **2. Desktop-Benachrichtigung** | bei Ereignis | Absender, Betreff und Aktionen. |
+| **3. Maillet-Fenster** | Klick aufs Icon | Ein Fenster mit den Reitern *Eingang · Aufgaben · Postfächer*. |
+| **4. Mail-Ansicht** | Klick auf eine Mail | Lesen und Entscheiden. `Esc` führt zurück. |
+
+### 4.2 Reiter
+
+| Reiter | Frage, die er beantwortet | Darstellung |
+|---|---|---|
+| **Eingang** | Was ist neu, was ist wichtig? | Karten; Codes als betonte Karte im Raster, Rauschen als Liste darunter. |
+| **Aufgaben** | Was ist zu tun? | Kanban mit *Offen, In Arbeit, Erledigt*. |
+| **Postfächer** | Wie geht es meinen Konten? | Ein Reiter je Konto. |
+
+Listen gibt es nur, wo gesucht wird. Überall sonst zeigt Maillet Karten, weil Karten zum Entscheiden einladen und Listen zum Scrollen.
+
+### 4.3 Fensterform
+
+Maillet öffnet als **Popup am Tray-Icon** oder als **Seitenleiste** (Einstellungen → General → Open as). Das Fenster passt seine Höhe an und liest breit; die Etappen stehen in [ROADMAP.md](../ROADMAP.md) (P2).
+
+Jedes Bedienelement richtet sich nach der **Fensterbreite**, nicht nach der Bildschirmbreite. Auch als kleines Popup bleibt Maillet voll nutzbar: Es scrollt mehr, verliert aber keine Funktion.
+
+---
+
+## 5. Interaktion
+
+### 5.1 Die Verben
+
+Alle Bearbeitung läuft über dieselben Aktionen. Sie sind überall gleich benannt und haben dieselbe Taste.
+
+| Taste | Aktion | Wirkung |
+|---|---|---|
+| `E` | **Erledigt** | Archiviert auf dem Server. |
+| `T` | **Aufgabe** | Macht aus der Mail eine Aufgabe. |
+| `F` | **Ablegen** | Ordnerwahl; `1`–`9` wählen ein Ziel direkt (Einstellungen → Actions). |
+| `P` | **Anpinnen** | Umschalten. |
+| `U` | **Gelesen / ungelesen** | Umschalten. |
+| `N` | **Rauschen / Mensch** | Schaltet den Absender zwischen Rauschen und Mensch um. |
+| `Entf` | **Löschen** | Löscht die Mail. |
+| `Z` / `Strg+Z` | **Rückgängig** | Nimmt die letzte Aktion zurück. |
+
+Dazu: `Strg+1` bis `Strg+3` und `Strg+Tab` wechseln die Reiter, die Pfeiltasten bewegen den Fokus zwischen Karten, `Enter` öffnet, `Esc` schließt die oberste Ebene.
+
+### 5.2 Zwei Wege zu jeder Aktion
+
+1. **Klick:** Schnellaktionen erscheinen beim Überfahren einer Karte. In der Mail-Ansicht stehen sie als beschriftete Knöpfe.
+2. **Taste:** Die Buchstaben wirken auf die gerade geöffnete oder fokussierte Mail.
+
+### 5.3 Vorschläge
+
+- Vorschläge sind sichtbar von Zuständen unterschieden.
+- Ein Klick übernimmt den Vorschlag, Ignorieren kostet nichts.
+- Jeder Vorschlag kann sagen, **warum**.
+
+### 5.4 Rückmeldung und Rückgängig
+
+- Jede Aktion bestätigt sich mit einer kurzen Meldung, z. B. „Erledigt – liegt im Archiv des Servers“.
+- Die Meldung trägt **Rückgängig**.
+- Bestätigungsdialoge gibt es nur bei Aktionen, die sich nicht zurücknehmen lassen.
+
+### 5.5 Bewegung und Leerzustände
+
+Animationen sind kurz und zeigen, **wohin** etwas gegangen ist. Wer reduzierte Bewegung eingestellt hat, bekommt Überblendungen. Ein leerer Bereich ist ein Erfolg, kein Fehler: Leerzustände sind freundlich und ruhig.
+
+---
+
+## 6. Aufmerksamkeit
+
+### 6.1 Drei Lautstärken
+
+| Stufe | Wer | Was passiert |
+|---|---|---|
+| **Laut** | Menschen, Codes (OTP) | Desktop-Benachrichtigung, Zahl am Tray-Icon |
+| **Leise** | Maschinen (Systeme, Bestellungen, Tickets) | Keine Benachrichtigung, zählt im Popup |
+| **Stumm** | Rauschen (Newsletter, Werbung) | Gedämpft dargestellt, zählt nirgends mit |
+
+### 6.2 Tray-Icon
+
+| Zustand | Darstellung |
+|---|---|
+| Alles ruhig | schlichtes Symbol |
+| Neue Mail | Symbol mit Zahl |
+| Frischer Code | Symbol mit Akzent, solange der Code gilt |
+| Verbindung gestört | Symbol mit Warnpunkt, Ursache im Popup |
+
+---
+
+## 7. Gestaltung
+
+| Thema | Richtlinie |
+|---|---|
+| **Formen** | Karten mit großzügigen Rundungen, weiche Schatten, klare Flächen. |
+| **Farbe** | Neutraler Grund, eine Akzentfarbe für Aktionen. Warnfarben nur für Fehler. Farbthema und Stil kommen aus dem gemeinsamen be spex kit. |
+| **Typografie** | Systemschrift. Lesetext in der Mail-Ansicht größer mit großzügiger Zeilenhöhe, Breite begrenzt auf ≈ 65 Zeichen. |
+| **Absender** | Initialen in Kreisen, Farbe aus dem Namen errechnet. Keine Bilder aus dem Netz. |
+| **Hell/Dunkel** | Folgt dem System. |
+| **Zugänglichkeit** | Alle Aktionen per Tastatur, sichtbarer Fokus, Kontraste nach WCAG AA, Bewegung abschaltbar. |
+
+---
+
+## 8. Plattform-Leitplanken
+
+Maillet läuft auf GNOME, KDE Plasma, Cinnamon, XFCE und weiteren Desktops und nutzt dafür nur Standards:
+
+| Bereich | Standard | Hinweis |
+|---|---|---|
+| Tray | StatusNotifierItem / AppIndicator | GNOME braucht die Erweiterung *AppIndicator*. Fehlt sie, startet Maillet mit Fenster und Hinweis. |
+| Benachrichtigungen | freedesktop Notifications mit Aktionen | überall verfügbar |
+| Passwörter | Secret Service | GNOME Keyring, KWallet |
+| Autostart | XDG Autostart | überall |
+
+---
+
+## 9. Datenschutz und Sicherheit
+
+Das ist ein Kernversprechen, nicht Beiwerk. Die Punkte sind Vorgaben für jede Funktion.
+
+- **Keine Remote-Inhalte** in Mails. Bilder und Tracker werden blockiert, einzeln freigebbar pro Absender.
+- **Keine Avatare aus dem Netz.** Gravatar oder Favicons würden Absender und Nutzer verraten. Sendermarken sind lokal erzeugt.
+- **HTML-Mails** laufen in einer isolierten Ansicht ohne Skript, ohne Netzzugriff, ohne Zugriff auf die App.
+- **Links** werden vor dem Öffnen angezeigt (Ziel-Domain sichtbar). Tracking-Parameter werden entfernt.
+- **Passwörter** nur im Keyring, nie in Klartext-Dateien.
+- **Telemetrie:** keine.
+
+---
+
+## 10. Bewusst nicht
+
+- **Kein Ordnerbaum im Eingang.** Ordner gibt es nur als Ziele beim Ablegen.
+- **Keine Label-Flut.**
+- **Keine KI als Voraussetzung.** Die Grundfunktionen laufen über Regeln und Muster.
+- **Kein Mischen von Fluss und Bestand.**
+- **Kein Ersatz für Kalender oder Projektmanagement.** Maillet übergibt an solche Werkzeuge, statt sie nachzubauen.
+- **Keine Punkte, Ranglisten oder Streaks.** Maillet soll entlasten, nicht antreiben.
