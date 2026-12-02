@@ -793,24 +793,57 @@ fn test_rule(rule: rules::DetectionRule, from: String, subject: String, body: St
     rules::test_rule(&rule, &from, &subject, &body).map_err(err)
 }
 
+/// The mail text as detection sees it: decoded from the raw mail kept under
+/// `key`, else the text of the reader (if the mail already left the cache).
+fn detection_body(cache: &attachments::AttachmentCache, key: &str, text: String) -> rules::MailBody {
+    cache.body(key).unwrap_or(rules::MailBody { text, html: String::new() })
+}
+
 /// A code rule suggested from an open mail; `code` is the candidate the user chose.
 /// The rule is checked by the account the mail came from and gets a name no other rule uses.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 fn suggest_code_rule(
     state: State<AppState>,
+    cache: State<attachments::AttachmentCache>,
     account_id: String,
+    key: String,
     from: String,
     from_name: String,
     subject: String,
     text: String,
     code: Option<String>,
 ) -> Option<suggest::RuleSuggestion> {
-    let mut s = suggest::suggest_rule(&from, &from_name, &subject, &text, code.as_deref())?;
+    let body = detection_body(&cache, &key, text);
+    let mut s = suggest::suggest_rule(&from, &from_name, &subject, &body.text, code.as_deref())?;
     let cfg = state.config.blocking_lock();
     let tag = cfg.accounts.iter().find(|a| a.id == account_id).map(|a| a.tag.clone());
     s.rule.tags = tag.into_iter().filter(|t| !t.is_empty()).collect();
     s.rule.label = rule_store::unique_label(&cfg.rules, &s.rule.label);
     Some(s)
+}
+
+/// Checks an unsaved rule against an open mail as detection would, and names
+/// the account's rule that would find something first.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+fn test_rule_on_mail(
+    state: State<AppState>,
+    cache: State<attachments::AttachmentCache>,
+    rule: rules::DetectionRule,
+    account_id: String,
+    key: String,
+    from: String,
+    subject: String,
+    text: String,
+) -> Result<suggest::MailCheck, String> {
+    let body = detection_body(&cache, &key, text);
+    let existing = {
+        let cfg = state.config.blocking_lock();
+        let tag = cfg.accounts.iter().find(|a| a.id == account_id).map(|a| a.tag.clone()).unwrap_or_default();
+        rule_store::rules_for(&cfg.rules, &tag)
+    };
+    suggest::check_on_mail(&rule, &existing, &from, &subject, &body).map_err(err)
 }
 
 #[tauri::command]
@@ -1156,7 +1189,7 @@ pub fn run() {
             list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, set_tray_people_only, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_pinned, make_task, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, list_account_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
             get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, restart_imap,
             get_status, get_log, clear_log,
-            get_rules, save_rule, delete_rule, move_rule, export_rules, preview_import, apply_import, test_rule, suggest_code_rule,
+            get_rules, save_rule, delete_rule, move_rule, export_rules, preview_import, apply_import, test_rule, suggest_code_rule, test_rule_on_mail,
             get_default_rules, get_catalog, get_api_settings, set_api_settings, regenerate_api_token,
             save_json_file, open_json_file, attachments::view_attachment, attachments::save_attachment, show_about, hide_window, window_ready, get_app_info,
             windows::pin_main, popup::get_last_code, popup::copy_code, popup::open_link, popup::hide_code_popup, popup::resize_code_popup,

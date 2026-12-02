@@ -15,10 +15,11 @@ use std::time::{Duration, SystemTime};
 use tauri::{async_runtime, AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::mail::model::MailContent;
+use crate::mail::model::{MailBody, MailContent};
 use crate::mail::parse;
 
-/// Raw mails kept for their attachments: the open one plus a few before it …
+/// Raw mails kept for their attachments and for checking a rule against the
+/// mail as detection sees it: the open one plus a few before it …
 const CACHE_SIZE: usize = 3;
 /// … as long as they need no more memory than this together. The open one always stays.
 const CACHE_BYTES: usize = 100 * 1024 * 1024;
@@ -35,9 +36,6 @@ impl AttachmentCache {
     /// Takes the raw mail out of `content` and gives it a key the reader passes back.
     pub fn keep(&self, mut content: MailContent) -> MailContent {
         let raw = std::mem::take(&mut content.raw);
-        if content.attachments.is_empty() {
-            return content;
-        }
         for a in &mut content.attachments {
             a.viewable = a.size <= VIEW_LIMIT;
         }
@@ -48,6 +46,12 @@ impl AttachmentCache {
             cache.pop_front();
         }
         content
+    }
+
+    /// The mail text as rule detection decodes it (not tidied for reading); `None` once it left the cache.
+    pub fn body(&self, key: &str) -> Option<MailBody> {
+        let cache = self.0.lock().unwrap();
+        cache.iter().find(|(k, _)| k == key).map(|(_, raw)| parse::parse_body(raw))
     }
 
     fn get(&self, key: &str, index: usize) -> Result<(String, Vec<u8>), String> {

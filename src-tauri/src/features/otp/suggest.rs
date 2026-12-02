@@ -6,7 +6,7 @@ use serde::Serialize;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-use super::rules::{DetectionRule, RuleKind, CODE_PLACEHOLDER};
+use super::rules::{CompiledRules, DetectionRule, MailBody, MatchTrace, RuleKind, CODE_PLACEHOLDER};
 
 /// Words that announce a code, in the languages of the catalog.
 const CODE_WORDS: &[&str] = &[
@@ -31,6 +31,28 @@ pub struct RuleSuggestion {
     /// The code the rule was built for.
     pub code: String,
     pub rule: DetectionRule,
+}
+
+/// A new rule checked against a mail, together with the rule that would get
+/// there first: the new rule is added at the end, and the first rule that finds
+/// something wins.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct MailCheck {
+    pub trace: MatchTrace,
+    /// The first of the account's rules that already finds a code or link in this mail.
+    pub earlier: Option<MatchTrace>,
+}
+
+/// Checks `rule` against the mail and looks for an earlier hit among `existing`,
+/// the rules the account checks, in their order.
+pub fn check_on_mail(rule: &DetectionRule, existing: &[DetectionRule], from: &str, subject: &str, body: &MailBody) -> anyhow::Result<MailCheck> {
+    let trace = super::rules::CompiledRule::compile(rule)?.trace(from, subject, Some(body));
+    let earlier = CompiledRules::compile(existing)
+        .rules
+        .iter()
+        .map(|r| r.trace(from, subject, Some(body)))
+        .find(|t| t.value.is_some());
+    Ok(MailCheck { trace, earlier })
 }
 
 /// Possible codes in subject and text, most likely first: tokens of 4–12
@@ -349,6 +371,21 @@ mod tests {
         let c = code_candidates("Sign in", &text);
         assert_eq!(c[0], "482913");
         assert!(t.elapsed() < std::time::Duration::from_secs(2), "{:?}", t.elapsed());
+    }
+
+    #[test]
+    fn check_on_mail_reports_earlier_rule() {
+        let body = MailBody { text: GITHUB.into(), html: String::new() };
+        let s = suggest_rule("noreply@github.com", "GitHub", "[GitHub] Please verify your device", GITHUB, None).unwrap();
+        let generic = DetectionRule { id: "g".into(), label: "Any 4 digits".into(), sender: "*@github.com".into(), subject: String::new(), code_pattern: "[0-9]{4}".into(), ..DetectionRule::default() };
+        let off = DetectionRule { id: "o".into(), enabled: false, ..generic.clone() };
+        let other = DetectionRule { id: "x".into(), sender: "*@gitlab.com".into(), ..generic.clone() };
+        let c = check_on_mail(&s.rule, &[off.clone(), other.clone(), generic], "noreply@github.com", "[GitHub] Please verify your device", &body).unwrap();
+        assert_eq!(c.trace.value.as_deref(), Some("482913"));
+        let e = c.earlier.unwrap();
+        assert_eq!((e.rule_id.as_str(), e.value.as_deref()), ("g", Some("2026")));
+        let c = check_on_mail(&s.rule, &[off, other], "noreply@github.com", "[GitHub] Please verify your device", &body).unwrap();
+        assert_eq!(c.earlier, None);
     }
 
     #[test]

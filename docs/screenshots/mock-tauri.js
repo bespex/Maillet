@@ -106,6 +106,7 @@
     get_api_settings: () => ({ token: 'demo-token', config: { enabled: false, port: 6870, allowed_links: [] }, status: { state: 'off', message: '' } }),
     get_app_info: () => ({ name: 'Maillet', tagline: 'your one-time password helper', version: '0.4.0' }),
     test_rule: testRule,
+    test_rule_on_mail: args => ({ trace: testRule({ ...args, body: args.text }), earlier: window.__DEMO_EARLIER__ || null }),
     suggest_code_rule: ({ code }) => ({
       candidates: ['517 204', '88C-41X', '2026'], code: code || '517 204',
       rule: rule('', 'Acme Cloud', ['gmail'], { sender: '*@acme-cloud.example', subject: 'Your Acme Cloud sign-in code', body: 'Your code: {code}', code_pattern: '[0-9]{3}\\s?[0-9]{3}' }),
