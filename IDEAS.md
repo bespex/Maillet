@@ -2,70 +2,45 @@
 
 <!-- Entwürfe. Nicht ohne ausdrückliche Freigabe umsetzen. -->
 
-Die Ideen mit Kennung (A1 …) sind in `docs/Design/Funktionen.md` ausführlich beschrieben (Problem, Nutzen, Kern, Erweiterungen); dort stehen auch die Bedienregeln aus `docs/Design/Bedienkonzept.md`.
+Die Bedienregeln, denen jede Idee folgen muss, stehen in `docs/Bedienkonzept.md`. Verworfen (2026-12-02): Termin aus Mail, Wisch-Gesten, Themen, Wissen, Zustandskarten, KI-Assistenz, Anbindungen, lokale Ablage, Triage-Modus, Fokus-Modus und Briefings, Smart-Karten, Spickzettel, Konversationen, Newsletter-Zentrale, verfallende Anzeigen, Aufgabenausbau (Fristen, Teilaufgaben), „Später“, Windows- und macOS-Builds.
 
-## Suche auf dem Server
-IMAP `SEARCH` und Microsoft Graph, sobald die Suche über die geladenen Mails (P3 der Roadmap) steht.
+## Suche (F1)
+Eine Suchseite für alles (`Strg+F`, Esc zurück), erst über die geladenen Mails (P3 der Roadmap), danach als Suche auf dem Server (IMAP `SEARCH`, Microsoft Graph).
+- Filter wie `von:`, `konto:`, `hat:anhang`, `vor:30d`.
+- Gespeicherte Suchen für immer wiederkehrende Fragen.
+- Unscharfe Erinnerung: „PDF von Nordwind im Oktober“ wird zu `von:nordwind hat:anhang zeit:2026-10`.
 
 ## A1 Gruppen vervollständigen
-Neben Menschen und Rauschen auch Maschinen; Korrektur mit einer Taste wird als Regel gelernt; Zuordnung mit sichtbarer Erklärung „Warum hier?“ (DESIGN.md 5.2).
+Jede Mail bekommt automatisch eine Gruppe: Menschen, Maschinen oder Rauschen. Erkennung über Header (`List-Unsubscribe`, `Precedence: bulk`, `Auto-Submitted`, `noreply`-Absender), bekannte Kontakte und frühere Antworten. Heute gibt es Menschen und Rauschen; neu wären Maschinen und das Lernen aus der Korrektur mit einer Taste („Ist ein Mensch“, gilt künftig für den Absender), dazu die Anzeige „Warum hier?“.
+- Direkt vs. CC: Mails, in denen ich nur in CC stehe, gedämpft zeigen.
+- VIP-Absender: immer laut.
+- Erstkontakt-Hinweis: Absender, die zum ersten Mal schreiben, markieren (schützt auch vor Phishing).
 
-## A2 Regeln für Gruppen und Ablage
-Regeln, die beim Zuordnen entstehen („Immer: @bahn.example → Reisen?“).
+## A2 Regeln für Gruppen
+Regeln, die beim Sortieren entstehen: Nach „Mail → Rauschen“ fragt Maillet „Immer: @bahn.example → Rauschen?“, ein Klick legt die Regel an und wendet sie auf vorhandene Mails an. Bedingungen: Absender, Domain, Empfänger, Betreff, Mailingliste (`List-Id`), Anhang. Aktionen: Gruppe ändern, Lautstärke ändern, anpinnen.
+- Vorschau beim Anlegen: „Diese Regel betrifft 23 vorhandene Mails“.
+- Weitere Aktionen: automatisch erledigt, automatisch Aufgabe (z. B. Jira „Dir zugewiesen“).
+- Regel-Pflege: Regeln, die nie greifen, zum Löschen vorschlagen; Widersprüche anzeigen.
+- Regeln aus Mustern vorschlagen („Du hast 5 Mails von diesem Absender zu Rauschen gezogen. Regel anlegen?“).
 
-## A3 Themen-Vorschläge
-Themen-Vorschläge auf der Karte, ein Klick übernimmt.
+## A4 Bündel für Maschinen-Mails
+Mails desselben Systems als eine Karte („Jira · 7 Updates“), aufgeklappt eine kompakte Liste, einzelne Mails lassen sich herausnehmen, *Erledigt* archiviert alle. Dazu eine Zusammenfassung aus dem Betreff („3 Tickets dir zugewiesen, 4 Kommentare“).
 
-## A4–A8 Bündel, Konversationen, Newsletter, Anzeigen
-A4 Bündel für Maschinen-Mails, A5 Konversationen, A6 Newsletter-Zentrale, A8 verfallende Anzeigen.
+## B7–B8 Notiz an der Mail, Anhänge sichern
+B7: private, lokale Notiz an der Mail („Habe Malte am Telefon gesagt, dass Punkt 2 geht“), auch in der Suche.
+B8: *Anhang sichern in …* mit Ordnerwahl; dazu ein Belege-Ordner, in den Rechnungs-PDFs automatisch nach `~/Belege/{Jahr}` gehen.
 
-## B1 Aufgabe ausbauen
-Frist erkennen, Teilaufgaben, „Warte auf“ mit Antwort-Erkennung, Nachfassen.
+## B9 Pin mit Ablauf
+„Angepinnt bis Freitag“ löst sich von selbst.
 
-## B2–B4 Wissen, Termin, Kontakt
-B2 Wissen aus Mail (Erkannt-Chips, Text markieren → Merken), B3 Termin, B4 Kontakt aus Signatur.
+## E1, E5 Benachrichtigungen
+Drei Lautstärken (laut: Menschen, Codes, VIPs; leise: Maschinen; stumm: Rauschen), einstellbar nach Absender, Ordner und Ruhezeiten. Aktionen an der Benachrichtigung (Öffnen, Erledigt, bei Codes Kopieren), damit sich viele Mails erledigen lassen, ohne Maillet zu öffnen.
 
-## B5–B11 Weitere Aktionen an der Mail
-B5 Delegieren, B6 Schnellantworten, B7 Notiz an der Mail, B8 Anhänge sichern, B11 Antwortschuld.
+## F2 Personen
+Klick auf einen Absender zeigt alles mit dieser Person: Mails, Aufgaben, letzte Antwort. Dazu Kontakt aus der Signatur (B4): Maillet erkennt die Signatur und schlägt vor „Kontakt anlegen: Name, Rolle, Firma, Telefon“.
 
-## B10 Später (Snooze)
-Lokal gespeichert, auch „wenn keine Antwort kommt“ (DESIGN.md 5.4).
-
-## C Ablage als lokales Mailkonto
-Ordner, Suche, Kopie oder Verschieben, Ablage-Regeln, Import, verschlüsselte Ablage.
-
-## D1–D2 Themen und Termine
-D1 Themen als Arbeitsraum, D2 Vor dem Termin.
-
-## E1–E6 Aufmerksamkeit
-E1 drei Lautstärken, E2 Fokus-Modus mit Zeitplan, E3 Morgen-Briefing, E4 Tagesabschluss, E5 Benachrichtigungen mit Aktionen (Öffnen, Erledigt, Kopieren), E6 Rückkehr nach Abwesenheit.
-
-## F1–F2 Suche und Personen
-F1 eine Suche für alles, F2 Personen.
-
-## G Triage-Modus
-Eine Mail nach der anderen, große Entscheidungsknöpfe, Bilanz am Ende (DESIGN.md 5.3).
-
-## H Anbindung
-Kalender (CalDAV), Kommandozeile, Dateimanager, Plugins.
-
-## I1–I4 Board
-I1 Board mit festen Plätzen, I2 Zustandskarten, I3 Smart-Karten, I4 Spickzettel.
-
-## J KI-Assistenz mit lokalem Modell
-J1 Prompt-Bibliothek, J2 Radar und Digest, J3 Bewertung, J4 Kurzfassungen, J5 Erkennung von Bitten, Fragen, Fristen, J6 KI als Regelbedingung, J7 Frag deine Mails, J8 Schreibhilfe, J9 Kontrolle und Datenschutz.
-
-## Mail-Stapel als Drilldown
-Mit Wisch-Gesten (DESIGN.md 4.2).
-
-## Benachrichtigungen konfigurierbar
-Nach Absender, Ordner, Ruhezeiten.
-
-## Tray-Menü mit ungelesenen Mails
-Je Konto.
+## I1 Board mit festen Plätzen
+Rechte Zone der Übersicht mit Karten, die immer an derselben Stelle stehen (Angepinnt, Konten); Karten verschieben, entfernen, hinzufügen. Board-Karten zählen nicht in Badges und Fortschritt. Dazu: auswählen, welche Board-Karten im Tray-Popup erscheinen.
 
 ## Akzentfarbe aus dem Desktop-Theme
 Die Akzentfarbe des Desktops übernehmen.
-
-## Weitere Pakete
-Flatpak, `.rpm`; Builds für Windows und macOS.

@@ -21,4 +21,4 @@ Was noch kommen soll, steht in [ROADMAP.md](ROADMAP.md), [TODO.md](TODO.md) und 
 
 ## Hinweis zum Regelkatalog
 
-Der Katalog (`catalog/`) liegt noch im Repository von OTP Scout. Maillet lädt ihn von dort. Eine eigene Katalog-Quelle folgt, sobald OTP-spezifische Funktionen entschieden sind.
+Der Katalog (`catalog/`) liegt in diesem Repository (`bespex/Maillet`). Maillet lädt ihn zur Laufzeit von dort und hält eine Kopie im Cache für den Fall, dass GitHub nicht erreichbar ist.
