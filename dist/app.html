@@ -181,6 +181,32 @@ h1{font-size:20px;margin:0;letter-spacing:-.02em}
 .float{position:fixed;z-index:60;background:var(--sx-surface);border:1px solid var(--sx-line);border-radius:var(--sx-radius-l);box-shadow:var(--shadow-lg);padding:6px;animation:pop .12s ease}
 .picker{width:240px}
 .menu{min-width:200px}
+/* Regel-Fenster: schwebt über der geöffneten Mail, ohne sie zu sperren. */
+#rulePane{position:absolute;right:12px;bottom:calc(var(--sth) + 12px);width:min(340px,calc(100% - 24px));max-height:calc(100% - var(--toph) - var(--sth) - 24px);overflow:auto;background:var(--sx-surface);border:1px solid var(--sx-line);border-radius:var(--sx-radius-l);box-shadow:var(--shadow-lg);z-index:25;font-size:13px;animation:pop .15s ease}
+#rulePane[hidden]{display:none}
+.rp-head{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-bottom:1px solid var(--sx-line)}
+.rp-body{display:grid;gap:9px;padding:10px 12px}
+.rp-code{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rp-val{font:700 22px/1.1 var(--mono);letter-spacing:2px;color:var(--sx-ok)}
+.rp-val.none{font:600 13px var(--font);letter-spacing:0;color:var(--sx-danger)}
+.rp-cands{display:flex;gap:5px;flex-wrap:wrap}
+.rp-cands .chip{font-family:var(--mono);font-weight:500;padding:1px 8px}
+.rp-body label{display:grid;gap:3px;font-size:11.5px;color:var(--sx-ink-2)}
+.rp-body input{font:12.5px var(--mono);color:var(--sx-ink);background:var(--sx-surface);border:1px solid var(--sx-line);border-radius:7px;padding:5px 8px;min-width:0}
+.rp-body input.fail{border-color:var(--sx-danger)}
+.rp-body input[data-rf="label"]{font-family:var(--font)}
+.rp-trace{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:12px;border-radius:7px;padding:5px 8px;background:color-mix(in srgb,var(--sx-ok) 12%,transparent);color:var(--sx-ok)}
+.rp-trace.fail{background:color-mix(in srgb,var(--sx-danger) 10%,transparent);color:var(--sx-danger)}
+.rp-meta{font-size:11.5px;color:var(--sx-ink-3)}
+.rp-foot{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--sx-line)}
+.rp-foot .faint{font-size:11.5px;flex:1}
+/* Fundstelle der Regel (grün) und weitere Kandidaten (unterstrichen) in der Mail; im HTML-Rahmen als Inline-Stil. */
+mark.mx-hit{background:color-mix(in srgb,var(--sx-ok) 28%,transparent);color:inherit;border-radius:3px;transition:background .6s}
+mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(--sx-ok) 1.5px;text-underline-offset:3px;cursor:pointer}
+.cand-layer{position:absolute;inset:0;pointer-events:none}
+.cand-layer span{position:absolute;cursor:pointer;pointer-events:auto}
+#selRule{position:fixed;z-index:30;display:flex;align-items:center;gap:5px;padding:3px 9px;font-size:12px;border-radius:999px;border:1px solid var(--sx-line);background:var(--sx-surface);color:var(--sx-ink);box-shadow:var(--shadow-lg);cursor:pointer;animation:pop .12s ease}
+#selRule[hidden]{display:none}
 .pk-in{width:100%;border:1px solid var(--sx-line);border-radius:var(--sx-radius-m);padding:6px 9px;font:inherit;font-size:13px;margin-bottom:4px;outline:none;background:var(--sx-surface);color:var(--sx-ink)}
 .pk-in:focus{border-color:var(--sx-accent)}
 .pk-opt{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:var(--sx-radius-m);font-size:13px;cursor:pointer}
@@ -331,6 +357,8 @@ h1{font-size:20px;margin:0;letter-spacing:-.02em}
     <span class="st-hint" id="escHint"></span>
   </footer>
   <aside id="reader"></aside>
+  <div id="rulePane" hidden role="dialog"></div>
+  <button id="selRule" hidden data-act="ruleSel"></button>
   <div id="toasts"></div>
   <div id="statusPop"></div>
 </div>
@@ -803,6 +831,7 @@ function readerActs(m) {
       : `<button class="ib" data-act="read" data-id="${id}" title="${keyTip(t('card.read'), a)}">${ic('eye')}</button>`);
     if (a === 'delete') out.push(`<button class="ib" data-act="trash" data-id="${id}" title="${keyTip(t('card.delete'), a)}">${ic('trash')}</button>`);
   }
+  out.push(`<button class="ib" data-act="readerMore" data-id="${id}" title="${t('card.more')}">${ic('more')}</button>`);
   return out.join('');
 }
 function fileSize(n) {
@@ -817,6 +846,7 @@ const attChip = a => `<span class="att"><button class="att-name" data-act="${a.v
   <button class="ib sm" data-act="attSave" data-i="${a.index}" title="${t('att.save')} – ${t('att.save_tip')}">${ic('download', 'sm')}</button></span>`;
 function renderReader() {
   const r = $('#reader'), m = S.open;
+  if (S.rule && (!m || m.id !== S.rule.mailId)) closeRulePane();
   r.classList.toggle('show', !!m);
   if (!m) return;
   const c = S.content;
@@ -844,6 +874,8 @@ function renderReader() {
     </div></div>`;
   if (oldWrap) { r.querySelector('.html-wrap').replaceWith(oldWrap); watchFrame(oldWrap.querySelector('#mailframe')); }
   else if (c && c.html && S.htmlMode) showHtml(c.html);
+  ruleMarks();
+  updateSelRule();
 }
 /* ---- HTML-Mail: bereinigt (Backend) und zusätzlich in einem Rahmen ohne
    Skripte, mit strenger Content-Security-Policy. Bilder aus dem Netz nur auf Wunsch. ---- */
@@ -890,11 +922,12 @@ function wireFrame(frame) {
   if (!doc || !doc.body || doc.__wired || doc.location.href !== 'about:srcdoc') return;
   doc.__wired = true;
   if (S.loadImages) doc.querySelectorAll('img[data-remote-src]').forEach(img => { img.src = img.dataset.remoteSrc; });
-  const fit = () => { frame.style.height = Math.max(120, doc.documentElement.scrollHeight) + 'px'; placeLinks(frame, doc); };
+  const fit = () => { frame.style.height = Math.max(120, doc.documentElement.scrollHeight) + 'px'; placeLinks(frame, doc); placeCands(frame, doc); };
   fit();
   doc.querySelectorAll('img').forEach(img => img.addEventListener('load', fit));
   new ResizeObserver(fit).observe(doc.body);
   window.addEventListener('resize', fit);
+  ruleMarks();
 }
 function watchFrame(frame) {
   if (!frame.__watched) { frame.__watched = true; frame.addEventListener('load', () => wireFrame(frame)); }
@@ -1129,6 +1162,244 @@ function openMore(id, actions, anchor) {
   placeFloat(el, anchor);
   el.addEventListener('click', e => { e.stopPropagation(); const o = e.target.closest('[data-run]'); if (o) { closeFloat(); runAction(o.dataset.run, id, anchor); } });
 }
+// Weitere Aktionen im Lesebereich. Vorerst nur „Code-Regel anlegen…“.
+function openReaderMore(anchor) {
+  closeFloat();
+  const el = document.createElement('div');
+  el.className = 'float menu';
+  el.innerHTML = `<div class="pk-opt" data-run="ruleFromMail">${ic('key', 'sm')}${esc(t('reader.rule_from_mail'))}</div>`;
+  placeFloat(el, anchor);
+  el.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('[data-run]')) { closeFloat(); openRulePane(); } });
+}
+/* ---- Code-Regel aus der geöffneten Mail. Das Backend schlägt Code und Muster vor; jede Änderung
+   prüft die Regel an dieser Mail, Enter speichert sie (Rückgängig über den Toast). ---- */
+const RULE_FIELDS = ['label', 'sender', 'subject', 'body', 'code_pattern'];
+const RULE_STAGE = { sender: 'sender', subject: 'subject', body: 'body' };
+// ruleSeq zählt die Vorschlags-Anfragen: Nur die Antwort auf die letzte zählt (schnelle Klicks auf Kandidaten).
+let ruleTimer = 0, ruleSeq = 0;
+async function openRulePane(code) {
+  const m = S.open, c = S.content;
+  if (!m || m.task || m.folder) return;
+  if (!c || c.error) { toast(t('rule.wait'), true); return; }
+  const seq = ++ruleSeq;
+  try {
+    clearTimeout(markTimer);
+    const s = await invoke('suggest_code_rule', { accountId: m.account_id || '', from: m.from_addr || '', fromName: m.from_name || '', subject: m.subject || '', text: c.text || '', code: code || null });
+    if (seq !== ruleSeq || !S.open || S.open.id !== m.id) return;
+    // Beim Wechsel des Kandidaten behalten von Hand geänderte Felder ihren Wert; erst nach der Antwort
+    // gelesen, damit auch Eingaben während der Anfrage zählen.
+    const prev = S.rule && S.rule.mailId === m.id && !S.rule.none ? S.rule : null;
+    const touched = prev ? prev.touched : new Set();
+    if (s) touched.forEach(f => { s.rule[f] = prev.rule[f]; });
+    S.rule = s ? { mailId: m.id, candidates: s.candidates, code: s.code, rule: s.rule, trace: null, touched, testSeq: 0 } : { mailId: m.id, none: true };
+    renderRulePane();
+    if (s) ruleTest();
+  } catch (e) { toast(String(e), true); }
+}
+// Ein markierter Code, den die Kandidatensuche nicht kennt, steht als erster Chip.
+const ruleChips = R => R.candidates.includes(R.code) ? R.candidates : [R.code, ...R.candidates];
+// keepHit: Die Fundstelle bleibt nach dem Speichern noch kurz grün.
+function closeRulePane(keepHit) {
+  S.rule = null; ruleSeq++; clearTimeout(ruleTimer); const p = $('#rulePane'); p.hidden = true; p.innerHTML = '';
+  if (keepHit) { clearMarks('mx-cand'); clearTimeout(markTimer); markTimer = setTimeout(() => clearMarks(), 1800); } else clearMarks();
+}
+function renderRulePane() {
+  const p = $('#rulePane'), R = S.rule;
+  if (!R) { closeRulePane(); return; }
+  const field = (f, label) => `<label>${t(label)}<input data-rf="${f}" value="${esc(R.rule[f])}" spellcheck="false" placeholder="${t('rule.' + f + '_empty')}"></label>`;
+  p.innerHTML = `<div class="rp-head"><b class="grow">${t('rule.title')}</b><button class="ib sm" data-act="ruleClose" title="${t('rule.close')} (Esc)">${ic('x', 'sm')}</button></div>
+    ${R.none ? `<div class="rp-body"><span class="muted">${t('rule.no_candidate')}</span></div>` : `<div class="rp-body">
+      <div class="rp-code"><span class="rp-val" id="rpVal"></span>
+        ${R.candidates.length > 1 ? `<span class="rp-cands" title="${t('rule.candidates_tip')}">${ruleChips(R).map(x => `<button class="chip ${x === R.code ? 'on' : ''}" data-act="ruleCode" data-code="${esc(x)}">${esc(x)}</button>`).join('')}</span>` : ''}</div>
+      ${field('label', 'rule.label')}${field('sender', 'rule.sender')}${field('subject', 'rule.subject')}${field('body', 'rule.body')}${field('code_pattern', 'rule.code_pattern')}
+      <div class="rp-trace" id="rpTrace"></div>
+      <div class="rp-meta">${t('rule.meta', { account: esc(S.open ? S.open.account : '') })}</div>
+    </div>`}
+    <div class="rp-foot"><span class="faint" id="rpHint"></span><button class="btn" data-act="ruleClose">${t('rule.close')}</button>${R.none ? '' : `<button class="btn primary" id="rpSave" data-act="ruleSave" title="${t('rule.save')} (Enter)">${t('rule.save')}</button>`}</div>`;
+  p.hidden = false;
+  renderRuleResult();
+}
+// Nur Ergebnis und Feldfarben neu zeichnen: Die Eingabefelder behalten Fokus und Cursor.
+function renderRuleResult() {
+  const R = S.rule, tr = R && R.trace, val = $('#rpVal'), box = $('#rpTrace');
+  if (!val || !box) return;
+  const loose = ruleTooLoose(R.rule), nameless = !R.rule.label.trim();
+  $('#rpSave').disabled = loose || nameless;
+  $('#rpHint').textContent = nameless ? t('rule.name_missing') : loose ? t('rule.too_loose') : '';
+  ruleMarks();
+  if (!tr) { val.className = 'rp-val'; val.textContent = '…'; box.className = 'rp-trace'; box.textContent = ''; return; }
+  if (tr.error) { val.className = 'rp-val none'; val.textContent = t('rule.invalid'); box.className = 'rp-trace fail'; box.textContent = tr.error; return; }
+  const failed = tr.stages.find(x => !x.ok);
+  val.className = 'rp-val' + (tr.value ? '' : ' none');
+  val.textContent = tr.value || t('rule.not_found');
+  box.className = 'rp-trace' + (tr.value ? '' : ' fail');
+  box.innerHTML = tr.stages.map(x => `<span title="${esc(x.detail)}">${x.ok ? '✓' : '✗'} ${t('rule.stage_' + (RULE_STAGE[x.stage] || 'body'))}</span>`).join('')
+    + (failed ? `<span>${esc(failed.detail)}</span>` : '');
+  $('#rulePane').querySelectorAll('input[data-rf]').forEach(i => i.classList.toggle('fail', !!failed && RULE_STAGE[failed.stage] === i.dataset.rf));
+}
+// Ohne Absender und Betreff würde die Regel jede Mail prüfen; das lässt auch der Regeleditor nicht zu.
+const ruleTooLoose = r => !r.sender.trim() && !r.subject.trim();
+async function ruleTest() {
+  const R = S.rule, m = S.open, c = S.content;
+  if (!R || R.none || !m || !c) return;
+  const n = ++R.testSeq;
+  let trace;
+  try { trace = await invoke('test_rule', { rule: R.rule, from: m.from_addr || '', subject: m.subject || '', body: c.text || '' }); }
+  catch (e) { trace = { error: String(e) }; }
+  // Eine ältere Prüfung, die erst nach einer neueren antwortet, wird verworfen.
+  if (S.rule !== R || n !== R.testSeq) return;
+  R.trace = trace;
+  renderRuleResult();
+}
+document.addEventListener('input', e => {
+  const i = e.target.closest && e.target.closest('#rulePane input[data-rf]');
+  if (!i || !S.rule || S.rule.none || !RULE_FIELDS.includes(i.dataset.rf)) return;
+  S.rule.rule[i.dataset.rf] = i.value;
+  S.rule.touched.add(i.dataset.rf);
+  renderRuleResult();
+  clearTimeout(ruleTimer); ruleTimer = setTimeout(ruleTest, 150);
+});
+// Legt die Regel an und schließt das Fenster; die Mail bleibt offen. Rückgängig löscht sie wieder.
+async function ruleSave() {
+  const R = S.rule;
+  if (!R || R.none || R.saving || ruleTooLoose(R.rule) || !R.rule.label.trim()) return;
+  R.saving = true;
+  const rule = { ...R.rule, label: R.rule.label.trim(), id: '', enabled: true };
+  try {
+    const before = new Set((await invoke('get_rules')).map(r => r.id));
+    const after = await invoke('save_rule', { rule });
+    const saved = after.find(r => !before.has(r.id));
+    if (S.rule === R) closeRulePane(true);
+    toast(t('rule.saved', { name: rule.label }), false, saved && {
+      label: t('toast.undo'),
+      run: () => invoke('delete_rule', { id: saved.id }).then(() => toast(t('rule.removed', { name: rule.label }))).catch(e => toast(String(e), true)),
+    });
+  } catch (e) { R.saving = false; toast(String(e), true); }
+}
+/* ---- Code in der Mail: Fundstelle der Regel grün hinterlegen, die übrigen Kandidaten unterstreichen
+   (Klick wählt sie), markierter Text öffnet über einen Knopf das Regel-Fenster mit genau diesem Code.
+   Im HTML-Rahmen kommen Ereignisse nicht bei der Hauptseite an (siehe placeLinks): Die Markierung dort
+   wird abgefragt, Klicks auf Kandidaten gehen über unsichtbare Flächen in der Hauptseite. ---- */
+let markTimer = 0;
+const mailFrameDoc = () => { const f = document.getElementById('mailframe'); const d = f && f.contentDocument; return d && d.body && d.location.href === 'about:srcdoc' ? d : null; };
+// Orte, in denen markiert wird: Betreff und Mailtext (Textansicht) bzw. Body des Rahmens.
+function markRoots() {
+  const subj = $('#reader .rd-subj'), body = $('#reader .rd-body') || (mailFrameDoc() || {}).body;
+  return { subj, body };
+}
+function clearMarks(cls) {
+  const docs = [document, mailFrameDoc()].filter(Boolean);
+  for (const d of docs) d.querySelectorAll(cls ? `mark.${cls}` : 'mark.mx-hit, mark.mx-cand').forEach(mk => {
+    const parent = mk.parentNode; mk.replaceWith(...mk.childNodes); parent.normalize();
+  });
+  const f = document.getElementById('mailframe'); const d = mailFrameDoc();
+  if (f && d) placeCands(f, d);
+}
+// Markiert das nth-te Vorkommen von raw (Leerraum beliebig, auch geschütztes Leerzeichen) in root.
+function markText(root, raw, nth, cls, code) {
+  if (!root || !raw) return false;
+  const d = root.ownerDocument, walker = d.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: n => n.parentNode.closest('style,script,title,mark') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+  });
+  const nodes = []; let text = '';
+  for (let n; (n = walker.nextNode());) { nodes.push([n, text.length]); text += n.data; }
+  const re = new RegExp(raw.trim().split(/\s+/).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'gi');
+  const hits = [...text.matchAll(re)];
+  if (!hits.length) return false;
+  const h = hits[Math.min(nth, hits.length - 1)];
+  const at = pos => { let i = nodes.length - 1; while (i > 0 && nodes[i][1] > pos) i--; return [nodes[i][0], pos - nodes[i][1]]; };
+  const range = d.createRange();
+  range.setStart(...at(h.index));
+  range.setEnd(...at(h.index + h[0].length - 1)); range.setEnd(range.endContainer, range.endOffset + 1);
+  const mk = d.createElement('mark');
+  mk.className = cls;
+  if (d !== document) mk.style.cssText = cls === 'mx-hit' ? 'background:#bbf7d0;color:inherit;border-radius:3px' : 'background:none;color:inherit;text-decoration:underline dotted #16a34a 1.5px;text-underline-offset:3px';
+  if (cls === 'mx-cand') { mk.dataset.act = 'ruleCode'; mk.dataset.code = code; mk.title = t('rule.candidates_tip'); }
+  mk.appendChild(range.extractContents());
+  range.insertNode(mk);
+  return true;
+}
+// Zeichnet die Markierungen für das offene Regel-Fenster neu.
+function ruleMarks() {
+  const R = S.rule;
+  if (!R || R.none || !S.open || S.open.id !== R.mailId) return;
+  clearTimeout(markTimer);
+  clearMarks();
+  const { subj, body } = markRoots(), spot = R.trace && R.trace.value && R.trace.spot;
+  const norm = x => x.replace(/\s+/g, '');
+  for (const c of ruleChips(R)) {
+    if (spot && norm(c) === norm(spot.raw)) continue;
+    markText(subj, c, 0, 'mx-cand', c) || markText(body, c, 0, 'mx-cand', c);
+  }
+  if (spot) markText(spot.in_subject ? subj : body, spot.raw, spot.nth, 'mx-hit');
+  const f = document.getElementById('mailframe'), d = mailFrameDoc();
+  if (f && d) placeCands(f, d);
+}
+// Klickflächen über den unterstrichenen Kandidaten im HTML-Rahmen.
+function placeCands(frame, doc) {
+  const wrap = frame.parentElement;
+  let layer = wrap.querySelector('.cand-layer');
+  if (!layer) { layer = document.createElement('div'); layer.className = 'cand-layer'; wrap.appendChild(layer); }
+  layer.textContent = '';
+  doc.querySelectorAll('mark.mx-cand').forEach(mk => {
+    for (const r of mk.getClientRects()) {
+      if (r.width < 1 || r.height < 1) continue;
+      const hit = document.createElement('span');
+      hit.dataset.act = 'ruleCode'; hit.dataset.code = mk.dataset.code; hit.title = t('rule.candidates_tip');
+      hit.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+      layer.appendChild(hit);
+    }
+  });
+}
+// Die aktuelle Markierung in der Mail, falls sie wie ein Code aussehen kann: eine Zeile, 3–40 Zeichen, mit Ziffer oder Buchstabe.
+function mailSelection() {
+  const m = S.open;
+  if (!m || m.task || m.folder || !S.content || S.content.error) return null;
+  const pick = (sel, inside, offset) => {
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+    const range = sel.getRangeAt(0), node = range.commonAncestorContainer;
+    if (inside && !inside(node.nodeType === 1 ? node : node.parentNode)) return null;
+    const text = sel.toString().replace(/\s+/g, ' ').trim();
+    if (text.length < 3 || text.length > 40 || !/[0-9A-Za-z]/.test(text)) return null;
+    const r = range.getBoundingClientRect();
+    return { text, left: r.left + offset.left, top: r.top + offset.top, bottom: r.bottom + offset.top, right: r.right + offset.left };
+  };
+  const inMail = el => !!el.closest('#reader .rd-body, #reader .rd-subj');
+  const d = mailFrameDoc(), f = document.getElementById('mailframe');
+  return pick(document.getSelection(), inMail, { left: 0, top: 0 })
+    || (d && f ? pick(d.getSelection(), null, f.getBoundingClientRect()) : null);
+}
+function updateSelRule() {
+  const b = $('#selRule'), s = mailSelection();
+  const box = $('#reader .rd-scroll'), view = box ? box.getBoundingClientRect() : null;
+  if (!s || !view || s.bottom < view.top || s.top > view.bottom) { b.hidden = true; return; }
+  b.innerHTML = `${ic('key', 'sm')}${esc(t('rule.from_selection'))}`;
+  b.dataset.code = s.text;
+  b.hidden = false;
+  const w = b.offsetWidth, h = b.offsetHeight;
+  b.style.left = Math.max(8, Math.min(s.right - w, innerWidth - w - 8)) + 'px';
+  b.style.top = (s.top - h - 6 > view.top ? s.top - h - 6 : s.bottom + 6) + 'px';
+}
+function ruleFromSelection() {
+  const b = $('#selRule'), code = b.dataset.code;
+  b.hidden = true;
+  if (!code) return;
+  const d = mailFrameDoc();
+  document.getSelection().removeAllRanges();
+  if (d) d.getSelection().removeAllRanges();
+  openRulePane(code);
+}
+document.addEventListener('selectionchange', updateSelRule);
+document.addEventListener('scroll', updateSelRule, true);
+// Im Knopf soll ein Mausklick die Markierung nicht vorher aufheben.
+$('#selRule').addEventListener('mousedown', e => e.preventDefault());
+// Markierung im HTML-Rahmen abfragen: selectionchange kommt dort nicht an.
+let lastFrameSel = '';
+setInterval(() => {
+  const d = mailFrameDoc();
+  const now = d ? d.getSelection().toString() : '';
+  if (now !== lastFrameSel) { lastFrameSel = now; updateSelRule(); }
+}, 250);
 // Eine Aktion auf eine Mail anwenden (Tastatur und Überlaufmenü).
 function runAction(a, id, anchor) {
   const m = mailById(id) || (S.open && S.open.id === id ? S.open : null);
@@ -1245,6 +1516,11 @@ document.addEventListener('click', e => {
     case 'filePick': openPicker(id, el); break;
     case 'folderMenu': openFolderMenu(el); break;
     case 'more': openMore(id, el.dataset.more.split(','), el); break;
+    case 'readerMore': openReaderMore(el); break;
+    case 'ruleCode': openRulePane(el.dataset.code); break;
+    case 'ruleClose': closeRulePane(); break;
+    case 'ruleSave': ruleSave(); break;
+    case 'ruleSel': ruleFromSelection(); break;
     case 'trash': trashMail(id); break;
     case 'openTask': openTask(el.dataset.key); break;
     case 'taskMove': taskMove(el.dataset.key, el.dataset.to); break;
@@ -1298,7 +1574,8 @@ let hoverId = null;
 document.addEventListener('mouseover', e => { const c = e.target.closest && e.target.closest('.mcard[data-id], .nrow[data-id]'); hoverId = c ? c.dataset.id : null; });
 const KEY_ACTIONS = { e: 'archive', t: 'task', f: 'file', p: 'pin', u: 'read', n: 'noise', Delete: 'delete' };
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (document.querySelector('.float')) closeFloat(); else if ($('#statusPop').classList.contains('show')) toggleStatus(false); else if (S.open) closeReader(); else invoke('hide_main'); return; }
+  if (e.key === 'Escape') { if (document.querySelector('.float')) closeFloat(); else if (S.rule) closeRulePane(); else if ($('#statusPop').classList.contains('show')) toggleStatus(false); else if (S.open) closeReader(); else invoke('hide_main'); return; }
+  if (e.key === 'Enter' && S.rule && e.target.closest && e.target.closest('#rulePane input')) { e.preventDefault(); ruleSave(); return; }
   if (e.key === 'Enter' && e.target.classList && (e.target.classList.contains('mcard') || e.target.classList.contains('nrow'))) {
     if (e.target.dataset.act === 'code' || e.target.dataset.act === 'openTask') e.target.click(); else openMail(e.target.dataset.id);
     return;
@@ -1318,7 +1595,7 @@ document.addEventListener('keydown', e => {
   }
   if (e.key.startsWith('Arrow') && !e.ctrlKey && !e.altKey && !S.open && !document.querySelector('.float')
     && !(e.target.closest && e.target.closest('input,textarea,select,[contenteditable]'))) { e.preventDefault(); moveFocus(e.key); return; }
-  if (e.ctrlKey || e.altKey || e.metaKey || (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) || document.querySelector('.float')) return;
+  if (e.ctrlKey || e.altKey || e.metaKey || (e.target.closest && e.target.closest('input,textarea,select,[contenteditable],#rulePane')) || document.querySelector('.float')) return;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (key === 'z') { runUndo(); return; }
   const focused = e.target.closest && e.target.closest('.mcard[data-id], .nrow[data-id]');

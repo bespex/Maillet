@@ -39,7 +39,7 @@ Choose **Code** or **Link** at the top, then fill in:
 | **Sender** | Optional. One or more sender addresses, separated by commas. `*` matches any text: `noreply@github.com`, `*@alerts.spotify.com`, `*@paypal.de, *@paypal.com`. Empty = any sender. |
 | **Subject** | The subject as it arrives, see [patterns](#patterns). Empty = any subject; then set a sender. |
 | **Body** | Code rules only, if the subject doesn't contain the code: the text around the code, e.g. `Verification code: {code}`. Empty = the first word in the mail text that looks like a code. |
-| **Code format** | Code rules only: what a code looks like. *Digits (4–8)*, *Letters, digits, dash* or a custom regular expression such as `[0-9]{6}`. |
+| **Code format** | Code rules only: what a code looks like. *Digits (4–8)*, *Letters, digits, dash* or a custom regular expression such as `[0-9]{6}`. For codes with spaces between digit groups, such as *123 456*, use `[0-9]{3}\s?[0-9]{3}`; the code is copied without the spaces. |
 | **Link starts with** | Link rules only: the first link in the mail starting with this text is offered, e.g. `https://claude.ai/magic-link`. |
 
 ### Patterns
@@ -69,6 +69,15 @@ For services that send a login link instead of a code. Enter sender and/or subje
 ### Test before you save
 
 The test box in the editor takes a sample sender, subject and mail text. It shows immediately whether the code or link is found, or at which step the rule fails: sender, subject or body. The quickest way to a working rule is to copy a real mail into it.
+
+### From an open mail
+
+If a code mail isn't recognized, open it, choose **…** in the reader and then **Create code rule…**. Maillet picks the most likely code, fills in name, sender, subject, body and code format from the mail, and checks the rule against this very mail after every change. Where the rule finds the code is highlighted green in the mail; the other candidates are underlined. Choose another code with a click on an underlined spot or on a chip, or select the code in the mail yourself and click **Use as code rule…** next to the selection; this also opens the window. Fields you edited by hand keep their values when you switch. **Enter** or **Save** creates the rule (enabled, checked by the mail's account); **Undo** in the toast removes it again. The name must be unique: if it is taken, a number is appended. Sender and subject can't both be empty.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/rule-from-mail-dark.png">
+  <img src="images/rule-from-mail-light.png" width="600" alt="An open mail with the code highlighted green and the window for a new code rule beside it">
+</picture>
 
 ## Catalog
 

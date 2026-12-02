@@ -257,6 +257,25 @@ pub struct MatchTrace {
     pub stages: Vec<StageResult>,
     /// The code or link found.
     pub value: Option<String>,
+    /// Where the code stands, so the mail view can mark it. Code rules only.
+    pub spot: Option<CodeSpot>,
+}
+
+/// A found code as it stands in the mail: `raw` with any spaces, and as the
+/// `nth` (from 0) occurrence of `raw` in the subject or the mail text.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct CodeSpot {
+    pub in_subject: bool,
+    pub raw: String,
+    pub nth: usize,
+}
+
+impl CodeSpot {
+    fn new(in_subject: bool, hay: &str, m: regex::Match) -> Self {
+        let raw = m.as_str().to_string();
+        let nth = hay[..m.start()].matches(raw.as_str()).count();
+        CodeSpot { in_subject, raw, nth }
+    }
 }
 
 /// Result of matching the headers of a mail against a rule.
@@ -421,7 +440,7 @@ impl CompiledRule {
         };
         let caps = re.captures(subject)?;
         if self.subject_has_code {
-            caps.name("code").map(|m| HeaderMatch::Code(m.as_str().to_string()))
+            caps.name("code").map(|m| HeaderMatch::Code(code_value(m.as_str())))
         } else {
             Some(HeaderMatch::NeedsBody)
         }
@@ -430,7 +449,7 @@ impl CompiledRule {
     /// Checks the mail like `match_headers` + `match_body` and records each stage.
     /// `body` is `None` if it was not loaded; the trace then stops before it.
     pub fn trace(&self, from: &str, subject: &str, body: Option<&MailBody>) -> MatchTrace {
-        let mut trace = MatchTrace { rule: self.label.clone(), rule_id: self.id.clone(), stages: vec![], value: None };
+        let mut trace = MatchTrace { rule: self.label.clone(), rule_id: self.id.clone(), stages: vec![], value: None, spot: None };
         let mut stage = |stage, ok, detail: String| trace.stages.push(StageResult { stage, ok, detail });
 
         let senders = self.senders.join(", ");
@@ -451,6 +470,7 @@ impl CompiledRule {
             Some(HeaderMatch::Code(code)) => {
                 stage(Stage::Subject, true, format!("matches \"{}\", code in subject", self.subject_pat));
                 trace.value = Some(code);
+                trace.spot = self.subject.as_ref().and_then(|re| re.captures(subject)).and_then(|c| c.name("code")).map(|m| CodeSpot::new(true, subject, m));
                 false
             }
             Some(HeaderMatch::NeedsBody) if self.subject.is_none() => {
@@ -485,6 +505,9 @@ impl CompiledRule {
             ),
         }
         trace.value = value;
+        if let (true, RuleKind::Code, Some(re)) = (found, &self.kind, &self.body) {
+            trace.spot = re.captures(&body.text).and_then(|c| c.name("code")).map(|m| CodeSpot::new(false, &body.text, m));
+        }
         trace
     }
 
@@ -493,10 +516,16 @@ impl CompiledRule {
             Some(re) => re
                 .captures(&body.text)
                 .and_then(|c| c.name("code"))
-                .map(|m| m.as_str().to_string()),
+                .map(|m| code_value(m.as_str())),
             None => find_link(body, &self.link_prefix),
         }
     }
+}
+
+/// The code as it is copied: without the spaces some services put between
+/// digit groups ("123 456"), which code fields usually don't accept.
+fn code_value(found: &str) -> String {
+    found.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
 pub struct CompiledRules {
@@ -574,6 +603,17 @@ fn sender_matches(filters: &[String], from: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn test_rule_reports_code_spot() {
+        let rule = DetectionRule { sender: "*@x.example".into(), subject: "Login".into(), body: "code: {code}".into(), code_pattern: r"[0-9]{3}\s?[0-9]{3}".into(), ..DetectionRule::default() };
+        let t = test_rule(&rule, "a@x.example", "Login", "Ref 123 456. Your code: 123 456").unwrap();
+        assert_eq!(t.value.as_deref(), Some("123456"));
+        assert_eq!(t.spot, Some(CodeSpot { in_subject: false, raw: "123 456".into(), nth: 1 }));
+        let rule = DetectionRule { subject: "{code} is your code".into(), ..rule };
+        let t = test_rule(&rule, "a@x.example", "482 913 is your code", "").unwrap();
+        assert_eq!(t.spot, Some(CodeSpot { in_subject: true, raw: "482 913".into(), nth: 0 }));
+    }
+
     use super::*;
 
     fn rule(sender: &str, subject: &str, body: &str) -> DetectionRule {

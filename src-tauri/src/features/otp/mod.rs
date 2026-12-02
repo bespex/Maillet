@@ -6,6 +6,7 @@ pub mod catalog;
 pub mod popup;
 pub mod rule_store;
 pub mod rules;
+pub mod suggest;
 
 use async_trait::async_trait;
 use tauri::AppHandle;

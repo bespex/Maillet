@@ -51,9 +51,10 @@
     }
     stages.push(ok('subject', r.subject ? `matches "${r.subject}"` : 'any subject'))
     if (!body) return { rule: r.label, rule_id: r.id, stages, value: null }
-    const value = (body.match(/[0-9]{6}/) || [null])[0]
+    const raw = (body.match(/[0-9]{3} ?[0-9]{3}/) || [null])[0]
+    const value = raw && raw.replace(/ /g, '')
     stages.push(r.kind === 'link' ? ok('link', `found link starting with "${r.link_prefix}"`) : ok('body', `"${r.body}" found in the text`))
-    return { rule: r.label, rule_id: r.id, stages, value }
+    return { rule: r.label, rule_id: r.id, stages, value, spot: raw && { in_subject: false, raw, nth: 0 } }
   }
 
   // The Maillet window (app.html): mails in the inbox, tasks, a fresh code.
@@ -105,6 +106,10 @@
     get_api_settings: () => ({ token: 'demo-token', config: { enabled: false, port: 6870, allowed_links: [] }, status: { state: 'off', message: '' } }),
     get_app_info: () => ({ name: 'Maillet', tagline: 'your one-time password helper', version: '0.4.0' }),
     test_rule: testRule,
+    suggest_code_rule: ({ code }) => ({
+      candidates: ['517 204', '88C-41X', '2026'], code: code || '517 204',
+      rule: rule('', 'Acme Cloud', ['gmail'], { sender: '*@acme-cloud.example', subject: 'Your Acme Cloud sign-in code', body: 'Your code: {code}', code_pattern: '[0-9]{3}\\s?[0-9]{3}' }),
+    }),
     save_rule: ({ rule: r }) => rules,
     get_last_code: () => location.pathname.endsWith('app.html') && location.hash === '#home'
       ? JSON.stringify({ code: '482913', kind: 'code', account: 'Gmail', rule: 'GitHub', timestamp: now / 1000 - 20 }) : null,
@@ -133,6 +138,16 @@
         body: 'Hey alex-doe!\n\nVerification code: 482913\n\nIf you did not attempt to sign in, change your password.' } })
     },
     catalog: () => go('catalog'),
+    // The reader with an unrecognized code mail and the window "Create code rule".
+    'rule-from-mail': async () => {
+      const text = 'Hi Alex,\n\nSomeone signed in to your Acme Cloud account from Firefox on Linux on 2 December 2026.\n\nYour code: 517 204\n\nThe code expires in 10 minutes. Reference: 88C-41X'
+      const html = text.split('\n\n').map((p, i) => i === 2 ? '<p style="font-size:18px">Your code: <b>517&nbsp;204</b></p>' : `<p>${p.replace('\n', '<br>')}</p>`).join('')
+      S.open = { ...m(3, 'acc-gmail', 'Acme Cloud', 'security@acme-cloud.example', 'Your Acme Cloud sign-in code', '', { seen: true }) }
+      S.content = { key: 'demo', text, html, attachments: [], remote_images: 0 }
+      S.htmlMode = true
+      renderReader()
+      await openRulePane()
+    },
     home: () => {},
     tasks: () => document.getElementById('navTasks').click(),
     log: async () => {

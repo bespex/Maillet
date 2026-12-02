@@ -14,7 +14,7 @@ use tokio::sync::{watch, Mutex, Notify};
 
 use crate::base::config::{self, AccountConfig, SharedConfig};
 use crate::base::{log, status};
-use crate::features::otp::{self, api, catalog, popup, rule_store, rules};
+use crate::features::otp::{self, api, catalog, popup, rule_store, rules, suggest};
 use crate::features::Pipeline;
 use crate::mail::imap::{self, Commands, MailHook, Watch};
 use crate::mail::model::{MailContent, MailSummary};
@@ -793,6 +793,26 @@ fn test_rule(rule: rules::DetectionRule, from: String, subject: String, body: St
     rules::test_rule(&rule, &from, &subject, &body).map_err(err)
 }
 
+/// A code rule suggested from an open mail; `code` is the candidate the user chose.
+/// The rule is checked by the account the mail came from and gets a name no other rule uses.
+#[tauri::command]
+fn suggest_code_rule(
+    state: State<AppState>,
+    account_id: String,
+    from: String,
+    from_name: String,
+    subject: String,
+    text: String,
+    code: Option<String>,
+) -> Option<suggest::RuleSuggestion> {
+    let mut s = suggest::suggest_rule(&from, &from_name, &subject, &text, code.as_deref())?;
+    let cfg = state.config.blocking_lock();
+    let tag = cfg.accounts.iter().find(|a| a.id == account_id).map(|a| a.tag.clone());
+    s.rule.tags = tag.into_iter().filter(|t| !t.is_empty()).collect();
+    s.rule.label = rule_store::unique_label(&cfg.rules, &s.rule.label);
+    Some(s)
+}
+
 #[tauri::command]
 fn get_default_rules() -> Vec<rules::DetectionRule> {
     rules::default_rules()
@@ -1136,7 +1156,7 @@ pub fn run() {
             list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, set_tray_people_only, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_pinned, make_task, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, list_account_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
             get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, restart_imap,
             get_status, get_log, clear_log,
-            get_rules, save_rule, delete_rule, move_rule, export_rules, preview_import, apply_import, test_rule,
+            get_rules, save_rule, delete_rule, move_rule, export_rules, preview_import, apply_import, test_rule, suggest_code_rule,
             get_default_rules, get_catalog, get_api_settings, set_api_settings, regenerate_api_token,
             save_json_file, open_json_file, attachments::view_attachment, attachments::save_attachment, show_about, hide_window, window_ready, get_app_info,
             windows::pin_main, popup::get_last_code, popup::copy_code, popup::open_link, popup::hide_code_popup, popup::resize_code_popup,

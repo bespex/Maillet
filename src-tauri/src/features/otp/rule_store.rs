@@ -137,6 +137,20 @@ fn name_key(label: &str) -> String {
     label.trim().to_lowercase()
 }
 
+/// `base`, or `base 2`, `base 3` … if another rule already uses the name.
+pub fn unique_label(rules: &[DetectionRule], base: &str) -> String {
+    let base = base.trim();
+    let taken = |label: &str| rules.iter().any(|r| name_key(&r.label) == name_key(label));
+    let mut label = base.to_string();
+    for n in 2.. {
+        if !taken(&label) {
+            break;
+        }
+        label = format!("{base} {n}");
+    }
+    label
+}
+
 /// Rejects a rule whose name another rule already uses.
 pub fn check_unique_label(rules: &[DetectionRule], rule: &DetectionRule) -> Result<()> {
     if name_key(&rule.label).is_empty() {
@@ -440,6 +454,13 @@ mod tests {
         assert!(check_unique_label(&rules, &DetectionRule { label: " A ".into(), ..stored("b", &[]) }).is_err());
         assert!(check_unique_label(&rules, &stored("a", &[])).is_ok());
         assert!(check_unique_label(&rules, &DetectionRule { label: " ".into(), ..stored("b", &[]) }).is_err());
+    }
+
+    #[test]
+    fn test_unique_label() {
+        let rules = vec![stored("GitHub", &["*"]), stored("github 2", &["*"])];
+        assert_eq!(unique_label(&rules, " GitHub "), "GitHub 3");
+        assert_eq!(unique_label(&rules, "Stripe"), "Stripe");
     }
 
     #[test]
