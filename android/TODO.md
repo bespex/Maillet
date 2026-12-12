@@ -1,6 +1,6 @@
 # TODO
 
-<!-- Nächste Kennungen: T14, I1. -->
+<!-- Nächste Kennungen: T15, I1. -->
 
 ## Offene Punkte
 <!-- Fragestellungen, offene Entscheidungen, notwendige Abklärungen -->
@@ -8,6 +8,9 @@
   - Warum: Der Vordergrunddienst zeigt dauerhaft eine Benachrichtigung und kostet Akku; der Machbarkeitstest (E2) misst es.
 
 ## Aufgaben
+- [ ] T14 Schreiben ausbauen: Kontakt-Vorschläge, Anhänge, Senden ohne Netz
+  - Warum: E5 schreibt Text-Mails; es fehlen Vorschläge aus dem Adressbuch (nur lesen, A13), Anhänge und ein Postausgang, der ohne Netz wartet und später sendet (bisher bleibt die Mail als Entwurf liegen und es erscheint ein Fehler).
+  - Fertig, wenn: die drei Punkte im Schreiben nutzbar sind; ein Senden im Flugmodus geht nach der Rückkehr des Netzes hinaus.
 - [ ] T13 Entscheidungen nachziehen: Rauschen, Kontakte, Ablegen-Kategorien
   - Warum: E4 hat die Kernentscheidungen; im UI-Konzept stehen noch „Rauschen“ (stummschalten), „Zu Kontakten hinzufügen“ und beim Ablegen die Kategorien des Desktops samt zuletzt benutzter Ordner.
   - Fertig, wenn: die drei Punkte im Menü „Mehr“ bzw. im Ablegen-Blatt erreichbar sind.

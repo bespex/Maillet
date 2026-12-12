@@ -44,22 +44,31 @@ import run.bespex.maillet.core.FolderInfo
 @Composable
 fun ActionIcon(icon: String, description: String, tint: androidx.compose.ui.graphics.Color = mq.ink, onClick: () -> Unit) {
     Box(
-        Modifier.size(52.dp).clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick).semantics { contentDescription = description },
+        Modifier.size(46.dp).clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick).semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) { Ic(icon, tint, 26.dp) }
 }
 
 /** The decisions as symbols: done, task, pin, file, and (when switched on) delete with a second tap. */
 @Composable
-fun ActionBar(model: MailModel, item: Item, pinned: Boolean, onPin: (Boolean) -> Unit, onDecided: () -> Unit, modifier: Modifier = Modifier) {
+fun ActionBar(model: MailModel, item: Item, pinned: Boolean, onPin: (Boolean) -> Unit, onDecided: () -> Unit, onCompose: (Seed) -> Unit, modifier: Modifier = Modifier) {
     var filing by remember { mutableStateOf(false) }
     var sure by remember { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
     LaunchedEffect(sure) { if (sure) { delay(3000); sure = false } }
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        if (item.draft) { ActionIcon("edit", stringResource(R.string.act_edit_draft), mq.accent) { onCompose(Seed(Mode.DRAFT, item)) }; return@Row }
+        ActionIcon("reply", stringResource(R.string.reply), mq.accent) { onCompose(Seed(Mode.REPLY, item)) }
         ActionIcon("check", stringResource(R.string.act_done), mq.ok) { model.decide(item, Act.DONE); onDecided() }
         if (item.kind != Kind.TASK) ActionIcon("task", stringResource(R.string.act_task), mq.amber) { model.decide(item, Act.TASK); onDecided() }
         ActionIcon("star", stringResource(if (pinned) R.string.act_unpin else R.string.act_pin), if (pinned) mq.amber else mq.ink) { model.pin(item, !pinned); onPin(!pinned) }
         ActionIcon("folder", stringResource(R.string.act_file)) { filing = true }
+        Box {
+            ActionIcon("more", stringResource(R.string.act_more)) { more = true }
+            androidx.compose.material3.DropdownMenu(more, { more = false }) {
+                androidx.compose.material3.DropdownMenuItem({ Text(stringResource(R.string.forward)) }, { more = false; onCompose(Seed(Mode.FORWARD, item)) })
+            }
+        }
         if (model.prefs.deleteOffered) {
             if (sure) Text(
                 stringResource(R.string.act_sure), color = mq.onAccent, fontWeight = FontWeight.Bold, fontSize = 14.sp,

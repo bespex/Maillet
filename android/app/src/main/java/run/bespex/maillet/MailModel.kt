@@ -15,12 +15,15 @@ import run.bespex.maillet.core.FolderRole
 import run.bespex.maillet.core.MailBody
 import run.bespex.maillet.core.MailClient
 import run.bespex.maillet.core.MailSummary
+import run.bespex.maillet.core.Outgoing
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 
 /** Why a mail is in "Im Fokus": new in the inbox, a task, or sent and waiting for an answer. */
 enum class Kind { NEW, TASK, WAIT, REST }
 
 /** A mail with the account it belongs to and where it was found. */
-data class Item(val account: Account, val mail: MailSummary, val kind: Kind, val answerTo: MailSummary? = null) {
+data class Item(val account: Account, val mail: MailSummary, val kind: Kind, val answerTo: MailSummary? = null, val draft: Boolean = false) {
     val key: String get() = "${account.id}/${mail.folder}/${mail.uid}"
 }
 
@@ -37,10 +40,10 @@ const val TASK_FOLDER = "Tasks"
 const val WAIT_FOLDER = "Wartet"
 
 /** What can be decided about a mail. */
-enum class Act { DONE, TASK, FILE, TRASH }
+enum class Act { DONE, TASK, FILE, TRASH, SEND }
 
 /** The last decision, which can be taken back for a few seconds. */
-data class Undo(val act: Act, val run: () -> Unit)
+data class Undo(val act: Act, val seconds: Int = 6, val run: () -> Unit)
 
 class MailModel(app: Application) : AndroidViewModel(app) {
     val store = AccountStore(app)
@@ -116,12 +119,15 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                     Act.TASK -> c.resolveFolder(TASK_FOLDER, true) ?: TASK_FOLDER
                     Act.FILE -> requireNotNull(target)
                     Act.TRASH -> c.folderFor(FolderRole.TRASH) ?: error("No trash folder on the server")
+                    Act.SEND -> error("not a move")
                 }
                 val origin = item.mail.folder
                 c.move(origin, item.mail.uid, dest)
                 if (act == Act.TASK) refreshAfter = true
+                // An answer that was waited for has been dealt with: the note "waiting" ends.
+                item.answerTo?.let { w -> runCatching { c.move(w.folder, w.uid, c.archiveFolder(item.account.archiveFolder)) } }
                 item.mail.messageId?.let { id ->
-                    undo.value = Undo(act) {
+                    undo.value = Undo(act, 6) {
                         viewModelScope.launch(Dispatchers.IO) {
                             runCatching {
                                 c.findByMessageId(dest, id)?.let { uid -> c.move(dest, uid, origin, markSeen = false) }
@@ -134,6 +140,56 @@ class MailModel(app: Application) : AndroidViewModel(app) {
             if (refreshAfter) { focus.update { it.copy(loading = false) }; refresh() }
         }
     }
+
+    /**
+     * Sends a mail. With a wait (settings) it is first kept as a draft on the server and goes out when the time is up,
+     * unless "Undo" is tapped; so nothing is lost if the app is closed meanwhile. `finish` is the mail that is done once the answer has gone.
+     */
+    fun send(account: Account, out: Outgoing, expectAnswer: Boolean, finish: Item?, draft: Pair<String, Long>?) {
+        val seconds = prefs.undoSendSeconds
+        finish?.let { f -> focus.update { st -> st.copy(items = st.items.filter { it.key != f.key }) } }
+        val job: Job = viewModelScope.launch(Dispatchers.IO) {
+            val c = client(account)
+            var kept = draft
+            if (seconds > 0) {
+                kept = runCatching { c.saveDraft(out) }.getOrNull()?.let { (f, u) -> if (u != null) f to u else null } ?: draft
+                draft?.let { d -> if (kept != d) runCatching { c.delete(d.first, d.second) } }
+                delay(seconds * 1000L)
+            }
+            runCatching {
+                val wait = if (expectAnswer) (c.resolveFolder(WAIT_FOLDER, true) ?: WAIT_FOLDER) else null
+                c.send(out, extraCopy = wait)
+            }.onFailure {
+                if (it is MailClient.CopyFailed) problem.value = it.message
+                else { problem.value = it.message ?: it.javaClass.simpleName; refresh(); return@launch }
+            }
+            kept?.let { d -> runCatching { c.delete(d.first, d.second) } }
+            finish?.let { decide(it, Act.DONE) }
+            refresh()
+        }
+        if (seconds > 0) undo.value = Undo(Act.SEND, seconds) {
+            job.cancel()
+            problem.value = null
+            refresh()
+        }
+    }
+
+    /** Keeps an unfinished mail in the drafts folder (and replaces the draft it was started from). */
+    fun saveDraft(account: Account, out: Outgoing, old: Pair<String, Long>?) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val c = client(account)
+                c.saveDraft(out)
+                old?.let { c.delete(it.first, it.second) }
+            }.onFailure { android.util.Log.w("Maillet", "saving the draft failed", it); problem.value = it.message ?: it.javaClass.simpleName }
+        }
+    }
+
+    fun discardDraft(account: Account, old: Pair<String, Long>) {
+        viewModelScope.launch(Dispatchers.IO) { runCatching { client(account).delete(old.first, old.second) } }
+    }
+
+    suspend fun readDraft(item: Item): Outgoing = withContext(Dispatchers.IO) { client(item.account).readDraft(item.mail.folder, item.mail.uid) }
 
     /** Pins a mail (the star on the server) or takes the pin away. */
     fun pin(item: Item, on: Boolean) {

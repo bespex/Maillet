@@ -25,4 +25,9 @@ class Prefs(context: Context) {
     var deleteOffered: Boolean
         get() = p.getBoolean("deleteOffered", false)
         set(v) = p.edit().putBoolean("deleteOffered", v).apply()
+
+    /** Seconds a mail waits before it goes out, so that "Undo" can still catch it (A14); 0 = at once. */
+    var undoSendSeconds: Int
+        get() = p.getInt("undoSendSeconds", 10)
+        set(v) = p.edit().putInt("undoSendSeconds", v.coerceIn(0, 60)).apply()
 }

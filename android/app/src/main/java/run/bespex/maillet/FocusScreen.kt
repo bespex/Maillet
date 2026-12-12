@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.sp
 
 /** "Im Fokus": the new mails first (the first as a large card), then the tasks, then what waits for an answer. */
 @Composable
-fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onAddAccount: () -> Unit) {
+fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> Unit, onAddAccount: () -> Unit) {
     val state by model.focus.collectAsState()
     val accounts by model.accounts.collectAsState()
     val news = state.items.filter { it.kind == Kind.NEW }.sortedWith(compareByDescending<Item> { it.answerTo != null }.thenByDescending { it.mail.date })
@@ -50,7 +50,7 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onAddAccount: () -> Un
             }
             news.firstOrNull()?.let { h ->
                 androidx.compose.runtime.key(h.key) {
-                    MailHero(h, { onOpen(h) }) { ActionBar(model, h, h.mail.flagged, {}, {}, Modifier.padding(top = 14.dp)) }
+                    MailHero(h, { onOpen(h) }) { ActionBar(model, h, h.mail.flagged, {}, {}, onCompose, Modifier.padding(top = 14.dp)) }
                 }
             }
             if (news.size > 1) {

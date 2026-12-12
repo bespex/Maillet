@@ -87,4 +87,24 @@
     <string name="undo">UNDO</string>
     <string name="file_title">File in …</string>
     <string name="search_folder">Search folder</string>
+    <string name="reply">Reply</string>
+    <string name="forward">Forward</string>
+    <string name="draft">Draft</string>
+    <string name="new_mail">New mail</string>
+    <string name="discard">Discard</string>
+    <string name="from_label">From: %1$s</string>
+    <string name="f_to">To</string>
+    <string name="cc">Cc</string>
+    <string name="f_subject">Subject</string>
+    <string name="f_text">Message</string>
+    <string name="expect_answer">Answer expected</string>
+    <string name="expect_hint">Waits under \"Waiting\" until an answer comes</string>
+    <string name="send_done">Send &amp; done</string>
+    <string name="send">Send</string>
+    <string name="quote_intro">On %1$s, %2$s wrote:</string>
+    <string name="act_edit_draft">Write on</string>
+    <string name="act_more">More</string>
+    <string name="msg_sending">Sending …</string>
+    <string name="set_undo">Wait before sending</string>
+    <string name="set_undo_hint">\"Undo\" can catch a mail in this time; 0 = at once</string>
 </resources>

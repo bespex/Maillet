@@ -235,37 +235,70 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
      * Sends through SMTP and, unless the service files sent mail itself, keeps a copy in the sent folder.
      * Returns the `Message-ID` of the mail sent.
      */
-    fun send(out: Outgoing, saveCopy: Boolean = true): String {
+    fun send(out: Outgoing, saveCopy: Boolean = true, extraCopy: String? = null): String {
         val protocol = if (account.smtp.security == Security.SSL) "smtps" else "smtp"
-        val props = smtpProps(protocol)
-        val session = Session.getInstance(props)
-        val msg = MimeMessage(session).apply {
-            setFrom(InternetAddress(account.address, account.displayName.ifBlank { null }, "UTF-8"))
-            setRecipients(Message.RecipientType.TO, out.to.map { InternetAddress(it, true) }.toTypedArray())
-            if (out.cc.isNotEmpty()) setRecipients(Message.RecipientType.CC, out.cc.map { InternetAddress(it, true) }.toTypedArray())
-            setSubject(out.subject, "UTF-8")
-            sentDate = Date()
-            setText(out.text, "UTF-8")
-            out.inReplyTo?.let { setHeader("In-Reply-To", bracket(it)) }
-            val refs = (out.references + listOfNotNull(out.inReplyTo)).map(::bracket).distinct()
-            if (refs.isNotEmpty()) setHeader("References", refs.joinToString(" "))
-        }
-        session.getTransport(protocol).use { t ->
+        val msg = build(out, Session.getInstance(smtpProps(protocol)))
+        Session.getInstance(smtpProps(protocol)).getTransport(protocol).use { t ->
             t.connect(account.smtp.host, account.smtp.port, account.user, account.password)
             msg.saveChanges()
             t.sendMessage(msg, msg.allRecipients)
         }
         if (saveCopy) runCatching { saveToSent(msg) }.onFailure { throw CopyFailed(msg.messageID, it) }
+        if (extraCopy != null) runCatching { appendTo(extraCopy, msg, seen = true) }.onFailure { throw CopyFailed(msg.messageID, it) }
         return msg.messageID
+    }
+
+    private fun build(out: Outgoing, session: Session) = MimeMessage(session).apply {
+        setFrom(InternetAddress(account.address, account.displayName.ifBlank { null }, "UTF-8"))
+        if (out.to.isNotEmpty()) setRecipients(Message.RecipientType.TO, out.to.map { InternetAddress(it, true) }.toTypedArray())
+        if (out.cc.isNotEmpty()) setRecipients(Message.RecipientType.CC, out.cc.map { InternetAddress(it, true) }.toTypedArray())
+        setSubject(out.subject, "UTF-8")
+        sentDate = Date()
+        setText(out.text, "UTF-8")
+        out.inReplyTo?.let { setHeader("In-Reply-To", bracket(it)) }
+        val refs = (out.references + listOfNotNull(out.inReplyTo)).map(::bracket).distinct()
+        if (refs.isNotEmpty()) setHeader("References", refs.joinToString(" "))
+    }
+
+    /** Puts an unfinished mail into the drafts folder (it can be written on, or taken for safekeeping while a send waits). Returns the folder and UID. */
+    @Synchronized
+    fun saveDraft(out: Outgoing): Pair<String, Long?> {
+        val msg = build(out, Session.getInstance(smtpProps("smtp")))
+        msg.saveChanges()
+        val name = folderFor(FolderRole.DRAFTS) ?: "Drafts".also(::ensureFolder)
+        msg.setFlag(Flags.Flag.DRAFT, true)
+        appendTo(name, msg, seen = true)
+        return name to findByMessageId(name, msg.messageID)
+    }
+
+    /** Removes a mail for good (a draft that has been sent or discarded). */
+    @Synchronized
+    fun delete(folder: String, uid: Long) = withFolder(folder, Folder.READ_WRITE) { f ->
+        f.getMessageByUID(uid)?.let { m -> m.setFlag(Flags.Flag.DELETED, true); f.expunge(arrayOf(m)) }
+        Unit
+    }
+
+    /** Reads a draft back into something that can be edited. */
+    @Synchronized
+    fun readDraft(folder: String, uid: Long): Outgoing = withFolder(folder, Folder.READ_ONLY) { f ->
+        val m = f.getMessageByUID(uid) as MimeMessage
+        fun list(t: Message.RecipientType) = (m.getRecipients(t) ?: emptyArray()).map { (it as InternetAddress).address }
+        Outgoing(
+            to = list(Message.RecipientType.TO), cc = list(Message.RecipientType.CC), subject = m.subject ?: "",
+            text = collect(m).text ?: "", inReplyTo = m.getHeader("In-Reply-To")?.firstOrNull()?.trim('<', '>', ' '),
+            references = m.getHeader("References")?.firstOrNull()?.split(Regex("\\s+"))?.map { it.trim('<', '>') }?.filter { it.isNotEmpty() } ?: emptyList(),
+        )
     }
 
     /** The mail went out, but its copy in the sent folder could not be written. */
     class CopyFailed(val messageId: String, cause: Throwable) : Exception("Sent, but the copy in the sent folder failed: ${cause.message}", cause)
 
     @Synchronized
-    private fun saveToSent(msg: MimeMessage) {
-        val name = folderFor(FolderRole.SENT) ?: "Sent".also(::ensureFolder)
-        msg.setFlag(Flags.Flag.SEEN, true)
+    private fun saveToSent(msg: MimeMessage) = appendTo(folderFor(FolderRole.SENT) ?: "Sent".also(::ensureFolder), msg, seen = true)
+
+    @Synchronized
+    private fun appendTo(name: String, msg: MimeMessage, seen: Boolean) {
+        if (seen) msg.setFlag(Flags.Flag.SEEN, true)
         store().getFolder(name).appendMessages(arrayOf(msg))
     }
 

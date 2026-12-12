@@ -161,6 +161,27 @@ class MailClientTest {
     }
 
     @Test
+    fun keepsADraftEditsItAndDeletesIt() {
+        val (folder, uid) = client.saveDraft(Outgoing(to = listOf("you@test.example"), cc = listOf("c@test.example"), subject = "Plan", text = "Half a mail", inReplyTo = "o@x"))
+        assertNotNull(uid)
+        val back = client.readDraft(folder, uid)
+        assertEquals(listOf("you@test.example"), back.to)
+        assertEquals(listOf("c@test.example"), back.cc)
+        assertEquals("Plan", back.subject)
+        assertEquals("o@x", back.inReplyTo)
+        assertTrue(back.text.startsWith("Half a mail"))
+        client.delete(folder, uid)
+        assertTrue(client.list(folder).isEmpty())
+    }
+
+    @Test
+    fun sendsAWaitingCopyIntoTheGivenFolder() {
+        client.send(Outgoing(to = listOf("you@test.example"), subject = "Ask", text = "?"), extraCopy = "Wartet".also(client::ensureFolder))
+        assertEquals(listOf("Ask"), client.list("Wartet").map { it.subject })
+        assertEquals(listOf("Ask"), client.list("Sent").map { it.subject })
+    }
+
+    @Test
     fun reportsANewMailThroughIdleAndComesBackAfterADrop() {
         val got = CountDownLatch(1)
         val subjects = mutableListOf<String>()

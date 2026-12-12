@@ -43,13 +43,9 @@ Ergebnis: Symbolleiste (erledigt, Aufgabe, anpinnen, ablegen, optional löschen 
 
 ## E5: Schreiben
 
-Status: offen
+Status: erledigt
 
-Ziel: Neu, antworten, weiterleiten, „Senden & erledigt“, Entwürfe auf dem Server, Kopie in „Gesendet“, Nachverfolgung.
-
-Voraussetzung: E4
-
-Prüfung: Eine Antwort kommt beim Empfänger an, liegt in „Gesendet“ und erledigt das Original.
+Ergebnis: Neue Mail (✎), Antworten, Weiterleiten, Weiterschreiben am Entwurf; „Senden & erledigt“ und „Senden“; „Antwort erwartet“ legt eine Kopie in den Ordner `Wartet`; Entwürfe liegen auf dem Server (Zurück-Taste speichert, Senden räumt auf); Wartezeit vor dem Senden einstellbar (0 bis 60 s, Standard 10) mit „Rückgängig“; die Mail liegt in der Wartezeit als Entwurf auf dem Server. Auf dem Emulator gegen einen Mail-Server geprüft (A24). Kontakt-Vorschläge, Anhänge und ein Postausgang für Offline-Senden stehen in T14.
 
 ## E6: Hintergrund
 

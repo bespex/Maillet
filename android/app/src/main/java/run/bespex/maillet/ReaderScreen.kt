@@ -51,7 +51,7 @@ import java.io.File
 
 /** Reading one mail: head, then the text (plain, or HTML in a WebView without script and, unless allowed, without network). */
 @Composable
-fun ReaderScreen(model: MailModel, item: Item, onBack: () -> Unit) {
+fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -102,7 +102,7 @@ fun ReaderScreen(model: MailModel, item: Item, onBack: () -> Unit) {
                 if (b.attachments.isNotEmpty()) AttachmentBar(b.attachments) { a ->
                     scope.launch { openAttachment(ctx, model, item, a) }
                 }
-                ActionBar(model, item, pinned, { pinned = it }, onBack, Modifier.navigationBarsPadding().padding(bottom = 4.dp))
+                ActionBar(model, item, pinned, { pinned = it }, onBack, { onCompose(it) }, Modifier.navigationBarsPadding().padding(bottom = 4.dp))
             }
         }
     }

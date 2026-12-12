@@ -41,6 +41,7 @@ fun SettingsScreen(model: MailModel, onEditAccount: (Account?) -> Unit, onProbe:
     var rest by remember { mutableStateOf(model.prefs.showRest) }
     var delete by remember { mutableStateOf(model.prefs.deleteOffered) }
     var days by remember { mutableStateOf(model.prefs.inboxDays) }
+    var wait by remember { mutableStateOf(model.prefs.undoSendSeconds) }
     Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
         Row { IconTap("back", stringResource(R.string.back), onBack) }
         Header(stringResource(R.string.settings), null)
@@ -69,6 +70,15 @@ fun SettingsScreen(model: MailModel, onEditAccount: (Account?) -> Unit, onProbe:
             Stepper("−") { if (days > 1) { days--; model.prefs.inboxDays = days; model.refresh() } }
             Text("$days", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 12.dp))
             Stepper("+") { if (days < 60) { days++; model.prefs.inboxDays = days; model.refresh() } }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp).card(RoundedCornerShape(20.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.set_undo), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                Text(stringResource(R.string.set_undo_hint), color = mq.muted, fontSize = 13.sp)
+            }
+            Stepper("−") { if (wait > 0) { wait = (wait - 5).coerceAtLeast(0); model.prefs.undoSendSeconds = wait } }
+            Text("$wait s", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 8.dp))
+            Stepper("+") { if (wait < 60) { wait = (wait + 5).coerceAtMost(60); model.prefs.undoSendSeconds = wait } }
         }
         Label(stringResource(R.string.label_test))
         SecondaryButton(stringResource(R.string.open_probe), onProbe)

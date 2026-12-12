@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 /** What is on top of the two main places. */
 private sealed interface Layer {
     data class Reader(val item: Item) : Layer
+    data class Compose(val seed: Seed) : Layer
     data class Folder(val account: Account, val folder: String) : Layer
     data class Setup(val account: Account?) : Layer
     data object Settings : Layer
@@ -73,15 +74,16 @@ private fun App(model: MailModel) {
             }
             Box(Modifier.weight(1f)) {
                 when (tab) {
-                    "focus" -> FocusScreen(model, onOpen = { push(Layer.Reader(it)) }, onAddAccount = { push(Layer.Setup(null)) })
+                    "focus" -> FocusScreen(model, onOpen = { push(Layer.Reader(it)) }, onCompose = { push(Layer.Compose(it)) }, onAddAccount = { push(Layer.Setup(null)) })
                     else -> BoxesScreen(model, onFolder = { a, f -> push(Layer.Folder(a, f)) }, onAddAccount = { push(Layer.Setup(null)) })
                 }
             }
         }
-        BottomBar(tab, onTab = { tab = it }, onNew = { /* writing comes with E5 */ })
+        BottomBar(tab, onTab = { tab = it }, onNew = { if (model.accounts.value.isNotEmpty()) push(Layer.Compose(Seed(Mode.NEW))) else push(Layer.Setup(null)) })
         UndoBar(model)
         when (val top = layers.lastOrNull()) {
-            is Layer.Reader -> ReaderScreen(model, top.item, ::pop)
+            is Layer.Reader -> ReaderScreen(model, top.item, { layers = layers.dropLast(1) + Layer.Compose(it) }, ::pop)
+            is Layer.Compose -> ComposeScreen(model, top.seed, ::pop)
             is Layer.Folder -> FolderScreen(model, top.account, top.folder, { push(Layer.Reader(it)) }, ::pop)
             is Layer.Setup -> SetupScreen(model, top.account, ::pop)
             Layer.Settings -> SettingsScreen(model, onEditAccount = { push(Layer.Setup(it)) }, onProbe = { push(Layer.Probe) }, onBack = ::pop)
@@ -122,7 +124,7 @@ private fun NavTab(id: String, icon: String, label: String, current: String, onT
 private fun UndoBar(model: MailModel) {
     val undo by model.undo.collectAsState()
     val problem by model.problem.collectAsState()
-    LaunchedEffect(undo) { val u = undo; if (u != null) { kotlinx.coroutines.delay(6000); if (model.undo.value === u) model.undo.value = null } }
+    LaunchedEffect(undo) { val u = undo; if (u != null) { kotlinx.coroutines.delay(u.seconds * 1000L); if (model.undo.value === u) model.undo.value = null } }
     LaunchedEffect(problem) { if (problem != null) { kotlinx.coroutines.delay(6000); model.problem.value = null } }
     Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 96.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
         val u = undo
@@ -130,7 +132,7 @@ private fun UndoBar(model: MailModel) {
         if (msg != null) Text(msg, color = mq.onAccent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(mq.ink).padding(16.dp))
         else if (u != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(mq.ink).padding(start = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(when (u.act) { Act.DONE -> R.string.msg_done; Act.TASK -> R.string.msg_task; Act.FILE -> R.string.msg_filed; Act.TRASH -> R.string.msg_deleted }),
+                stringResource(when (u.act) { Act.DONE -> R.string.msg_done; Act.TASK -> R.string.msg_task; Act.FILE -> R.string.msg_filed; Act.TRASH -> R.string.msg_deleted; Act.SEND -> R.string.msg_sending }),
                 color = mq.page, fontSize = 15.sp, modifier = Modifier.weight(1f),
             )
             Text(stringResource(R.string.undo), color = mq.accentSoft, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.clickable { model.undo.value = null; u.run() }.padding(18.dp))
