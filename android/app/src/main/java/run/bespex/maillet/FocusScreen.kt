@@ -32,7 +32,7 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
     ).joinToString(" · ").ifEmpty { null }
 
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = model::refresh, modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 120.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Header(if (news.isNotEmpty()) stringResource(R.string.q_now) else stringResource(R.string.q_free), detail)
             if (accounts.isEmpty()) {
                 Column(Modifier.padding(top = 40.dp)) {

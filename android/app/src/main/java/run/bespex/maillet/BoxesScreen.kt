@@ -45,7 +45,7 @@ private fun order(f: FolderInfo) = when (f.role) {
 fun BoxesScreen(model: MailModel, onFolder: (Account, String) -> Unit, onAddAccount: () -> Unit) {
     val accounts by model.accounts.collectAsState()
     var open by remember { mutableStateOf(accounts.firstOrNull()?.id) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 120.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
         Header(stringResource(R.string.nav_boxes), if (accounts.size > 1) stringResource(R.string.n_accounts, accounts.size) else accounts.firstOrNull()?.label)
         if (accounts.isEmpty()) {
             Text(stringResource(R.string.no_account), color = mq.muted, fontSize = 17.sp)

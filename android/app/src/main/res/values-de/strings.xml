@@ -127,4 +127,7 @@
     <string name="provider_app_password">Nimm ein App-Passwort, nicht dein normales Passwort.</string>
     <string name="provider_open_app_password">App-Passwort anlegen →</string>
     <string name="provider_open_docs">Hilfe des Anbieters öffnen →</string>
+    <string name="search">Suche</string>
+    <string name="search_soon">Die Suche über alle Konten und Ordner kommt noch.</string>
+    <string name="notice_account_failed">Ein Konto ist nicht lesbar</string>
 </resources>

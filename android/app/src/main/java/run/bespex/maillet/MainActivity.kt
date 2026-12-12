@@ -39,7 +39,6 @@ private sealed interface Layer {
     data class Compose(val seed: Seed) : Layer
     data class Folder(val account: Account, val folder: String) : Layer
     data class Setup(val account: Account?) : Layer
-    data object Settings : Layer
     data object Probe : Layer
 }
 
@@ -61,7 +60,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun App(model: MailModel) {
-    var tab by remember { mutableStateOf("focus") }
+    var tab by remember { mutableStateOf(Tab.FOCUS) }
     var layers by remember { mutableStateOf(listOf<Layer>()) }
     val focus by model.focus.collectAsState()
     fun push(l: Layer) { layers = layers + l }
@@ -70,53 +69,26 @@ private fun App(model: MailModel) {
 
     Box(Modifier.fillMaxSize().background(mq.page)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
-                Box { IconTap("gear", stringResource(R.string.settings)) { push(Layer.Settings) }; if (warn) Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(11.dp).clip(androidx.compose.foundation.shape.CircleShape).background(mq.accent)) }
-            }
             Box(Modifier.weight(1f)) {
                 when (tab) {
-                    "focus" -> FocusScreen(model, onOpen = { push(Layer.Reader(it)) }, onCompose = { push(Layer.Compose(it)) }, onAddAccount = { push(Layer.Setup(null)) })
-                    else -> BoxesScreen(model, onFolder = { a, f -> push(Layer.Folder(a, f)) }, onAddAccount = { push(Layer.Setup(null)) })
+                    Tab.FOCUS -> FocusScreen(model, onOpen = { push(Layer.Reader(it)) }, onCompose = { push(Layer.Compose(it)) }, onAddAccount = { push(Layer.Setup(null)) })
+                    Tab.BOXES -> BoxesScreen(model, onFolder = { a, f -> push(Layer.Folder(a, f)) }, onAddAccount = { push(Layer.Setup(null)) })
+                    Tab.SEARCH -> SearchScreen()
+                    Tab.SETTINGS -> SettingsScreen(model, onEditAccount = { push(Layer.Setup(it)) }, onProbe = { push(Layer.Probe) })
                 }
             }
+            BottomBar(tab, { tab = it }, alert = warn) { if (model.accounts.value.isNotEmpty()) push(Layer.Compose(Seed(Mode.NEW))) else push(Layer.Setup(null)) }
         }
-        BottomBar(tab, onTab = { tab = it }, onNew = { if (model.accounts.value.isNotEmpty()) push(Layer.Compose(Seed(Mode.NEW))) else push(Layer.Setup(null)) })
+        androidx.activity.compose.BackHandler(enabled = layers.isEmpty() && tab != Tab.FOCUS) { tab = Tab.FOCUS }
         UndoBar(model)
         when (val top = layers.lastOrNull()) {
             is Layer.Reader -> ReaderScreen(model, top.item, { layers = layers.dropLast(1) + Layer.Compose(it) }, ::pop)
             is Layer.Compose -> ComposeScreen(model, top.seed, ::pop)
             is Layer.Folder -> FolderScreen(model, top.account, top.folder, { push(Layer.Reader(it)) }, ::pop)
             is Layer.Setup -> SetupScreen(model, top.account, ::pop)
-            Layer.Settings -> SettingsScreen(model, onEditAccount = { push(Layer.Setup(it)) }, onProbe = { push(Layer.Probe) }, onBack = ::pop)
             Layer.Probe -> androidx.compose.material3.MaterialTheme { Box(Modifier.fillMaxSize().background(mq.page)) { ProbeScreen() } }
             null -> {}
         }
-    }
-}
-
-@Composable
-private fun BottomBar(tab: String, onTab: (String) -> Unit, onNew: () -> Unit) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        Row(
-            Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, mq.page, mq.page))).navigationBarsPadding().padding(top = 18.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            NavTab("focus", "focus", stringResource(R.string.nav_focus), tab, onTab, Modifier.weight(1f))
-            Box(
-                Modifier.size(68.dp).clip(RoundedCornerShape(24.dp)).drop(RoundedCornerShape(24.dp), mq.accent, mq.accent.copy(alpha = 0.35f)).clickable(onClick = onNew),
-                contentAlignment = Alignment.Center,
-            ) { Ic("edit", mq.onAccent, 30.dp) }
-            NavTab("boxes", "inbox", stringResource(R.string.nav_boxes), tab, onTab, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun NavTab(id: String, icon: String, label: String, current: String, onTab: (String) -> Unit, modifier: Modifier) {
-    val on = id == current
-    Column(modifier.clickable { onTab(id) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Ic(icon, if (on) mq.accent else mq.muted, 24.dp)
-        Text(label, color = if (on) mq.accent else mq.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

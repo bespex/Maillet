@@ -36,8 +36,7 @@ import androidx.compose.ui.unit.sp
 
 /** Settings: accounts first (with a warning when one cannot be read), then how mail is shown. */
 @Composable
-fun SettingsScreen(model: MailModel, onEditAccount: (Account?) -> Unit, onProbe: () -> Unit, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
+fun SettingsScreen(model: MailModel, onEditAccount: (Account?) -> Unit, onProbe: () -> Unit) {
     val accounts by model.accounts.collectAsState()
     val focus by model.focus.collectAsState()
     var images by remember { mutableStateOf(model.prefs.imagesAlways) }
@@ -57,8 +56,7 @@ fun SettingsScreen(model: MailModel, onEditAccount: (Account?) -> Unit, onProbe:
         if (m != "off" && android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) askPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         choose(m)
     }
-    Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
-        Row { IconTap("back", stringResource(R.string.back), onBack) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
         Header(stringResource(R.string.settings), null)
         Label(stringResource(R.string.label_accounts), accounts.size)
         accounts.forEach { a ->

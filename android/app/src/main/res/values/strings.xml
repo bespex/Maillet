@@ -127,4 +127,7 @@
     <string name="provider_app_password">Use an app password, not your normal password.</string>
     <string name="provider_open_app_password">Create an app password →</string>
     <string name="provider_open_docs">Open the provider\'s help →</string>
+    <string name="search">Search</string>
+    <string name="search_soon">Search over all accounts and folders is coming.</string>
+    <string name="notice_account_failed">An account cannot be read</string>
 </resources>
