@@ -98,7 +98,7 @@
     <string name="f_subject">Betreff</string>
     <string name="f_text">Text</string>
     <string name="expect_answer">Antwort erwartet</string>
-    <string name="expect_hint">Wartet unter „Wartet“, bis eine Antwort kommt</string>
+    <string name="expect_hint">Bis zur Antwort im Blick behalten</string>
     <string name="send_done">Senden &amp; erledigt</string>
     <string name="send">Senden</string>
     <string name="quote_intro">Am %1$s schrieb %2$s:</string>

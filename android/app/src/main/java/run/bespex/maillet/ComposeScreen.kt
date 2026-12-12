@@ -162,7 +162,7 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
             Row(Modifier.toggleable(expect, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = { expect = it }), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.expect_answer), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 15.sp)
-                    Text(stringResource(R.string.expect_hint), color = mq.muted, fontSize = 12.sp)
+                    Text(stringResource(R.string.expect_hint), color = mq.muted, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
                 Switch(expect, null)
             }

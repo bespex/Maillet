@@ -98,7 +98,7 @@
     <string name="f_subject">Subject</string>
     <string name="f_text">Message</string>
     <string name="expect_answer">Answer expected</string>
-    <string name="expect_hint">Waits under \"Waiting\" until an answer comes</string>
+    <string name="expect_hint">Keep in view until answered</string>
     <string name="send_done">Send &amp; done</string>
     <string name="send">Send</string>
     <string name="quote_intro">On %1$s, %2$s wrote:</string>
