@@ -37,13 +37,9 @@ Ergebnis: Die App zeigt das Gesicht des Click-Dummys (Theme, Kopf, Symbole, „I
 
 ## E4: Entscheiden
 
-Status: offen
+Status: erledigt
 
-Ziel: Erledigt, Aufgabe, Ablegen, Anpinnen, Rauschen; Rückgängig; Benachrichtigung mit Aktionsknöpfen; der Strom „Bearbeiten“.
-
-Voraussetzung: E3
-
-Prüfung: Ein neuer Eingang wird in Sekunden entschieden, der Desktop zeigt denselben Stand.
+Ergebnis: Symbolleiste (erledigt, Aufgabe, anpinnen, ablegen, optional löschen mit zweitem Tippen) auf der großen Karte und im Leser, Wischen (rechts erledigt, links Aufgabe), „Rückgängig“ für sechs Sekunden, Ablegen in jeden Ordner mit Suche. Auf dem Emulator gegen einen Mail-Server geprüft (A23). Benachrichtigungs-Aktionen gehören zu E6, Rauschen und Kontakte zu T13.
 
 ## E5: Schreiben
 

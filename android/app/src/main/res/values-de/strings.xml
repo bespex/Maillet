@@ -73,4 +73,18 @@
         <item quantity="one">%1$d wartet</item>
         <item quantity="other">%1$d warten</item>
     </plurals>
+    <string name="act_done">Erledigt</string>
+    <string name="act_task">Als Aufgabe</string>
+    <string name="act_pin">Anpinnen</string>
+    <string name="act_unpin">Anpinnen aufheben</string>
+    <string name="act_file">In Ordner ablegen</string>
+    <string name="act_delete">Löschen</string>
+    <string name="act_sure">Sicher?</string>
+    <string name="msg_done">Erledigt · archiviert</string>
+    <string name="msg_task">In die Aufgaben verschoben</string>
+    <string name="msg_filed">Abgelegt</string>
+    <string name="msg_deleted">Gelöscht</string>
+    <string name="undo">RÜCKGÄNGIG</string>
+    <string name="file_title">Ablegen in …</string>
+    <string name="search_folder">Ordner suchen</string>
 </resources>

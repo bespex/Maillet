@@ -48,14 +48,18 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onAddAccount: () -> Un
             if (state.loaded && state.items.isEmpty() && state.errors.isEmpty()) {
                 Text(stringResource(R.string.all_decided), color = mq.muted, fontSize = 17.sp, modifier = Modifier.padding(top = 40.dp))
             }
-            news.firstOrNull()?.let { MailHero(it) { onOpen(it) } }
+            news.firstOrNull()?.let { h ->
+                androidx.compose.runtime.key(h.key) {
+                    MailHero(h, { onOpen(h) }) { ActionBar(model, h, h.mail.flagged, {}, {}, Modifier.padding(top = 14.dp)) }
+                }
+            }
             if (news.size > 1) {
                 Label(stringResource(R.string.label_next), news.size - 1)
-                news.drop(1).forEach { MailRow(it) { onOpen(it) } }
+                news.drop(1).forEach { androidx.compose.runtime.key(it.key) { SwipeRow(model, it) { onOpen(it) } } }
             }
             if (tasks.isNotEmpty()) {
                 Label(stringResource(R.string.label_tasks), tasks.size)
-                tasks.forEach { MailRow(it) { onOpen(it) } }
+                tasks.forEach { androidx.compose.runtime.key(it.key) { SwipeRow(model, it) { onOpen(it) } } }
             }
             if (waiting.isNotEmpty()) {
                 Label(stringResource(R.string.label_waiting), waiting.size)
@@ -63,7 +67,7 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onAddAccount: () -> Un
             }
             if (rest.isNotEmpty()) {
                 Label(stringResource(R.string.label_rest), rest.size)
-                rest.forEach { MailRow(it) { onOpen(it) } }
+                rest.forEach { androidx.compose.runtime.key(it.key) { SwipeRow(model, it) { onOpen(it) } } }
             }
         }
     }

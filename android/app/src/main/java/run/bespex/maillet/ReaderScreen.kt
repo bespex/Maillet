@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +36,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -59,6 +62,7 @@ fun ReaderScreen(model: MailModel, item: Item, onBack: () -> Unit) {
         runCatching { model.body(item) }.onSuccess { body = it }.onFailure { error = it.message ?: it.javaClass.simpleName }
     }
     val m = item.mail
+    var pinned by remember(item.key) { mutableStateOf(m.flagged) }
     Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconTap("back", stringResource(R.string.back), onBack)
@@ -98,6 +102,7 @@ fun ReaderScreen(model: MailModel, item: Item, onBack: () -> Unit) {
                 if (b.attachments.isNotEmpty()) AttachmentBar(b.attachments) { a ->
                     scope.launch { openAttachment(ctx, model, item, a) }
                 }
+                ActionBar(model, item, pinned, { pinned = it }, onBack, Modifier.navigationBarsPadding().padding(bottom = 4.dp))
             }
         }
     }
@@ -110,7 +115,7 @@ private fun Box48() { androidx.compose.foundation.layout.Spacer(Modifier.padding
 
 @Composable
 fun IconTap(icon: String, description: String, onClick: () -> Unit) {
-    androidx.compose.foundation.layout.Box(Modifier.padding(0.dp).clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick).padding(12.dp)) { Ic(icon, mq.ink, 24.dp) }
+    androidx.compose.foundation.layout.Box(Modifier.padding(0.dp).clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick).semantics { contentDescription = description }.padding(12.dp)) { Ic(icon, mq.ink, 24.dp) }
 }
 
 @Composable

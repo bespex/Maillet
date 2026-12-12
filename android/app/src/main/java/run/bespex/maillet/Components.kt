@@ -91,7 +91,7 @@ fun MailRow(item: Item, onOpen: () -> Unit) {
 
 /** The mail of the moment as a large card (the first of the new ones). */
 @Composable
-fun MailHero(item: Item, onOpen: () -> Unit) {
+fun MailHero(item: Item, onOpen: () -> Unit, actions: @Composable () -> Unit = {}) {
     val ctx = LocalContext.current
     val m = item.mail
     val shape = RoundedCornerShape(28.dp)
@@ -114,5 +114,6 @@ fun MailHero(item: Item, onOpen: () -> Unit) {
             Ic("clip", mq.muted, 18.dp)
             Text(stringResource(R.string.has_attachments), color = mq.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
         }
+        actions()
     }
 }

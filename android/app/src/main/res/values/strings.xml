@@ -73,4 +73,18 @@
         <item quantity="one">%1$d waiting</item>
         <item quantity="other">%1$d waiting</item>
     </plurals>
+    <string name="act_done">Done</string>
+    <string name="act_task">Make a task</string>
+    <string name="act_pin">Pin</string>
+    <string name="act_unpin">Unpin</string>
+    <string name="act_file">File in a folder</string>
+    <string name="act_delete">Delete</string>
+    <string name="act_sure">Sure?</string>
+    <string name="msg_done">Done · archived</string>
+    <string name="msg_task">Moved to tasks</string>
+    <string name="msg_filed">Filed</string>
+    <string name="msg_deleted">Deleted</string>
+    <string name="undo">UNDO</string>
+    <string name="file_title">File in …</string>
+    <string name="search_folder">Search folder</string>
 </resources>

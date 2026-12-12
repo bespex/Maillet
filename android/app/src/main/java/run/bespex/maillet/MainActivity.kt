@@ -79,6 +79,7 @@ private fun App(model: MailModel) {
             }
         }
         BottomBar(tab, onTab = { tab = it }, onNew = { /* writing comes with E5 */ })
+        UndoBar(model)
         when (val top = layers.lastOrNull()) {
             is Layer.Reader -> ReaderScreen(model, top.item, ::pop)
             is Layer.Folder -> FolderScreen(model, top.account, top.folder, { push(Layer.Reader(it)) }, ::pop)
@@ -113,5 +114,26 @@ private fun NavTab(id: String, icon: String, label: String, current: String, onT
     Column(modifier.clickable { onTab(id) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Ic(icon, if (on) mq.accent else mq.muted, 24.dp)
         Text(label, color = if (on) mq.accent else mq.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** The note after a decision, with "Undo" for a few seconds; also where a failed action is reported. */
+@Composable
+private fun UndoBar(model: MailModel) {
+    val undo by model.undo.collectAsState()
+    val problem by model.problem.collectAsState()
+    LaunchedEffect(undo) { val u = undo; if (u != null) { kotlinx.coroutines.delay(6000); if (model.undo.value === u) model.undo.value = null } }
+    LaunchedEffect(problem) { if (problem != null) { kotlinx.coroutines.delay(6000); model.problem.value = null } }
+    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 96.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
+        val u = undo
+        val msg = problem
+        if (msg != null) Text(msg, color = mq.onAccent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(mq.ink).padding(16.dp))
+        else if (u != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(mq.ink).padding(start = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(when (u.act) { Act.DONE -> R.string.msg_done; Act.TASK -> R.string.msg_task; Act.FILE -> R.string.msg_filed; Act.TRASH -> R.string.msg_deleted }),
+                color = mq.page, fontSize = 15.sp, modifier = Modifier.weight(1f),
+            )
+            Text(stringResource(R.string.undo), color = mq.accentSoft, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.clickable { model.undo.value = null; u.run() }.padding(18.dp))
+        }
     }
 }
