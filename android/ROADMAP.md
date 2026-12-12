@@ -49,13 +49,9 @@ Ergebnis: Neue Mail (✎), Antworten, Weiterleiten, Weiterschreiben am Entwurf; 
 
 ## E6: Hintergrund
 
-Status: offen
+Status: erledigt
 
-Ziel: Wahl zwischen Vordergrunddienst (IDLE) und Abfragen im Takt.
-
-Voraussetzung: E4
-
-Prüfung: Neue Mails melden sich in beiden Betriebsarten; der Akkuverbrauch ist gemessen.
+Ergebnis: Einstellung „Neue Mails melden“: Aus, Abfragen im Takt (WorkManager, 15 Minuten und mehr, nur mit Netz) oder Sofort (Vordergrunddienst mit IDLE je Konto, leise Dauermeldung). Jede neue Mail meldet sich mit Absender, Betreff und den Knöpfen „Erledigt“ und „Aufgabe“; „Jetzt prüfen“ in den Einstellungen. Auf dem Emulator geprüft (A25). Der Akkuverbrauch des Dienstes ist noch nicht gemessen (T11).
 
 ## E7: Feinschliff
 

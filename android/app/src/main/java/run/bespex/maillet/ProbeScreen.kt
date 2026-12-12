@@ -76,7 +76,7 @@ fun ProbeScreen() {
 
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         account()
-        context.startForegroundService(Intent(context, IdleService::class.java))
+        context.startForegroundService(Intent(context, ProbeService::class.java))
     }
 
     Column(Modifier.statusBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -98,7 +98,7 @@ fun ProbeScreen() {
             }) { Text("Send test") }
         }
         Button(onClick = {
-            if (idle) context.startService(Intent(context, IdleService::class.java).setAction("run.bespex.maillet.STOP"))
+            if (idle) context.startService(Intent(context, ProbeService::class.java).setAction("run.bespex.maillet.STOP"))
             else notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }) { Text(if (idle) "Stop IDLE" else "Start IDLE") }
         LazyColumn(Modifier.weight(1f, fill = true)) {

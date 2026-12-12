@@ -4,7 +4,7 @@ Android-App zu Maillet (Mail-Eingang mit erzwungener Entscheidung): dieselbe Arb
 dazu Schreiben, Antworten und Weiterleiten. Alles über IMAP und SMTP direkt zum Mail-Dienst, ohne eigenen
 Server. Schwester von `../Tasqlet-Android` (gleiche Werkzeuge, gleiche Regeln); Desktop-Vorlage ist `../Maillet`.
 
-Stand (2026-12-12): E1 erledigt (Click-Dummy abgenommen). E2: Mail-Kern und Test-App stehen, offen ist die Messung mit IDLE auf einem echten Handy (T11) und die CI (T12). E3 bis E5 erledigt: die App liest, entscheidet und schreibt (antworten, weiterleiten, Entwürfe, Senden & erledigt, Antwort erwartet). Als Nächstes E6 (Hintergrund).
+Stand (2026-12-12): E1 erledigt (Click-Dummy abgenommen). E2: Mail-Kern und Test-App stehen, offen ist die Messung mit IDLE auf einem echten Handy (T11) und die CI (T12). E3 bis E6 erledigt: die App liest, entscheidet, schreibt und meldet neue Mails (Abfragen oder Dienst). Als Nächstes E7 (Feinschliff); offen T11 (Akku-Messung).
 
 ## Lesen, bevor gearbeitet wird
 

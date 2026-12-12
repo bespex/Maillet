@@ -4,8 +4,8 @@
 
 ## Offene Punkte
 <!-- Fragestellungen, offene Entscheidungen, notwendige Abklärungen -->
-- [ ] T3 Meldung neuer Mails im Detail (Takt, Standardwert, Ruhezeiten); der Dienst ist bevorzugt (A3)
-  - Warum: Der Vordergrunddienst zeigt dauerhaft eine Benachrichtigung und kostet Akku; der Machbarkeitstest (E2) misst es.
+- [ ] T3 Meldung neuer Mails: Ruhezeiten, Neustart des Dienstes nach dem Einschalten des Handys
+  - Warum: E6 meldet im Takt oder sofort; offen sind Ruhezeiten (nachts keine Meldung) und der Dienst, der nach einem Neustart erst mit dem nächsten Öffnen der App wieder läuft (Android erlaubt den Start dieser Dienstart beim Hochfahren nicht).
 
 ## Aufgaben
 - [ ] T14 Schreiben ausbauen: Kontakt-Vorschläge, Anhänge, Senden ohne Netz

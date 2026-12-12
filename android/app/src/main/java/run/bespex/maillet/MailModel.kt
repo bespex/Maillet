@@ -63,6 +63,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
         store.upsert(a)
         synchronized(this) { clients.remove(a.id)?.close() }
         accounts.value = store.load()
+        Background.apply(getApplication(), prefs, reload = true)
         refresh()
     }
 
@@ -70,6 +71,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
         store.remove(id)
         synchronized(this) { clients.remove(id)?.close() }
         accounts.value = store.load()
+        Background.apply(getApplication(), prefs, reload = true)
         refresh()
     }
 
@@ -123,6 +125,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                 }
                 val origin = item.mail.folder
                 c.move(origin, item.mail.uid, dest)
+                Notifier.cancel(getApplication(), item.account.id, item.mail.uid)
                 if (act == Act.TASK) refreshAfter = true
                 // An answer that was waited for has been dealt with: the note "waiting" ends.
                 item.answerTo?.let { w -> runCatching { c.move(w.folder, w.uid, c.archiveFolder(item.account.archiveFolder)) } }

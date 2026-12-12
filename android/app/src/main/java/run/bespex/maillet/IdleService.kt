@@ -1,64 +1,51 @@
 package run.bespex.maillet
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
+import androidx.core.app.NotificationCompat
 import run.bespex.maillet.core.IdleWatcher
 import run.bespex.maillet.core.MailClient
 
-/** Holds the IDLE connection in a foreground service (A3); for the test it only logs what arrives. */
+/** "Sofort": a foreground service keeps one IDLE connection per account open and announces what arrives (A3). */
 class IdleService : Service() {
-    private var client: MailClient? = null
-    private var watcher: IdleWatcher? = null
+    private val running = mutableListOf<Pair<MailClient, IdleWatcher>>()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        val account = Probe.account ?: return START_NOT_STICKY.also { stopSelf() }
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Mail", NotificationManager.IMPORTANCE_LOW))
-        val stop = PendingIntent.getService(this, 0, Intent(this, IdleService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
-        val notification = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_dialog_email)
-            .setContentTitle("Maillet")
-            .setContentText("Waiting for new mail")
-            .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Stop", stop).build())
-            .build()
-        startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        if (watcher == null) {
-            val c = MailClient(account).also { client = it }
-            watcher = IdleWatcher(
-                c,
-                onNew = { mails -> mails.forEach { Probe.add("NEW: ${it.from?.display} – ${it.subject}") } },
-                onState = { Probe.add(if (it is IdleWatcher.State.Connected) "IDLE connected" else "IDLE failed: ${(it as IdleWatcher.State.Failed).error.message} (retry in ${it.retryInMillis / 1000} s)") },
-            ).also { it.start() }
-            Probe.idleRunning.value = true
-            Probe.add("IDLE started")
+        Notifier.channels(this)
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val n = NotificationCompat.Builder(this, Notifier.CHANNEL_SERVICE).setSmallIcon(R.drawable.ic_stat_mail)
+            .setContentTitle(getString(R.string.service_title)).setContentText(getString(R.string.service_text))
+            .setOngoing(true).setContentIntent(open).build()
+        startForeground(1000, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        if (running.isNotEmpty() && intent?.getBooleanExtra("reload", false) != true) return START_STICKY
+        stopWatching()
+        val accounts = AccountStore(this).load().filter { !it.disabled && it.settings.password.isNotEmpty() }
+        if (accounts.isEmpty() || Prefs(this).notifyMode != "push") { stopSelf(); return START_NOT_STICKY }
+        accounts.forEach { a ->
+            val c = MailClient(a.settings)
+            val w = IdleWatcher(c, onNew = { mails -> Notifier.report(applicationContext, a, mails) })
+            // Remember where the inbox stands now, so that only later mail is announced.
+            if (Prefs(this).lastUid(a.id) < 0) kotlin.concurrent.thread { runCatching { Notifier.report(applicationContext, a, c.list("INBOX", 30)) } }
+            w.start()
+            running += c to w
         }
         return START_STICKY
     }
 
-    override fun onDestroy() {
-        watcher?.stop()
-        client?.close()
-        watcher = null
-        Probe.idleRunning.value = false
-        Probe.add("IDLE stopped")
-        super.onDestroy()
+    private fun stopWatching() {
+        val old = running.toList()
+        running.clear()
+        // Closing connections waits for the servers: off the main thread.
+        kotlin.concurrent.thread(name = "maillet-stop", isDaemon = true) { old.forEach { (c, w) -> w.stop(); runCatching { c.close() } } }
     }
 
-    private companion object {
-        const val CHANNEL = "mail"
-        const val ACTION_STOP = "run.bespex.maillet.STOP"
+    override fun onDestroy() {
+        stopWatching()
+        super.onDestroy()
     }
 }

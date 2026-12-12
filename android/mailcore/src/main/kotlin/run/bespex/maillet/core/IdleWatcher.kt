@@ -35,7 +35,9 @@ class IdleWatcher(
 
     fun stop() {
         stopped.set(true)
-        runCatching { current?.close() }
+        val store = current
+        // Closing a store that sits in IDLE waits for the server; never do that on the caller's (maybe the main) thread.
+        thread(name = "maillet-idle-stop", isDaemon = true) { runCatching { store?.close() } }
         worker?.interrupt()
     }
 

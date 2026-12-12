@@ -30,4 +30,17 @@ class Prefs(context: Context) {
     var undoSendSeconds: Int
         get() = p.getInt("undoSendSeconds", 10)
         set(v) = p.edit().putInt("undoSendSeconds", v.coerceIn(0, 60)).apply()
+
+    /** How new mail is announced: "off", "poll" (every [pollMinutes]) or "push" (a service keeps IDLE open), A3. */
+    var notifyMode: String
+        get() = p.getString("notifyMode", "off") ?: "off"
+        set(v) = p.edit().putString("notifyMode", v).apply()
+
+    var pollMinutes: Int
+        get() = p.getInt("pollMinutes", 30)
+        set(v) = p.edit().putInt("pollMinutes", v.coerceAtLeast(15)).apply()
+
+    /** The highest inbox UID that has been announced (or was there when watching began); -1 = not yet known. */
+    fun lastUid(account: String): Long = p.getLong("last-$account", -1)
+    fun setLastUid(account: String, uid: Long) = p.edit().putLong("last-$account", uid).apply()
 }

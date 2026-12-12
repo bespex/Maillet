@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         model.refresh()
+        Background.apply(this, model.prefs)
     }
 }
 

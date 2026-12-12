@@ -107,4 +107,19 @@
     <string name="msg_sending">Sending …</string>
     <string name="set_undo">Wait before sending</string>
     <string name="set_undo_hint">\"Undo\" can catch a mail in this time; 0 = at once</string>
+    <string name="ch_mail">New mail</string>
+    <string name="ch_service">Watching for mail</string>
+    <string name="service_title">Maillet</string>
+    <string name="service_text">Waiting for new mail</string>
+    <string name="label_notify">Announce new mail</string>
+    <string name="notify_off">Off</string>
+    <string name="notify_off_hint">No notifications; look into the app</string>
+    <string name="notify_poll">Check now and then</string>
+    <string name="notify_poll_hint">Spares the battery; mail can arrive late (at least 15 minutes)</string>
+    <string name="notify_push">At once</string>
+    <string name="notify_push_hint">A service keeps the connection open and shows a quiet permanent notice; costs some battery</string>
+    <string name="set_poll">Check every</string>
+    <string name="check_now">Check now</string>
+    <string name="check_ok">Checked</string>
+    <string name="check_failed">%1$d account(s) could not be read</string>
 </resources>

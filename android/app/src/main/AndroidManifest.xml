@@ -28,5 +28,7 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
         <service android:name=".IdleService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".ProbeService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <receiver android:name=".MailActionReceiver" android:exported="false" />
     </application>
 </manifest>
