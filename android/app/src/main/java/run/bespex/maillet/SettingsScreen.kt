@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.sp
 
 /** Settings: accounts first (with a warning when one cannot be read), then how mail is shown. */
 @Composable
-fun SettingsScreen(model: MailModel, onEditAccount: (Account?) -> Unit, onProbe: () -> Unit) {
+fun SettingsScreen(model: MailModel, onEditAccount: (Account?) -> Unit) {
     val accounts by model.accounts.collectAsState()
     val focus by model.focus.collectAsState()
     var images by remember { mutableStateOf(model.prefs.imagesAlways) }
@@ -114,8 +114,6 @@ fun SettingsScreen(model: MailModel, onEditAccount: (Account?) -> Unit, onProbe:
             scope.launch { checked = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Notifier.checkAll(ctx) }; checking = false; model.refresh() }
         })
         checked?.let { f -> Text(stringResource(if (f == 0) R.string.check_ok else R.string.check_failed, f), color = if (f == 0) mq.ok else mq.amber, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp)) }
-        Label(stringResource(R.string.label_test))
-        SecondaryButton(stringResource(R.string.open_probe), onProbe)
     }
 }
 

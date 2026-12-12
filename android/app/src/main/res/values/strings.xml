@@ -56,8 +56,6 @@
     <string name="set_delete">Allow delete</string>
     <string name="set_delete_hint">Moves to the bin</string>
     <string name="set_days">Days that count as new</string>
-    <string name="label_test">Test</string>
-    <string name="open_probe">Connection and IDLE test</string>
     <plurals name="n_new">
         <item quantity="one">%1$d new</item>
         <item quantity="other">%1$d new</item>

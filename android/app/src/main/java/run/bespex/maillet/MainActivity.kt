@@ -39,7 +39,6 @@ private sealed interface Layer {
     data class Compose(val seed: Seed) : Layer
     data class Folder(val account: Account, val folder: String) : Layer
     data class Setup(val account: Account?) : Layer
-    data object Probe : Layer
 }
 
 class MainActivity : ComponentActivity() {
@@ -74,7 +73,7 @@ private fun App(model: MailModel) {
                     Tab.FOCUS -> FocusScreen(model, onOpen = { push(Layer.Reader(it)) }, onCompose = { push(Layer.Compose(it)) }, onAddAccount = { push(Layer.Setup(null)) })
                     Tab.BOXES -> BoxesScreen(model, onFolder = { a, f -> push(Layer.Folder(a, f)) }, onAddAccount = { push(Layer.Setup(null)) })
                     Tab.SEARCH -> SearchScreen()
-                    Tab.SETTINGS -> SettingsScreen(model, onEditAccount = { push(Layer.Setup(it)) }, onProbe = { push(Layer.Probe) })
+                    Tab.SETTINGS -> SettingsScreen(model, onEditAccount = { push(Layer.Setup(it)) })
                 }
             }
             BottomBar(tab, { tab = it }, alert = warn) { if (model.accounts.value.isNotEmpty()) push(Layer.Compose(Seed(Mode.NEW))) else push(Layer.Setup(null)) }
@@ -86,7 +85,6 @@ private fun App(model: MailModel) {
             is Layer.Compose -> ComposeScreen(model, top.seed, ::pop)
             is Layer.Folder -> FolderScreen(model, top.account, top.folder, { push(Layer.Reader(it)) }, ::pop)
             is Layer.Setup -> SetupScreen(model, top.account, ::pop)
-            Layer.Probe -> androidx.compose.material3.MaterialTheme { Box(Modifier.fillMaxSize().background(mq.page)) { ProbeScreen() } }
             null -> {}
         }
     }

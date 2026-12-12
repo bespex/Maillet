@@ -56,8 +56,6 @@
     <string name="set_delete">Löschen erlauben</string>
     <string name="set_delete_hint">Legt in den Papierkorb</string>
     <string name="set_days">Tage, die als neu zählen</string>
-    <string name="label_test">Test</string>
-    <string name="open_probe">Verbindungs- und IDLE-Test</string>
     <plurals name="n_new">
         <item quantity="one">%1$d neu</item>
         <item quantity="other">%1$d neu</item>
