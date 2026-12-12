@@ -72,23 +72,23 @@ fun SettingsScreen(model: MailModel, onEditAccount: (Account?) -> Unit, onProbe:
         }
         SecondaryButton(stringResource(R.string.add_account), { onEditAccount(null) }, Modifier.padding(top = 4.dp))
         Label(stringResource(R.string.label_display))
-        SwitchRow(stringResource(R.string.set_images), stringResource(R.string.set_images_hint), images) { images = it; model.prefs.imagesAlways = it }
-        SwitchRow(stringResource(R.string.set_rest), stringResource(R.string.set_rest_hint), rest) { rest = it; model.prefs.showRest = it; model.refresh() }
-        SwitchRow(stringResource(R.string.set_delete), stringResource(R.string.set_delete_hint), delete) { delete = it; model.prefs.deleteOffered = it }
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp).card(RoundedCornerShape(20.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.set_days), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                Text(stringResource(R.string.set_days_hint), color = mq.muted, fontSize = 13.sp)
+        listOf(false to R.string.inbox_new, true to R.string.inbox_all).forEach { (all, title) ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).selectable(rest == all, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = { rest = all; model.prefs.showRest = all; model.refresh() }).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.RadioButton(rest == all, null)
+                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                    Text(stringResource(title), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    Text(stringResource(if (all) R.string.inbox_all_hint else R.string.inbox_new_hint), color = mq.muted, fontSize = 13.sp)
+                }
             }
+        }
+        if (!rest) SettingRow(stringResource(R.string.set_days), null) {
             Stepper("−") { if (days > 1) { days--; model.prefs.inboxDays = days; model.refresh() } }
             Text("$days", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 12.dp))
             Stepper("+") { if (days < 60) { days++; model.prefs.inboxDays = days; model.refresh() } }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp).card(RoundedCornerShape(20.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.set_undo), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                Text(stringResource(R.string.set_undo_hint), color = mq.muted, fontSize = 13.sp)
-            }
+        SwitchRow(stringResource(R.string.set_images), stringResource(R.string.set_images_hint), images) { images = it; model.prefs.imagesAlways = it }
+        SwitchRow(stringResource(R.string.set_delete), stringResource(R.string.set_delete_hint), delete) { delete = it; model.prefs.deleteOffered = it }
+        SettingRow(stringResource(R.string.set_undo), stringResource(R.string.set_undo_hint)) {
             Stepper("−") { if (wait > 0) { wait = (wait - 5).coerceAtLeast(0); model.prefs.undoSendSeconds = wait } }
             Text("$wait s", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 8.dp))
             Stepper("+") { if (wait < 60) { wait = (wait + 5).coerceAtMost(60); model.prefs.undoSendSeconds = wait } }
@@ -103,8 +103,7 @@ fun SettingsScreen(model: MailModel, onEditAccount: (Account?) -> Unit, onProbe:
                 }
             }
         }
-        if (mode == "poll") Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.set_poll), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        if (mode == "poll") SettingRow(stringResource(R.string.set_poll), null) {
             Stepper("−") { if (poll > 15) { poll = (poll - 15).coerceAtLeast(15); model.prefs.pollMinutes = poll; Background.apply(ctx, model.prefs) } }
             Text("$poll min", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 8.dp))
             Stepper("+") { if (poll < 240) { poll += 15; model.prefs.pollMinutes = poll; Background.apply(ctx, model.prefs) } }
@@ -125,13 +124,19 @@ private fun Stepper(text: String, onClick: () -> Unit) {
     Box(Modifier.size(44.dp).clip(CircleShape).background(mq.surface2).clickable(onClick = onClick), contentAlignment = Alignment.Center) { Text(text, fontSize = 22.sp) }
 }
 
+/** A setting: title with its control on the right, the hint below across the full width. */
+@Composable
+private fun SettingRow(title: String, hint: String?, modifier: Modifier = Modifier, control: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).then(modifier).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(end = 12.dp))
+            control()
+        }
+        if (hint != null) Text(hint, color = mq.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
 @Composable
 private fun SwitchRow(title: String, hint: String, value: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).toggleable(value, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-            Text(hint, color = mq.muted, fontSize = 13.sp)
-        }
-        Switch(value, null)
-    }
+    SettingRow(title, hint, Modifier.toggleable(value, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange)) { Switch(value, null) }
 }

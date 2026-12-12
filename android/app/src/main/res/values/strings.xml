@@ -53,12 +53,9 @@
     <string name="disabled">Switched off</string>
     <string name="set_images">Load pictures from the net</string>
     <string name="set_images_hint">Off protects from tracking; each mail can still load them</string>
-    <string name="set_rest">Also show the rest of the inbox</string>
-    <string name="set_rest_hint">All mails in the mailbox, the new ones first</string>
-    <string name="set_delete">Offer "delete" as a decision</string>
-    <string name="set_delete_hint">A bin button that asks twice</string>
+    <string name="set_delete">Allow delete</string>
+    <string name="set_delete_hint">Moves to the bin</string>
     <string name="set_days">Days that count as new</string>
-    <string name="set_days_hint">Mails of the last days wait for a decision</string>
     <string name="label_test">Test</string>
     <string name="open_probe">Connection and IDLE test</string>
     <plurals name="n_new">
@@ -106,7 +103,7 @@
     <string name="act_more">More</string>
     <string name="msg_sending">Sending …</string>
     <string name="set_undo">Wait before sending</string>
-    <string name="set_undo_hint">\"Undo\" can catch a mail in this time; 0 = at once</string>
+    <string name="set_undo_hint">Lets you take a mail back</string>
     <string name="ch_mail">New mail</string>
     <string name="ch_service">Watching for mail</string>
     <string name="service_title">Maillet</string>
@@ -115,7 +112,7 @@
     <string name="notify_off">Off</string>
     <string name="notify_off_hint">No notifications; look into the app</string>
     <string name="notify_poll">Check now and then</string>
-    <string name="notify_poll_hint">Spares the battery; mail can arrive late (at least 15 minutes)</string>
+    <string name="notify_poll_hint">Spares the battery, but mail may be announced late</string>
     <string name="notify_push">At once</string>
     <string name="notify_push_hint">A service keeps the connection open and shows a quiet permanent notice; costs some battery</string>
     <string name="set_poll">Check every</string>
@@ -133,4 +130,8 @@
     <string name="pick_hint">Choose your mail service; the servers are filled in for you.</string>
     <string name="pick_other">Other (enter servers myself)</string>
     <string name="pick_unsupported">needs OAuth2</string>
+    <string name="inbox_new">Only new mails</string>
+    <string name="inbox_new_hint">The mails of the last days wait for a decision</string>
+    <string name="inbox_all">All mails</string>
+    <string name="inbox_all_hint">The whole inbox, the new ones first</string>
 </resources>

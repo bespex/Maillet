@@ -53,12 +53,9 @@
     <string name="disabled">Deaktiviert</string>
     <string name="set_images">Bilder aus dem Netz laden</string>
     <string name="set_images_hint">Aus schützt vor Tracking; jede Mail kann sie trotzdem laden</string>
-    <string name="set_rest">Auch den Rest des Eingangs zeigen</string>
-    <string name="set_rest_hint">Alle Mails im Postfach, Neues zuerst</string>
-    <string name="set_delete">„Löschen“ als Entscheidung anbieten</string>
-    <string name="set_delete_hint">Ein Papierkorb-Knopf, der zweimal fragt</string>
+    <string name="set_delete">Löschen erlauben</string>
+    <string name="set_delete_hint">Legt in den Papierkorb</string>
     <string name="set_days">Tage, die als neu zählen</string>
-    <string name="set_days_hint">Mails der letzten Tage warten auf eine Entscheidung</string>
     <string name="label_test">Test</string>
     <string name="open_probe">Verbindungs- und IDLE-Test</string>
     <plurals name="n_new">
@@ -106,7 +103,7 @@
     <string name="act_more">Mehr</string>
     <string name="msg_sending">Wird gesendet …</string>
     <string name="set_undo">Wartezeit vor dem Senden</string>
-    <string name="set_undo_hint">„Rückgängig“ holt die Mail in dieser Zeit zurück; 0 = sofort</string>
+    <string name="set_undo_hint">Ermöglicht das Zurückrufen</string>
     <string name="ch_mail">Neue Mails</string>
     <string name="ch_service">Wachen auf Mails</string>
     <string name="service_title">Maillet</string>
@@ -115,7 +112,7 @@
     <string name="notify_off">Aus</string>
     <string name="notify_off_hint">Keine Meldungen; du schaust in die App</string>
     <string name="notify_poll">Abfragen im Takt</string>
-    <string name="notify_poll_hint">Schont den Akku; Mails können verspätet melden (mindestens 15 Minuten)</string>
+    <string name="notify_poll_hint">Schont den Akku, aber Mails können verspätet melden</string>
     <string name="notify_push">Sofort</string>
     <string name="notify_push_hint">Ein Dienst hält die Verbindung offen und zeigt eine leise Dauermeldung; kostet etwas Akku</string>
     <string name="set_poll">Abfrage alle</string>
@@ -133,4 +130,8 @@
     <string name="pick_hint">Wähle deinen Mail-Dienst; die Server trägst du nicht selbst ein.</string>
     <string name="pick_other">Anderer Anbieter (Server selbst eintragen)</string>
     <string name="pick_unsupported">braucht OAuth2</string>
+    <string name="inbox_new">Nur neue Mails</string>
+    <string name="inbox_new_hint">Die Mails der letzten Tage warten auf eine Entscheidung</string>
+    <string name="inbox_all">Alle Mails</string>
+    <string name="inbox_all_hint">Der ganze Posteingang, Neues zuerst</string>
 </resources>
