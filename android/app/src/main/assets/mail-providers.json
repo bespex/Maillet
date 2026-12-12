@@ -1,0 +1,365 @@
+{
+  "schema": 1,
+  "updated": "2026-12-12",
+  "providers": [
+    {
+      "id": "mailbox-org",
+      "name": "mailbox.org",
+      "domains": [
+        "mailbox.org"
+      ],
+      "imap": {
+        "host": "imap.mailbox.org",
+        "port": 993,
+        "security": "ssl"
+      },
+      "smtp": {
+        "host": "smtp.mailbox.org",
+        "port": 465,
+        "security": "ssl"
+      },
+      "auth": {
+        "method": "app-password",
+        "username": "address"
+      },
+      "note": {
+        "de": "Mit Zwei-Faktor-Anmeldung legst du in den mailbox.org-Einstellungen ein Anwendungspasswort für Maillet an.",
+        "en": "With two-factor sign-in, create an app password for Maillet in the mailbox.org settings."
+      },
+      "links": {
+        "docs": "https://kb.mailbox.org/"
+      },
+      "archive_folder": "Archive",
+      "tested": false
+    },
+    {
+      "id": "posteo",
+      "name": "Posteo",
+      "domains": [
+        "posteo.de",
+        "posteo.net",
+        "posteo.eu",
+        "posteo.at",
+        "posteo.ch"
+      ],
+      "imap": {
+        "host": "posteo.de",
+        "port": 993,
+        "security": "ssl"
+      },
+      "smtp": {
+        "host": "posteo.de",
+        "port": 465,
+        "security": "ssl"
+      },
+      "auth": {
+        "method": "password",
+        "username": "address"
+      },
+      "note": {
+        "de": "Posteo-Konto-Passwort verwenden; hast du Zwei-Faktor aktiviert, legst du ein Anwendungspasswort an.",
+        "en": "Use your Posteo password; with two-factor on, create an app password."
+      },
+      "links": {
+        "docs": "https://posteo.de/hilfe"
+      },
+      "tested": false
+    },
+    {
+      "id": "gmx",
+      "name": "GMX",
+      "domains": [
+        "gmx.de",
+        "gmx.net",
+        "gmx.at",
+        "gmx.ch"
+      ],
+      "imap": {
+        "host": "imap.gmx.net",
+        "port": 993,
+        "security": "ssl"
+      },
+      "smtp": {
+        "host": "mail.gmx.net",
+        "port": 465,
+        "security": "ssl"
+      },
+      "auth": {
+        "method": "password",
+        "username": "address"
+      },
+      "note": {
+        "de": "Schalte zuerst im GMX-Postfach unter E-Mail → Einstellungen → POP3/IMAP Abruf den Zugriff für externe Programme ein.",
+        "en": "First switch on access for external programs in your GMX mailbox: E-Mail → Settings → POP3/IMAP."
+      },
+      "links": {
+        "docs": "https://support.gmx.com/pop-imap/imap/server.html"
+      },
+      "tested": false,
+      "checked": "2026-12-12"
+    },
+    {
+      "id": "web-de",
+      "name": "WEB.DE",
+      "domains": [
+        "web.de"
+      ],
+      "imap": {
+        "host": "imap.web.de",
+        "port": 993,
+        "security": "ssl"
+      },
+      "smtp": {
+        "host": "smtp.web.de",
+        "port": 587,
+        "security": "starttls"
+      },
+      "auth": {
+        "method": "password",
+        "username": "address"
+      },
+      "note": {
+        "de": "Schalte zuerst im WEB.DE-Postfach den Zugriff per IMAP für externe Programme ein (Einstellungen → POP3/IMAP Abruf).",
+        "en": "First switch on IMAP access for external programs in your WEB.DE mailbox (Settings → POP3/IMAP)."
+      },
+      "tested": false
+    },
+    {
+      "id": "t-online",
+      "name": "Telekom / T-Online",
+      "domains": [
+        "t-online.de",
+        "magenta.de"
+      ],
+      "imap": {
+        "host": "secureimap.t-online.de",
+        "port": 993,
+        "security": "ssl"
+      },
+      "smtp": {
+        "host": "securesmtp.t-online.de",
+        "port": 465,
+        "security": "ssl"
+      },
+      "auth": {
+        "method": "app-password",
+        "username": "address"
+      },
+      "note": {
+        "de": "Dafür brauchst du das „Passwort für E-Mail-Programme“; du legst es im Telekom-Kundencenter an. Das Passwort für die Webseite genügt nicht.",
+        "en": "You need the “password for e-mail programs”, set in the Telekom customer centre. Your web password is not enough."
+      },
+      "links": {
+        "docs": "https://www.telekom.de/hilfe/apps-dienste/e-mail/posteingang-postausgang-server"
+      },
+      "tested": false,
+      "checked": "2026-12-12"
+    },
+    {
+      "id": "ionos",
+      "name": "IONOS",
+      "domains": [
+        "ionos.de"
+      ],
+      "imap": {
+        "host": "imap.ionos.de",
+        "port": 993,
+        "security": "ssl"
+      },
+      "smtp": {
+        "host": "smtp.ionos.de",
+        "port": 587,
+        "security": "starttls"
+      },
+      "auth": {
+        "method": "password",
+        "username": "address"
+      },
+      "note": {
+        "de": "Postfachpasswort verwenden.",
+        "en": "Use the mailbox password."
+      },
+      "tested": false
+    },
+    {
+      "id": "strato",
+      "name": "STRATO",
+      "domains": [
+        "strato.de"
+      ],
+      "imap": {
+        "host": "imap.strato.de",
+        "port": 993,
+        "security": "ssl"
+      },
+      "smtp": {
+        "host": "smtp.strato.de",
+        "port": 465,
+        "security": "ssl"
+      },
+      "auth": {
+        "method": "password",
+        "username": "address"
+      },
+      "note": {
+        "de": "Postfachpasswort verwenden; als Benutzername gilt die volle Adresse.",
+        "en": "Use the mailbox password; the login name is the full address."
+      },
+      "tested": false
+    },
+    {
+      "id": "gmail",
+      "name": "Google Mail",
+      "domains": [
+        "gmail.com",
+        "googlemail.com"
+      ],
+      "imap": {
+        "host": "imap.gmail.com",
+        "port": 993,
+        "security": "ssl"
+      },
+      "smtp": {
+        "host": "smtp.gmail.com",
+        "port": 465,
+        "security": "ssl"
+      },
+      "auth": {
+        "method": "app-password",
+        "username": "address"
+      },
+      "note": {
+        "de": "Mit Zwei-Schritt-Bestätigung legst du ein App-Passwort für Maillet an; das normale Passwort funktioniert hier nicht.",
+        "en": "With 2-step verification, create an app password for Maillet; your normal password does not work here."
+      },
+      "links": {
+        "app_password": "https://myaccount.google.com/apppasswords"
+      },
+      "tested": false
+    },
+    {
+      "id": "yahoo",
+      "name": "Yahoo Mail",
+      "domains": [
+        "yahoo.com",
+        "yahoo.de",
+        "ymail.com"
+      ],
+      "imap": {
+        "host": "imap.mail.yahoo.com",
+        "port": 993,
+        "security": "ssl"
+      },
+      "smtp": {
+        "host": "smtp.mail.yahoo.com",
+        "port": 465,
+        "security": "ssl"
+      },
+      "auth": {
+        "method": "app-password",
+        "username": "address"
+      },
+      "note": {
+        "de": "Lege in den Yahoo-Kontosicherheitseinstellungen ein App-Passwort für Maillet an.",
+        "en": "Create an app password for Maillet in the Yahoo account security settings."
+      },
+      "links": {
+        "app_password": "https://login.yahoo.com/account/security"
+      },
+      "tested": false
+    },
+    {
+      "id": "icloud",
+      "name": "iCloud Mail",
+      "domains": [
+        "icloud.com",
+        "me.com",
+        "mac.com"
+      ],
+      "imap": {
+        "host": "imap.mail.me.com",
+        "port": 993,
+        "security": "ssl"
+      },
+      "smtp": {
+        "host": "smtp.mail.me.com",
+        "port": 587,
+        "security": "starttls"
+      },
+      "auth": {
+        "method": "app-password",
+        "username": "address"
+      },
+      "note": {
+        "de": "Lege auf account.apple.com ein App-spezifisches Passwort für Maillet an.",
+        "en": "Create an app-specific password for Maillet at account.apple.com."
+      },
+      "links": {
+        "docs": "https://support.apple.com/102654"
+      },
+      "tested": false
+    },
+    {
+      "id": "fastmail",
+      "name": "Fastmail",
+      "domains": [
+        "fastmail.com",
+        "fastmail.fm"
+      ],
+      "imap": {
+        "host": "imap.fastmail.com",
+        "port": 993,
+        "security": "ssl"
+      },
+      "smtp": {
+        "host": "smtp.fastmail.com",
+        "port": 465,
+        "security": "ssl"
+      },
+      "auth": {
+        "method": "app-password",
+        "username": "address"
+      },
+      "note": {
+        "de": "Lege in den Fastmail-Einstellungen unter Passwort & Sicherheit ein App-Passwort für Maillet an.",
+        "en": "Create an app password for Maillet in Fastmail under Password & Security."
+      },
+      "tested": false
+    },
+    {
+      "id": "outlook",
+      "name": "Outlook.com / Hotmail",
+      "domains": [
+        "outlook.com",
+        "outlook.de",
+        "hotmail.com",
+        "hotmail.de",
+        "live.com",
+        "live.de"
+      ],
+      "imap": {
+        "host": "outlook.office365.com",
+        "port": 993,
+        "security": "ssl"
+      },
+      "smtp": {
+        "host": "smtp-mail.outlook.com",
+        "port": 587,
+        "security": "starttls"
+      },
+      "auth": {
+        "method": "oauth2",
+        "username": "address"
+      },
+      "note": {
+        "de": "Microsoft lässt hier kein Passwort mehr zu, nur die Anmeldung über Microsofts Seite (OAuth2). Apps ohne diese Anmeldung können das Konto nicht lesen.",
+        "en": "Microsoft no longer accepts a password here, only sign-in on Microsoft's own page (OAuth2). Apps without it cannot read the account."
+      },
+      "links": {
+        "docs": "https://support.microsoft.com/office/c5d65390-9676-4763-b41f-d7986499a90d"
+      },
+      "tested": false,
+      "checked": "2026-12-12"
+    }
+  ]
+}

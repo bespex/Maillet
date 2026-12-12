@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M30,38h48a4,4 0 0 1 4,4v24a4,4 0 0 1 -4,4h-48a4,4 0 0 1 -4,-4v-24a4,4 0 0 1 4,-4z" />
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M28,42l26,18l26,-18" />
+<!-- The desktop's mark (../Maillet/src-tauri/icons/icon.svg): an envelope whose flap forms an M, scaled from its 512 grid into the 66 dp safe zone of an adaptive icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.15" android:scaleY="0.15" android:translateX="15.6" android:translateY="15.6">
+        <path android:strokeColor="#F2FBF9" android:strokeWidth="36"
+            android:pathData="M152,140 H360 A48,48 0 0 1 408,188 V324 A48,48 0 0 1 360,372 H152 A48,48 0 0 1 104,324 V188 A48,48 0 0 1 152,140 Z" />
+        <path android:strokeColor="#F2FBF9" android:strokeWidth="38"
+            android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M164,316 V196 L256,268 L348,196 V316" />
+    </group>
 </vector>

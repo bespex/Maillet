@@ -101,7 +101,10 @@ fun MailletTheme(content: @Composable () -> Unit) {
         surface = p.page, onSurface = p.ink, onSurfaceVariant = p.muted,
     )
     CompositionLocalProvider(LocalPalette provides p) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(colorScheme = scheme) {
+            // Without a surface, text falls back to black and is unreadable on the dark page.
+            androidx.compose.material3.Surface(color = p.page, contentColor = p.ink, content = content)
+        }
     }
 }
 

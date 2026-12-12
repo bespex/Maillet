@@ -27,19 +27,11 @@ fun whenText(c: Context, t: Instant?): String {
     }
 }
 
-/** Best guess of server names and ports from the address (users can change them); known services first. */
+/** Last resort for an address no provider list knows: the usual names `imap.<domain>` and `smtp.<domain>` (users can change them). */
 data class Guess(val imapHost: String, val smtpHost: String, val imapPort: Int = 993, val smtpPort: Int = 465)
 
 fun guessServers(address: String): Guess? {
     val domain = address.substringAfter('@', "").lowercase().trim()
     if (domain.isEmpty() || '.' !in domain) return null
-    return when (domain) {
-        "mailbox.org" -> Guess("imap.mailbox.org", "smtp.mailbox.org")
-        "posteo.de", "posteo.net" -> Guess("posteo.de", "posteo.de")
-        "gmx.de", "gmx.net", "gmx.at", "gmx.ch" -> Guess("imap.gmx.net", "mail.gmx.net")
-        "web.de" -> Guess("imap.web.de", "smtp.web.de")
-        "gmail.com", "googlemail.com" -> Guess("imap.gmail.com", "smtp.gmail.com")
-        "fastmail.com", "fastmail.fm" -> Guess("imap.fastmail.com", "smtp.fastmail.com")
-        else -> Guess("imap.$domain", "smtp.$domain")
-    }
+    return Guess("imap.$domain", "smtp.$domain")
 }

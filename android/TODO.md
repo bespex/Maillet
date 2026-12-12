@@ -1,6 +1,6 @@
 # TODO
 
-<!-- Nächste Kennungen: T15, I1. -->
+<!-- Nächste Kennungen: T16, I1. -->
 
 ## Offene Punkte
 <!-- Fragestellungen, offene Entscheidungen, notwendige Abklärungen -->
@@ -8,6 +8,10 @@
   - Warum: E6 meldet im Takt oder sofort; offen sind Ruhezeiten (nachts keine Meldung) und der Dienst, der nach einem Neustart erst mit dem nächsten Öffnen der App wieder läuft (Android erlaubt den Start dieser Dienstart beim Hochfahren nicht).
 
 ## Aufgaben
+- [ ] T15 Desktop-Maillet liest die Anbieterliste aus `Data` (mail-providers) und richtet bekannte Dienste damit ein
+  - Warum: Die Liste gilt für beide Apps; Android liest sie schon (A26), der Desktop noch nicht.
+  - Fertig, wenn: das Einrichten eines Kontos am Desktop Server, Ports und Hinweise aus der Liste füllt, mit mitgelieferter Kopie und Zwischenspeicher wie in `Tasqlet`.
+  - Siehe: ../Data/mail-providers/README.md
 - [ ] T14 Schreiben ausbauen: Kontakt-Vorschläge, Anhänge, Senden ohne Netz
   - Warum: E5 schreibt Text-Mails; es fehlen Vorschläge aus dem Adressbuch (nur lesen, A13), Anhänge und ein Postausgang, der ohne Netz wartet und später sendet (bisher bleibt die Mail als Entwurf liegen und es erscheint ein Fehler).
   - Fertig, wenn: die drei Punkte im Schreiben nutzbar sind; ein Senden im Flugmodus geht nach der Rückkehr des Netzes hinaus.

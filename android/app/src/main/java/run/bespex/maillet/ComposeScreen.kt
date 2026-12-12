@@ -4,6 +4,7 @@ import android.text.Html
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -158,12 +159,12 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
                 textStyle = androidx.compose.ui.text.TextStyle(fontFamily = MailFont, fontSize = 17.sp, lineHeight = 24.sp))
         }
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.toggleable(expect, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = { expect = it }), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.expect_answer), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 15.sp)
                     Text(stringResource(R.string.expect_hint), color = mq.muted, fontSize = 12.sp)
                 }
-                Switch(expect, { expect = it })
+                Switch(expect, null)
             }
             if (item != null && seed.mode == Mode.REPLY && item.kind != Kind.WAIT) {
                 PrimaryButton(stringResource(R.string.send_done), { send(true) }, enabled = canSend)

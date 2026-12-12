@@ -1,6 +1,7 @@
 package run.bespex.maillet
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -30,9 +31,9 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 @Composable
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(18.dp)).background(mq.surface2).clickable(onClick = onClick),
+        modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(18.dp)).background(mq.surface).border(1.5.dp, mq.accent, RoundedCornerShape(18.dp)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Text(text, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+    ) { Text(text, color = mq.accent, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
 }
 
 /** A message in the page, e.g. why an account could not be read. */

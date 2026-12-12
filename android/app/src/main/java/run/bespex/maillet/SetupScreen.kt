@@ -17,6 +17,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,9 +72,23 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
         )
     }
 
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var list by remember { mutableStateOf(MailProviders.local(ctx)) }
+    LaunchedEffect(Unit) { list = withContext(Dispatchers.IO) { MailProviders.refresh(ctx) } }
+    val provider = list.find(address)
+
+    fun apply(p: MailProvider, addr: String) {
+        imapHost = p.imapHost; imapPort = p.imapPort.toString(); smtpHost = p.smtpHost; smtpPort = p.smtpPort.toString()
+        user = if (p.usernameIsLocalPart) addr.substringBefore('@') else ""
+        if (archive.isBlank() && p.archiveFolder != null) archive = p.archiveFolder
+    }
+
     fun onAddress(v: String) {
         address = v
-        if (existing == null) guessServers(v)?.let { g -> imapHost = g.imapHost; smtpHost = g.smtpHost; imapPort = g.imapPort.toString(); smtpPort = g.smtpPort.toString() }
+        if (existing != null) return
+        val p = list.find(v)
+        if (p != null) apply(p, v)
+        else guessServers(v)?.let { g -> imapHost = g.imapHost; smtpHost = g.smtpHost; imapPort = g.imapPort.toString(); smtpPort = g.smtpPort.toString(); user = "" }
     }
 
     val ok = address.contains('@') && imapHost.isNotBlank() && smtpHost.isNotBlank() && (password.isNotEmpty() || existing != null)
@@ -79,6 +97,7 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
         Header(stringResource(if (existing == null) R.string.add_account else R.string.edit_account), stringResource(R.string.setup_hint))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Field(address, ::onAddress, stringResource(R.string.f_address), KeyboardType.Email)
+            provider?.let { p -> ProviderCard(p) }
             Field(password, { password = it }, stringResource(if (existing == null) R.string.f_password else R.string.f_password_keep), KeyboardType.Password, secret = true)
             Field(label, { label = it }, stringResource(R.string.f_label))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -91,9 +110,9 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
             }
             Field(user, { user = it }, stringResource(R.string.f_user), KeyboardType.Email)
             Field(archive, { archive = it }, stringResource(R.string.f_archive))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.toggleable(invalid, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = { invalid = it }), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.f_invalid_certs), modifier = Modifier.weight(1f), fontSize = 15.sp)
-                Switch(invalid, { invalid = it })
+                Switch(invalid, null)
             }
         }
         result?.let { (good, text) -> Text(text, color = if (good) mq.ok else mq.amber, modifier = Modifier.padding(top = 14.dp), fontSize = 14.sp) }
@@ -126,4 +145,24 @@ private fun Field(value: String, onChange: (String) -> Unit, label: String, type
         keyboardOptions = KeyboardOptions(keyboardType = type),
         visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
     )
+}
+
+/** What the list knows about the service of the address: its name, what to do first, and where to get an app password. */
+@Composable
+private fun ProviderCard(p: MailProvider) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val warn = !p.signInSupported
+    Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).background(if (warn) mq.amberSoft else mq.accentSoft).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.provider_known, p.name), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = if (warn) mq.amber else mq.accent, fontSize = 15.sp)
+        if (warn) Text(stringResource(R.string.provider_oauth), color = mq.amber, fontSize = 14.sp)
+        else if (p.method == "app-password") Text(stringResource(R.string.provider_app_password), fontSize = 14.sp)
+        p.note()?.let { Text(it, fontSize = 14.sp) }
+        (p.appPasswordLink ?: p.docsLink)?.let { link ->
+            Text(
+                stringResource(if (p.appPasswordLink != null) R.string.provider_open_app_password else R.string.provider_open_docs), color = mq.accent,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, fontSize = 14.sp,
+                modifier = Modifier.clickable { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }.padding(vertical = 6.dp),
+            )
+        }
+    }
 }

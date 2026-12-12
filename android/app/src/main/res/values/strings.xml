@@ -122,4 +122,9 @@
     <string name="check_now">Check now</string>
     <string name="check_ok">Checked</string>
     <string name="check_failed">%1$d account(s) could not be read</string>
+    <string name="provider_known">%1$s is known: server and ports are filled in.</string>
+    <string name="provider_oauth">This service accepts no password for apps like this, only its own web sign-in (OAuth2), which Maillet cannot do yet.</string>
+    <string name="provider_app_password">Use an app password, not your normal password.</string>
+    <string name="provider_open_app_password">Create an app password →</string>
+    <string name="provider_open_docs">Open the provider\'s help →</string>
 </resources>

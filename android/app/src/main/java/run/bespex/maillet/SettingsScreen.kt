@@ -3,6 +3,8 @@ package run.bespex.maillet
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,7 +64,7 @@ fun SettingsScreen(model: MailModel, onEditAccount: (Account?) -> Unit, onProbe:
         accounts.forEach { a ->
             val err = focus.errors[a.id]
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).clickable { onEditAccount(a) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(12.dp).clip(CircleShape).background(when { a.disabled -> mq.muted; err != null -> mq.accent; focus.loaded -> mq.ok; else -> mq.muted }))
+                Box(Modifier.size(12.dp).clip(CircleShape).background(when { a.disabled -> mq.muted; err != null -> mq.amber; focus.loaded -> mq.ok; else -> mq.muted }))
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(a.label, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(err ?: if (a.disabled) stringResource(R.string.disabled) else a.settings.address, color = if (err != null) mq.amber else mq.muted, fontSize = 13.sp)
@@ -95,8 +97,8 @@ fun SettingsScreen(model: MailModel, onEditAccount: (Account?) -> Unit, onProbe:
         }
         Label(stringResource(R.string.label_notify))
         listOf("off" to R.string.notify_off, "poll" to R.string.notify_poll, "push" to R.string.notify_push).forEach { (m, title) ->
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).clickable { pick(m) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.RadioButton(mode == m, { pick(m) })
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).selectable(mode == m, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = { pick(m) }).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.RadioButton(mode == m, null)
                 Column(Modifier.weight(1f).padding(start = 8.dp)) {
                     Text(stringResource(title), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                     Text(stringResource(when (m) { "off" -> R.string.notify_off_hint; "poll" -> R.string.notify_poll_hint; else -> R.string.notify_push_hint }), color = mq.muted, fontSize = 13.sp)
@@ -127,11 +129,11 @@ private fun Stepper(text: String, onClick: () -> Unit) {
 
 @Composable
 private fun SwitchRow(title: String, hint: String, value: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).toggleable(value, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             Text(hint, color = mq.muted, fontSize = 13.sp)
         }
-        Switch(value, onChange)
+        Switch(value, null)
     }
 }
