@@ -130,4 +130,7 @@
     <string name="search">Suche</string>
     <string name="search_soon">Die Suche über alle Konten und Ordner kommt noch.</string>
     <string name="notice_account_failed">Ein Konto ist nicht lesbar</string>
+    <string name="pick_hint">Wähle deinen Mail-Dienst; die Server trägst du nicht selbst ein.</string>
+    <string name="pick_other">Anderer Anbieter (Server selbst eintragen)</string>
+    <string name="pick_unsupported">braucht OAuth2</string>
 </resources>

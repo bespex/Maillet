@@ -130,4 +130,7 @@
     <string name="search">Search</string>
     <string name="search_soon">Search over all accounts and folders is coming.</string>
     <string name="notice_account_failed">An account cannot be read</string>
+    <string name="pick_hint">Choose your mail service; the servers are filled in for you.</string>
+    <string name="pick_other">Other (enter servers myself)</string>
+    <string name="pick_unsupported">needs OAuth2</string>
 </resources>

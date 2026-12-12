@@ -75,7 +75,9 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var list by remember { mutableStateOf(MailProviders.local(ctx)) }
     LaunchedEffect(Unit) { list = withContext(Dispatchers.IO) { MailProviders.refresh(ctx) } }
-    val provider = list.find(address)
+    var chosen by remember { mutableStateOf<MailProvider?>(null) }
+    var picking by remember { mutableStateOf(existing == null) }
+    val provider = chosen ?: list.find(address)
 
     fun apply(p: MailProvider, addr: String) {
         imapHost = p.imapHost; imapPort = p.imapPort.toString(); smtpHost = p.smtpHost; smtpPort = p.smtpPort.toString()
@@ -85,13 +87,17 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
 
     fun onAddress(v: String) {
         address = v
-        if (existing != null) return
+        if (existing != null || chosen != null) return
         val p = list.find(v)
         if (p != null) apply(p, v)
         else guessServers(v)?.let { g -> imapHost = g.imapHost; smtpHost = g.smtpHost; imapPort = g.imapPort.toString(); smtpPort = g.smtpPort.toString(); user = "" }
     }
 
     val ok = address.contains('@') && imapHost.isNotBlank() && smtpHost.isNotBlank() && (password.isNotEmpty() || existing != null)
+    if (picking) {
+        ProviderPicker(list.providers, onDone, onPick = { p -> chosen = p; if (p != null) apply(p, address); picking = false })
+        return
+    }
     Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
         Row { IconTap("back", stringResource(R.string.back), onDone) }
         Header(stringResource(if (existing == null) R.string.add_account else R.string.edit_account), stringResource(R.string.setup_hint))
