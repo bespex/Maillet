@@ -372,7 +372,7 @@ impl Commands {
         if account.is_graph() {
             return super::graph::shared().archive(account, uid).await;
         }
-        self.run(account, Archive(uid, account.mailbox.clone())).await
+        self.run(account, Archive(uid, account.mailbox.clone(), account.archive_folder.clone())).await
     }
 
     /// Pins (`\Flagged`, the star in most mail clients) or unpins a mail.
@@ -471,7 +471,7 @@ impl Commands {
         if account.is_graph() {
             return super::graph::shared().move_found(account, message_id, to).await;
         }
-        self.run(account, MoveById { from: from.to_vec(), message_id: message_id.to_string(), to: to.map(str::to_string), mailbox: account.mailbox.clone() }).await
+        self.run(account, MoveById { from: from.to_vec(), message_id: message_id.to_string(), to: to.map(str::to_string), mailbox: account.mailbox.clone(), archive_folder: account.archive_folder.clone() }).await
     }
 
     /// Opens the command connection ahead of time, or keeps it alive with a
@@ -559,13 +559,27 @@ async fn move_to(s: &mut Session, uid: u32, folder: &str) -> Result<()> {
     Ok(())
 }
 
-struct Archive(u32, String);
+/// The folder archived mails go to: the one chosen in the account, else the one the server
+/// marks as archive (Gmail: "All Mail"), else one named like it, else "Archive" is created.
+async fn archive_folder(s: &mut Session, mailbox: &str, chosen: &str) -> Result<String> {
+    let chosen = chosen.trim();
+    if !chosen.is_empty() {
+        ensure_folder(s, chosen).await?;
+        return Ok(chosen.to_string());
+    }
+    if let Some(folder) = find_folder(s, &[NameAttribute::Archive, NameAttribute::All], &["archive", "archiv", "archives"], mailbox).await? {
+        return Ok(folder);
+    }
+    ensure_folder(s, "Archive")
+        .await
+        .context("No archive folder found on the server and \"Archive\" cannot be created – choose the archive folder in the account settings")?;
+    Ok("Archive".into())
+}
+
+struct Archive(u32, String, String);
 impl AsyncOp<String> for Archive {
     async fn call(&self, s: &mut Session) -> Result<String> {
-        // Gmail has no archive folder; "All Mail" (\All) is where archived mails live.
-        let folder = find_folder(s, &[NameAttribute::Archive, NameAttribute::All], &["archive", "archiv", "archives"], &self.1)
-            .await?
-            .context("No archive folder found on the server – create a folder named \"Archive\"")?;
+        let folder = archive_folder(s, &self.1, &self.2).await?;
         SetSeen(self.0, true).call(s).await?;
         move_to(s, self.0, &folder).await?;
         Ok(folder)
@@ -750,6 +764,7 @@ struct MoveById {
     message_id: String,
     to: Option<String>,
     mailbox: String,
+    archive_folder: String,
 }
 impl AsyncOp<String> for MoveById {
     async fn call(&self, s: &mut Session) -> Result<String> {
@@ -758,9 +773,7 @@ impl AsyncOp<String> for MoveById {
                 ensure_folder(s, f).await?;
                 f.clone()
             }
-            None => find_folder(s, &[NameAttribute::Archive, NameAttribute::All], &["archive", "archiv", "archives"], &self.from[0])
-                .await?
-                .context("No archive folder found on the server – create a folder named \"Archive\"")?,
+            None => archive_folder(s, &self.from[0], &self.archive_folder).await?,
         };
         let id = self.message_id.trim_matches(['<', '>']).replace('"', "");
         let result = async {

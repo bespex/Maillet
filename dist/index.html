@@ -304,6 +304,9 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
           <input id="f-label" placeholder="e.g. Gmail" data-t-ph="set.accounts.e_g_gmail">
         </div>
       </div>
+      <div class="form-group">
+        <label class="check"><input type="checkbox" id="f-disabled"> <span data-t="set.accounts.disabled">Switched off (stays set up, but is not used)</span></label>
+      </div>
       <div id="graph-fields" style="display:none">
         <div class="grid-2">
           <div class="form-group">
@@ -365,6 +368,10 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
         <div class="form-group">
           <label data-t="set.accounts.mailbox">Mailbox</label>
           <input id="f-mailbox" value="INBOX">
+        </div>
+        <div class="form-group">
+          <label data-t="set.accounts.archive_folder">Archive folder</label>
+          <input id="f-archive" placeholder="automatic" data-t-ph="set.accounts.archive_auto">
         </div>
       </div>
       </div>
@@ -662,7 +669,7 @@ const appliesTo = (rule, tag) => (rule.tags || []).some(t => t === ALL || t === 
 const rulesFor = tag => rules.filter(r => appliesTo(r, tag))
 
 function renderBadges() {
-  const states = accounts.map(a => statuses[a.id]?.state)
+  const states = accounts.filter(a => !a.disabled).map(a => statuses[a.id]?.state)
   document.getElementById('dot-accounts').className = 'badge dot ' +
     (states.includes('error') ? 'error' : states.length && states.every(s => s === 'ok') ? 'ok' : '')
   const unassigned = rules.filter(r => !(r.tags || []).length).length
@@ -717,6 +724,7 @@ function tagChips(tags) {
 let editAccountId = null
 
 function renderStatus(id) {
+  if (accounts.find(a => a.id === id)?.disabled) return `<div class="status"><span class="dot"></span><span class="msg dim">${t('set.js.st_disabled')}</span></div>`
   const st = statuses[id]
   if (!st) return `<div class="status"><span class="dot"></span><span class="msg dim">${t('set.js.no_attempt')}</span></div>`
   const when = new Date(st.timestamp * 1000).toLocaleString()
@@ -780,6 +788,8 @@ function openAccount(id) {
   document.getElementById('f-user').value = a.user || ''
   document.getElementById('f-pass').value = ''
   document.getElementById('f-mailbox').value = a.mailbox || 'INBOX'
+  document.getElementById('f-archive').value = a.archive_folder || ''
+  document.getElementById('f-disabled').checked = !!a.disabled
   document.getElementById('f-kind').value = a.kind || 'imap'
   document.getElementById('f-kind').disabled = !!id
   document.getElementById('f-client-id').value = a.client_id || ''
@@ -860,7 +870,7 @@ async function graphSignIn() {
 
 function accountForm() {
   const existing = accounts.find(x => x.id === editAccountId)
-  if (existing && existing.kind === 'graph') return { ...existing, label: document.getElementById('f-label').value, pass: '' }
+  if (existing && existing.kind === 'graph') return { ...existing, label: document.getElementById('f-label').value, disabled: document.getElementById('f-disabled').checked, pass: '' }
   return {
     id: editAccountId || crypto.randomUUID(),
     label: document.getElementById('f-label').value,
@@ -871,6 +881,8 @@ function accountForm() {
     user: document.getElementById('f-user').value.trim(),
     pass: document.getElementById('f-pass').value,
     mailbox: document.getElementById('f-mailbox').value || 'INBOX',
+    archive_folder: document.getElementById('f-archive').value.trim(),
+    disabled: document.getElementById('f-disabled').checked,
   }
 }
 

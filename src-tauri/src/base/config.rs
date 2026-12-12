@@ -53,6 +53,12 @@ pub struct AccountConfig {
     #[serde(default, skip_serializing)]
     pub pass: String,
     pub mailbox: String,
+    /// Switched off: stays set up, but is not watched and not used.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub disabled: bool,
+    /// Target of "done"; empty = the folder the server marks as archive.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub archive_folder: String,
     #[serde(default, skip_serializing_if = "is_imap")]
     pub kind: AccountKind,
     /// Graph only: the app registration (client ID) used to sign in.
@@ -81,6 +87,8 @@ impl Default for AccountConfig {
             user: String::new(),
             pass: String::new(),
             mailbox: "INBOX".to_string(),
+            disabled: false,
+            archive_folder: String::new(),
             kind: AccountKind::Imap,
             client_id: String::new(),
             tenant: String::new(),
@@ -421,6 +429,8 @@ pub fn update_account(
         existing.allow_invalid_certs = account.allow_invalid_certs;
         existing.user = std::mem::take(&mut account.user);
         existing.mailbox = std::mem::take(&mut account.mailbox);
+        existing.disabled = account.disabled;
+        existing.archive_folder = account.archive_folder.trim().to_string();
     }
     save_config(&cfg)?;
     Ok(cfg.accounts.clone())
@@ -673,6 +683,7 @@ pub fn get_accounts(config: &SharedConfig) -> Vec<AccountConfig> {
 /// Blocking, at start; the running app uses [`accounts_with_passwords_in`].
 pub fn load_accounts_with_passwords() -> Result<Vec<AccountConfig>> {
     let mut accounts = load_config()?.accounts;
+    accounts.retain(|a| !a.disabled);
     for account in &mut accounts {
         account.pass = load_password(&account.id).unwrap_or_default();
     }
@@ -684,6 +695,7 @@ pub fn load_accounts_with_passwords() -> Result<Vec<AccountConfig>> {
 /// after the first read.
 pub async fn accounts_with_passwords_in(config: &SharedConfig) -> Result<Vec<AccountConfig>> {
     let mut accounts = config.lock().await.accounts.clone();
+    accounts.retain(|a| !a.disabled);
     off_thread(move || {
         for account in &mut accounts {
             account.pass = load_password(&account.id).unwrap_or_default();
