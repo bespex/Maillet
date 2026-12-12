@@ -57,7 +57,7 @@ Ergebnis: Einstellung „Neue Mails melden“: Aus, Abfragen im Takt (WorkManage
 
 Status: offen
 
-Ziel: Mehrere Konten, Suche mit Filtern, Veröffentlichungsweg und Signatur der App.
+Ziel: Mehrere Konten, Suche mit Filtern, Veröffentlichungsweg und Signatur der App (erstes Release 0.1.0 vorbereitet, A29).
 
 Voraussetzung: E5, E6
 

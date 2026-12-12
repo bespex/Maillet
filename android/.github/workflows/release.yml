@@ -1,0 +1,68 @@
+name: Release
+
+# A tag v<versionName> builds the signed APK and publishes it as a release (A29).
+# workflow_dispatch only builds (artifact, no release).
+# Secrets: MAILLET_KEYSTORE_B64 (the release keystore, base64), MAILLET_KEYSTORE_PASSWORD,
+# MAILLET_KEY_ALIAS, MAILLET_KEY_PASSWORD. The key itself is never in the repository.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check tag matches app version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match versionName $version in app/build.gradle.kts" >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Android platform
+        run: |
+          sdkmanager="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | sort -V | tail -1)/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null
+          "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Release key
+        run: |
+          echo "${{ secrets.MAILLET_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "MAILLET_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Test and build
+        env:
+          MAILLET_KEYSTORE_PASSWORD: ${{ secrets.MAILLET_KEYSTORE_PASSWORD }}
+          MAILLET_KEY_ALIAS: ${{ secrets.MAILLET_KEY_ALIAS }}
+          MAILLET_KEY_PASSWORD: ${{ secrets.MAILLET_KEY_PASSWORD }}
+        run: ./gradlew :mailcore:test assembleRelease --console=plain
+      - name: Name and verify the APK
+        run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          cp app/build/outputs/apk/release/app-release.apk "maillet-$version.apk"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose "maillet-$version.apk"
+          sha256sum "maillet-$version.apk" > "maillet-$version.apk.sha256"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: maillet-apk
+          path: maillet-*.apk*
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" maillet-*.apk maillet-*.apk.sha256 \
+            --title "Maillet Android ${GITHUB_REF_NAME#v}" --generate-notes

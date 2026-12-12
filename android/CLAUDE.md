@@ -4,7 +4,7 @@ Android-App zu Maillet (Mail-Eingang mit erzwungener Entscheidung): dieselbe Arb
 dazu Schreiben, Antworten und Weiterleiten. Alles über IMAP und SMTP direkt zum Mail-Dienst, ohne eigenen
 Server. Schwester von `../Tasqlet-Android` (gleiche Werkzeuge, gleiche Regeln); Desktop-Vorlage ist `../Maillet`.
 
-Stand (2026-12-12): E1 erledigt (Click-Dummy abgenommen). E2: Mail-Kern und Test-App stehen, offen ist die Messung mit IDLE auf einem echten Handy (T11) und die CI (T12). Anbieterliste aus `../Data/mail-providers/` (A26). E3 bis E6 erledigt: die App liest, entscheidet, schreibt und meldet neue Mails (Abfragen oder Dienst). Als Nächstes E7 (Feinschliff); offen T11 (Akku-Messung).
+Stand (2026-12-12): E1 erledigt (Click-Dummy abgenommen). E2: Mail-Kern und Test-App stehen, offen ist die Messung mit IDLE auf einem echten Handy (T11) . CI und Release laufen über GitHub Actions (A29). Anbieterliste aus `../Data/mail-providers/` (A26). E3 bis E6 erledigt: die App liest, entscheidet, schreibt und meldet neue Mails (Abfragen oder Dienst). Als Nächstes E7 (Feinschliff); offen T11 (Akku-Messung).
 
 ## Lesen, bevor gearbeitet wird
 
@@ -23,6 +23,16 @@ Stand (2026-12-12): E1 erledigt (Click-Dummy abgenommen). E2: Mail-Kern und Test
 - Zugangsdaten nie in Dateien, Logs oder im Repository, auf dem Handy im Android-Keystore.
 - Keine Fremdinhalte laden (Bilder, Tracking) ohne ausdrückliche Erlaubnis; Mail-HTML wird bereinigt angezeigt.
 - Kein eigener Server, kein Push über Dritte (FCM): nur Verbindungen vom Handy zum Mail-Dienst.
+
+## Release
+
+- Version in `app/build.gradle.kts` (`versionName`, `versionCode` hochzählen), dann Tag `v<versionName>` pushen: die
+  Action `release.yml` testet, baut die signierte APK und veröffentlicht sie (A29). Ohne Tag baut `workflow_dispatch` nur.
+- Der Release-Schlüssel liegt lokal in `~/.config/maillet-dev/` (`release.jks`, `release.env`), im Repository als
+  Secrets `MAILLET_KEYSTORE_B64`, `MAILLET_KEYSTORE_PASSWORD`, `MAILLET_KEY_ALIAS`, `MAILLET_KEY_PASSWORD`. Nie ausgeben,
+  nie ins Repository. Lokal bauen: `set -a; . ~/.config/maillet-dev/release.env; set +a; ./gradlew assembleRelease`.
+- Die mitgelieferte Anbieterliste `app/src/main/assets/mail-providers.json` vor dem Release aus `../Data/mail-providers/v1/` erneuern.
+- Die Release-APK hat eine andere Signatur als die Debug-APK: Auf einem Handy mit Debug-Stand erst deinstallieren (löscht Konten).
 
 ## Sprache
 

@@ -1,6 +1,6 @@
 # TODO
 
-<!-- Nächste Kennungen: T16, I1. -->
+<!-- Nächste Kennungen: T17, I1. -->
 
 ## Offene Punkte
 <!-- Fragestellungen, offene Entscheidungen, notwendige Abklärungen -->
@@ -8,6 +8,9 @@
   - Warum: E6 meldet im Takt oder sofort; offen sind Ruhezeiten (nachts keine Meldung) und der Dienst, der nach einem Neustart erst mit dem nächsten Öffnen der App wieder läuft (Android erlaubt den Start dieser Dienstart beim Hochfahren nicht).
 
 ## Aufgaben
+- [ ] T16 Release-Schlüssel sichern
+  - Warum: Mit einem anderen Schlüssel lässt sich eine installierte App nicht aktualisieren (A29).
+  - Fertig, wenn: die Schlüsseldatei und ihre Kennwörter (Ort siehe `CLAUDE.md`) an einem zweiten Ort außerhalb des Rechners liegen, etwa im Passwortmanager.
 - [ ] T15 Desktop-Maillet liest die Anbieterliste aus `Data` (mail-providers) und richtet bekannte Dienste damit ein
   - Warum: Die Liste gilt für beide Apps; Android liest sie schon (A26), der Desktop noch nicht.
   - Fertig, wenn: das Einrichten eines Kontos am Desktop Server, Ports und Hinweise aus der Liste füllt, mit mitgelieferter Kopie und Zwischenspeicher wie in `Tasqlet`.
@@ -22,8 +25,6 @@
   - Warum: A5 verlangt den Nachweis auf einem echten Gerät samt Akkumessung (A3).
   - Stand: Die Test-App steht (`app/`, Verbindung prüfen, Testmail, IDLE im Vordergrunddienst mit Protokoll); auf dem Emulator (Android 16) läuft der Kern über TLS und IDLE. Offen: ein Tag mit IDLE auf einem echten Handy samt Akkustand, danach Ergebnis in `docs/ENTSCHEIDUNGEN.md`.
   - Fertig, wenn: Auf dem Handy lässt sich ein Konto eintragen, die Verbindung prüfen und IDLE einen Tag lang messen.
-- [ ] T12 CI: Tests des Kerns und Bau der App bei jedem Push (GitHub Actions)
-  - Fertig, wenn: `./gradlew :mailcore:test assembleDebug` läuft in der CI grün.
 
 ## Ideen
 <!-- Entwürfe. Nicht ohne ausdrückliche Freigabe umsetzen. -->

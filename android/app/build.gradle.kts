@@ -17,6 +17,24 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // The release key is never in the repository: its path and passwords come from the environment
+    // (the CI secrets, or ~/.config/maillet-dev/release.env loaded by hand). Without them the
+    // release build stays unsigned.
+    val keystore = System.getenv("MAILLET_KEYSTORE")
+    signingConfigs {
+        if (keystore != null) create("release") {
+            storeFile = file(keystore)
+            storePassword = System.getenv("MAILLET_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("MAILLET_KEY_ALIAS")
+            keyPassword = System.getenv("MAILLET_KEY_PASSWORD")
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+
     buildFeatures { compose = true }
 
     packaging {
