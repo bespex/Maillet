@@ -1,0 +1,372 @@
+package run.bespex.maillet.core
+
+import jakarta.mail.FetchProfile
+import jakarta.mail.Flags
+import jakarta.mail.Folder
+import jakarta.mail.Message
+import jakarta.mail.Multipart
+import jakarta.mail.Part
+import jakarta.mail.Session
+import jakarta.mail.Store
+import jakarta.mail.UIDFolder
+import jakarta.mail.internet.InternetAddress
+import jakarta.mail.internet.MimeMessage
+import jakarta.mail.internet.MimeUtility
+import org.eclipse.angus.mail.imap.IMAPFolder
+import java.util.Date
+import java.util.Properties
+
+/**
+ * One account's mail access over IMAP and SMTP. Blocking, one connection that is opened on first use and
+ * again after it dropped; call from a background thread. The state lives on the server (folders, flags).
+ */
+class MailClient(private val account: AccountSettings) : AutoCloseable {
+    private var store: Store? = null
+
+    // ---------------------------------------------------------------- connection
+
+    @Synchronized
+    private fun store(): Store {
+        store?.takeIf { it.isConnected }?.let { return it }
+        return openStore(idle = false).also { store = it }
+    }
+
+    /** A fresh connection; the IDLE watcher uses its own, without a read timeout. */
+    internal fun openStore(idle: Boolean): Store {
+        val protocol = imapProtocol()
+        val session = Session.getInstance(imapProps(protocol, idle))
+        return session.getStore(protocol).also { it.connect(account.imap.host, account.imap.port, account.user, account.password) }
+    }
+
+    private fun imapProtocol() = if (account.imap.security == Security.SSL) "imaps" else "imap"
+
+    private fun imapProps(p: String, idle: Boolean) = Properties().apply {
+        put("mail.$p.connectiontimeout", "15000")
+        if (!idle) put("mail.$p.timeout", "30000")
+        put("mail.$p.writetimeout", "30000")
+        when (account.imap.security) {
+            Security.SSL -> put("mail.$p.ssl.enable", "true")
+            Security.STARTTLS -> { put("mail.$p.starttls.enable", "true"); put("mail.$p.starttls.required", "true") }
+            Security.NONE -> {}
+        }
+        if (account.allowInvalidCerts) put("mail.$p.ssl.trust", "*")
+        // Mail is never fetched whole when only its head is wanted.
+        put("mail.$p.peek", "true")
+    }
+
+    /** Opens and closes a connection: tells whether host, port, security and login are right. */
+    fun testConnection(): String {
+        val s = store()
+        return "Connected to ${account.imap.host} as ${account.user} (${s.defaultFolder.list("*").size} folders)"
+    }
+
+    /** Connects to the SMTP server and logs in, without sending: tells whether host, port, security and login are right. */
+    fun testSmtp(): String {
+        val protocol = if (account.smtp.security == Security.SSL) "smtps" else "smtp"
+        val session = Session.getInstance(smtpProps(protocol))
+        session.getTransport(protocol).use { it.connect(account.smtp.host, account.smtp.port, account.user, account.password) }
+        return "Connected to ${account.smtp.host}"
+    }
+
+    private fun smtpProps(protocol: String) = Properties().apply {
+        put("mail.$protocol.connectiontimeout", "15000")
+        put("mail.$protocol.timeout", "30000")
+        put("mail.$protocol.writetimeout", "30000")
+        put("mail.$protocol.auth", "true")
+        when (account.smtp.security) {
+            Security.SSL -> put("mail.$protocol.ssl.enable", "true")
+            Security.STARTTLS -> { put("mail.$protocol.starttls.enable", "true"); put("mail.$protocol.starttls.required", "true") }
+            Security.NONE -> {}
+        }
+        if (account.allowInvalidCerts) put("mail.$protocol.ssl.trust", "*")
+    }
+
+    override fun close() {
+        store?.runCatching { close() }
+        store = null
+    }
+
+    // ---------------------------------------------------------------- folders
+
+    @Synchronized
+    fun listFolders(): List<FolderInfo> = store().defaultFolder.list("*").map { f ->
+        val attrs = (f as? IMAPFolder)?.attributes?.toList() ?: emptyList()
+        FolderInfo(f.fullName, roleOf(f.fullName, attrs), selectable = f.type and Folder.HOLDS_MESSAGES != 0)
+    }
+
+    /** The folder that has [role], or null. Special-use flags win over names. */
+    fun folderFor(role: FolderRole): String? = listFolders().firstOrNull { it.role == role && it.selectable }?.name
+
+    @Synchronized
+    fun ensureFolder(name: String) {
+        val f = store().getFolder(name)
+        if (!f.exists() && !f.create(Folder.HOLDS_MESSAGES)) error("Cannot create folder '$name'")
+        runCatching { f.isSubscribed = true }
+    }
+
+    /**
+     * The folder called [name]: by full path, else by its last name part (so "Tasks" also finds "Folders/Tasks"); with
+     * [create] it is made on first use (Proton Mail Bridge only allows own folders below "Folders"). Same rules as the desktop.
+     */
+    @Synchronized
+    fun resolveFolder(name: String, create: Boolean): String? {
+        val all = store().defaultFolder.list("*").filter { it.type and Folder.HOLDS_MESSAGES != 0 }
+        val wanted = name.lowercase()
+        all.firstOrNull { it.fullName.lowercase() == wanted }?.let { return it.fullName }
+        all.firstOrNull { it.name.lowercase() == wanted }?.let { return it.fullName }
+        if (!create) return null
+        val top = store().getFolder(name)
+        if (top.exists() || runCatching { top.create(Folder.HOLDS_MESSAGES) }.getOrDefault(false)) return name
+        val parent = store().defaultFolder.list("*").firstOrNull { it.fullName.equals("Folders", ignoreCase = true) }
+            ?: throw IllegalStateException("Cannot create folder '$name'")
+        val full = "${parent.fullName}${parent.separator}$name"
+        check(store().getFolder(full).create(Folder.HOLDS_MESSAGES)) { "Cannot create folder '$full'" }
+        return full
+    }
+
+    /** The subfolder [child] of [parent] (full name), created on request. */
+    @Synchronized
+    fun resolveChild(parent: String, child: String, create: Boolean): String? {
+        val p = store().getFolder(parent)
+        val full = "$parent${p.separator}$child"
+        val f = store().getFolder(full)
+        if (f.exists()) return full
+        if (!create) return null
+        check(f.create(Folder.HOLDS_MESSAGES)) { "Cannot create folder '$full'" }
+        return full
+    }
+
+    /**
+     * Where "done" goes: the folder [chosen] in the account (created if need be), else the one the server
+     * marks as archive (Gmail: "All Mail"), else one named like it, else "Archive" is created.
+     */
+    fun archiveFolder(chosen: String = ""): String {
+        if (chosen.isNotBlank()) return chosen.trim().also(::ensureFolder)
+        folderFor(FolderRole.ARCHIVE)?.let { return it }
+        runCatching { ensureFolder("Archive") }
+            .onFailure { throw IllegalStateException("No archive folder found on the server and \"Archive\" cannot be created – choose the archive folder in the account settings", it) }
+        return "Archive"
+    }
+
+    // ---------------------------------------------------------------- reading
+
+    /** The newest [limit] mails of [folder], newest first. */
+    @Synchronized
+    fun list(folder: String, limit: Int = 50): List<MailSummary> = withFolder(folder, Folder.READ_ONLY) { f ->
+        val count = f.messageCount
+        if (count == 0) return@withFolder emptyList()
+        val messages = f.getMessages(maxOf(1, count - limit + 1), count)
+        f.fetch(messages, summaryProfile())
+        messages.reversed().map { summarize(f, it) }
+    }
+
+    /** Mails that arrived in the last [days] days, newest first (at most [limit]). */
+    @Synchronized
+    fun listSince(folder: String, days: Int, limit: Int = 200): List<MailSummary> = withFolder(folder, Folder.READ_ONLY) { f ->
+        val from = Date(System.currentTimeMillis() - days * 86_400_000L)
+        val found = f.search(jakarta.mail.search.ReceivedDateTerm(jakarta.mail.search.ComparisonTerm.GE, from))
+        val messages = found.sortedBy { it.messageNumber }.takeLast(limit).toTypedArray()
+        if (messages.isEmpty()) return@withFolder emptyList()
+        f.fetch(messages, summaryProfile())
+        messages.reversed().map { summarize(f, it) }
+    }
+
+    @Synchronized
+    fun read(folder: String, uid: Long): MailBody = withFolder(folder, Folder.READ_ONLY) { f ->
+        val m = f.getMessageByUID(uid) ?: error("No mail with UID $uid in $folder")
+        val parts = collect(m)
+        MailBody(
+            text = parts.text,
+            html = parts.html,
+            attachments = parts.attachments.mapIndexed { i, p ->
+                Attachment(decodeName(p.fileName) ?: "attachment-${i + 1}", p.contentType.substringBefore(';').trim(), p.size, i)
+            },
+        )
+    }
+
+    @Synchronized
+    fun readAttachment(folder: String, uid: Long, partIndex: Int): ByteArray = withFolder(folder, Folder.READ_ONLY) { f ->
+        val m = f.getMessageByUID(uid) ?: error("No mail with UID $uid in $folder")
+        collect(m).attachments[partIndex].inputStream.use { it.readBytes() }
+    }
+
+    // ---------------------------------------------------------------- actions
+
+    @Synchronized
+    fun setSeen(folder: String, uid: Long, seen: Boolean) = withFolder(folder, Folder.READ_WRITE) { f ->
+        f.getMessageByUID(uid)?.setFlag(Flags.Flag.SEEN, seen)
+    }
+
+    /** Pins (the star) or unpins a mail. */
+    @Synchronized
+    fun setFlagged(folder: String, uid: Long, flagged: Boolean) = withFolder(folder, Folder.READ_WRITE) { f ->
+        f.getMessageByUID(uid)?.setFlag(Flags.Flag.FLAGGED, flagged)
+    }
+
+    /** Moves a mail; a server without MOVE gets copy, delete and expunge. A mail that leaves the folder has been dealt with: read. */
+    @Synchronized
+    fun move(folder: String, uid: Long, target: String, markSeen: Boolean = true) {
+        ensureFolder(target)
+        withFolder(folder, Folder.READ_WRITE) { f ->
+            val m = f.getMessageByUID(uid) ?: error("No mail with UID $uid in $folder")
+            if (markSeen) m.setFlag(Flags.Flag.SEEN, true)
+            val dest = store().getFolder(target)
+            val imap = store() as org.eclipse.angus.mail.imap.IMAPStore
+            if (imap.hasCapability("MOVE")) {
+                f.moveMessages(arrayOf(m), dest)
+            } else {
+                f.copyMessages(arrayOf(m), dest)
+                m.setFlag(Flags.Flag.DELETED, true)
+                if (imap.hasCapability("UIDPLUS")) f.expunge(arrayOf(m)) else f.expunge()
+            }
+        }
+    }
+
+    /** Finds a mail by its `Message-ID` (its UID belongs to one folder; e.g. to undo a move). */
+    @Synchronized
+    fun findByMessageId(folder: String, messageId: String): Long? = withFolder(folder, Folder.READ_ONLY) { f ->
+        val id = messageId.trim().trim('<', '>')
+        f.search(jakarta.mail.search.HeaderTerm("Message-ID", id)).maxOfOrNull { f.getUID(it) }
+    }
+
+    // ---------------------------------------------------------------- sending
+
+    /**
+     * Sends through SMTP and, unless the service files sent mail itself, keeps a copy in the sent folder.
+     * Returns the `Message-ID` of the mail sent.
+     */
+    fun send(out: Outgoing, saveCopy: Boolean = true): String {
+        val protocol = if (account.smtp.security == Security.SSL) "smtps" else "smtp"
+        val props = smtpProps(protocol)
+        val session = Session.getInstance(props)
+        val msg = MimeMessage(session).apply {
+            setFrom(InternetAddress(account.address, account.displayName.ifBlank { null }, "UTF-8"))
+            setRecipients(Message.RecipientType.TO, out.to.map { InternetAddress(it, true) }.toTypedArray())
+            if (out.cc.isNotEmpty()) setRecipients(Message.RecipientType.CC, out.cc.map { InternetAddress(it, true) }.toTypedArray())
+            setSubject(out.subject, "UTF-8")
+            sentDate = Date()
+            setText(out.text, "UTF-8")
+            out.inReplyTo?.let { setHeader("In-Reply-To", bracket(it)) }
+            val refs = (out.references + listOfNotNull(out.inReplyTo)).map(::bracket).distinct()
+            if (refs.isNotEmpty()) setHeader("References", refs.joinToString(" "))
+        }
+        session.getTransport(protocol).use { t ->
+            t.connect(account.smtp.host, account.smtp.port, account.user, account.password)
+            msg.saveChanges()
+            t.sendMessage(msg, msg.allRecipients)
+        }
+        if (saveCopy) runCatching { saveToSent(msg) }.onFailure { throw CopyFailed(msg.messageID, it) }
+        return msg.messageID
+    }
+
+    /** The mail went out, but its copy in the sent folder could not be written. */
+    class CopyFailed(val messageId: String, cause: Throwable) : Exception("Sent, but the copy in the sent folder failed: ${cause.message}", cause)
+
+    @Synchronized
+    private fun saveToSent(msg: MimeMessage) {
+        val name = folderFor(FolderRole.SENT) ?: "Sent".also(::ensureFolder)
+        msg.setFlag(Flags.Flag.SEEN, true)
+        store().getFolder(name).appendMessages(arrayOf(msg))
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private fun <T> withFolder(name: String, mode: Int, block: (IMAPFolder) -> T): T {
+        val f = store().getFolder(name) as IMAPFolder
+        f.open(mode)
+        try {
+            return block(f)
+        } finally {
+            runCatching { f.close(false) }
+        }
+    }
+
+    internal fun summaryProfile() = FetchProfile().apply {
+        add(FetchProfile.Item.ENVELOPE)
+        add(FetchProfile.Item.FLAGS)
+        add(FetchProfile.Item.CONTENT_INFO)
+        add(UIDFolder.FetchProfileItem.UID)
+        listOf("Message-ID", "In-Reply-To", "References", "List-Unsubscribe", "Precedence", "Auto-Submitted").forEach(::add)
+    }
+
+    internal fun summarize(f: IMAPFolder, m: Message): MailSummary {
+        val mm = m as MimeMessage
+        fun header(n: String) = mm.getHeader(n)?.firstOrNull()?.trim()
+        val from = (mm.from?.firstOrNull() as? InternetAddress)?.let { Person(it.personal, it.address ?: "") }
+        val precedence = header("Precedence")?.lowercase()
+        val auto = header("Auto-Submitted")?.lowercase()
+        val bulk = header("List-Unsubscribe") != null || precedence in setOf("bulk", "list", "junk") ||
+            (auto != null && auto != "no") || from?.address?.substringBefore('@')?.lowercase()?.let { NOREPLY.matches(it) } == true
+        return MailSummary(
+            folder = f.fullName,
+            uid = f.getUID(m),
+            messageId = header("Message-ID"),
+            inReplyTo = header("In-Reply-To"),
+            references = header("References")?.split(Regex("\\s+"))?.filter { it.isNotBlank() } ?: emptyList(),
+            from = from,
+            to = (mm.getRecipients(Message.RecipientType.TO) ?: emptyArray()).filterIsInstance<InternetAddress>().map { Person(it.personal, it.address ?: "") },
+            subject = mm.subject ?: "",
+            date = (mm.sentDate ?: mm.receivedDate)?.toInstant(),
+            seen = m.isSet(Flags.Flag.SEEN),
+            flagged = m.isSet(Flags.Flag.FLAGGED),
+            bulk = bulk,
+            hasAttachments = runCatching { mm.isMimeType("multipart/mixed") }.getOrDefault(false),
+        )
+    }
+
+    private class Collected(var text: String? = null, var html: String? = null, val attachments: MutableList<Part> = mutableListOf())
+
+    private fun collect(root: Part): Collected = Collected().also { walk(root, it) }
+
+    private fun walk(p: Part, out: Collected) {
+        val attachment = Part.ATTACHMENT.equals(p.disposition, ignoreCase = true) || (p.fileName != null && !p.isMimeType("multipart/*"))
+        when {
+            p.isMimeType("multipart/*") -> {
+                val mp = p.content as Multipart
+                for (i in 0 until mp.count) walk(mp.getBodyPart(i), out)
+            }
+            attachment -> out.attachments += p
+            p.isMimeType("text/plain") && out.text == null -> out.text = textOf(p)
+            p.isMimeType("text/html") && out.html == null -> out.html = textOf(p)
+            p.isMimeType("message/rfc822") -> out.attachments += p
+            !p.isMimeType("text/*") -> out.attachments += p
+        }
+    }
+
+    private fun textOf(p: Part): String = try {
+        p.content as? String ?: ""
+    } catch (_: java.io.UnsupportedEncodingException) {
+        p.inputStream.use { String(it.readBytes(), Charsets.ISO_8859_1) }
+    }
+
+    private fun decodeName(n: String?) = n?.let { runCatching { MimeUtility.decodeText(it) }.getOrDefault(it) }
+    private fun bracket(id: String) = "<${id.trim().trim('<', '>')}>"
+
+    internal companion object {
+        val NOREPLY = Regex("(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|bounce.*)")
+
+        private val BY_NAME = mapOf(
+            FolderRole.SENT to setOf("sent", "sent items", "sent mail", "gesendet", "gesendete objekte", "gesendete elemente"),
+            FolderRole.DRAFTS to setOf("drafts", "entwürfe", "entwurf"),
+            FolderRole.TRASH to setOf("trash", "deleted items", "deleted", "papierkorb", "gelöschte objekte"),
+            FolderRole.JUNK to setOf("junk", "spam", "junk e-mail", "junk-e-mail"),
+            FolderRole.ARCHIVE to setOf("archive", "archiv", "archives"),
+        )
+
+        fun roleOf(fullName: String, attributes: List<String>): FolderRole? {
+            if (fullName.equals("INBOX", ignoreCase = true)) return FolderRole.INBOX
+            val a = attributes.map { it.lowercase() }
+            return when {
+                "\\archive" in a || "\\all" in a -> FolderRole.ARCHIVE
+                "\\sent" in a -> FolderRole.SENT
+                "\\drafts" in a -> FolderRole.DRAFTS
+                "\\trash" in a -> FolderRole.TRASH
+                "\\junk" in a -> FolderRole.JUNK
+                else -> {
+                    val leaf = fullName.substringAfterLast('/').substringAfterLast('.').lowercase()
+                    BY_NAME.entries.firstOrNull { leaf in it.value }?.key
+                }
+            }
+        }
+    }
+}

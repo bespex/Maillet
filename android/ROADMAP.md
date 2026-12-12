@@ -1,0 +1,76 @@
+# ROADMAP: Maillet auf Android
+
+Ziel: Auf dem Handy neue Mails entscheiden, Aufgaben und Nachverfolgung im Blick haben, durch Postfächer springen und antworten oder schreiben, alles über IMAP und SMTP direkt zum Mail-Dienst (Vorgabe `docs/KONZEPT.md`, Zielbild `docs/click-dummy/`).
+
+Stand: 2026-12-12
+
+Details der Aufgaben in `TODO.md`, Entscheidungen (A…) in `docs/ENTSCHEIDUNGEN.md`. Die Etappen sind vom Nutzer bestätigt (A9); die Aufgaben je Etappe werden angelegt, wenn die Etappe beginnt.
+
+## E1: Oberfläche zuerst
+
+Status: erledigt
+
+Ergebnis: Click-Dummy und Oberflächenkonzept (`docs/click-dummy/`, `docs/UI-KONZEPT.md`) vom Nutzer abgenommen am 2026-12-12 (A10 bis A20).
+
+## E2: Grundlage und Machbarkeitstest
+
+Status: offen
+
+Ziel: Gerüst und Nachweis, dass Anmelden, IDLE im Vordergrunddienst (mit Akkumessung über einen Tag), Lesen, Verschieben und Senden auf einem echten Handy laufen.
+
+Voraussetzung: E1
+
+- [x] T6 Gradle-Projekt mit App und Mail-Kern (`mailcore`), Bau und Tests
+- [x] T7 Mail-Kern: Anmelden, Ordner, Mails listen und lesen
+- [x] T8 Mail-Kern: Aktionen (verschieben, lesen/ungelesen, Ordner anlegen, Archiv finden)
+- [x] T9 Mail-Kern: Senden über SMTP und Kopie nach „Gesendet“
+- [x] T10 Mail-Kern: IDLE (neue Mails melden)
+- [ ] T11 Minimale App für den Test auf dem Handy (Konto eintragen, Verbindung prüfen, IDLE-Messung)
+
+Prüfung: Messwerte und Ergebnis stehen in `docs/ENTSCHEIDUNGEN.md`; scheitert der Test, wird A5 überprüft.
+
+## E3: Eingang lesen
+
+Status: erledigt
+
+Ergebnis: Die App zeigt das Gesicht des Click-Dummys (Theme, Kopf, Symbole, „Im Fokus“, „Postfächer“, Einstellungen) und liest echte Postfächer: Konto einrichten (Passwort verschlüsselt im Android-Keystore), Eingang der letzten Tage, Aufgaben (Ordner „Tasks“ wie am Desktop) und „Wartet“ laden, Mail lesen (Text, HTML in einer WebView ohne Skript, Bilder aus dem Netz nur nach Einstellung oder Tipp, Anhänge öffnen), Ordnerliste und Ordneransicht. Auf dem Emulator gegen einen Mail-Server geprüft (A22).
+
+## E4: Entscheiden
+
+Status: offen
+
+Ziel: Erledigt, Aufgabe, Ablegen, Anpinnen, Rauschen; Rückgängig; Benachrichtigung mit Aktionsknöpfen; der Strom „Bearbeiten“.
+
+Voraussetzung: E3
+
+Prüfung: Ein neuer Eingang wird in Sekunden entschieden, der Desktop zeigt denselben Stand.
+
+## E5: Schreiben
+
+Status: offen
+
+Ziel: Neu, antworten, weiterleiten, „Senden & erledigt“, Entwürfe auf dem Server, Kopie in „Gesendet“, Nachverfolgung.
+
+Voraussetzung: E4
+
+Prüfung: Eine Antwort kommt beim Empfänger an, liegt in „Gesendet“ und erledigt das Original.
+
+## E6: Hintergrund
+
+Status: offen
+
+Ziel: Wahl zwischen Vordergrunddienst (IDLE) und Abfragen im Takt.
+
+Voraussetzung: E4
+
+Prüfung: Neue Mails melden sich in beiden Betriebsarten; der Akkuverbrauch ist gemessen.
+
+## E7: Feinschliff
+
+Status: offen
+
+Ziel: Mehrere Konten, Suche mit Filtern, Veröffentlichungsweg und Signatur der App.
+
+Voraussetzung: E5, E6
+
+Prüfung: Abnahme durch den Nutzer im Alltag.

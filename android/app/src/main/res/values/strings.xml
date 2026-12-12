@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Maillet</string>
+    <string name="tag_new">NEW</string>
+    <string name="tag_answer">ANSWER</string>
+    <string name="tag_task">TASK</string>
+    <string name="tag_wait">WAITING</string>
+    <string name="to_x">To %1$s</string>
+    <string name="from_x">From %1$s</string>
+    <string name="no_subject">(no subject)</string>
+    <string name="has_attachments">Has attachments</string>
+    <string name="when_now">now</string>
+    <string name="when_min">%1$d min ago</string>
+    <string name="when_hours">%1$d h ago</string>
+    <string name="when_yesterday">yesterday</string>
+    <string name="q_now">What\'s next?</string>
+    <string name="q_free">All decided</string>
+    <string name="no_account">No account yet. Add your mailbox to start.</string>
+    <string name="add_account">Add account</string>
+    <string name="edit_account">Account</string>
+    <string name="all_decided">Nothing new. The inbox is empty.</string>
+    <string name="label_next">Next</string>
+    <string name="label_tasks">Tasks</string>
+    <string name="label_waiting">Waiting for an answer</string>
+    <string name="label_rest">Rest of the inbox</string>
+    <string name="back">Back</string>
+    <string name="answer_to">Answer to your mail "%1$s"</string>
+    <string name="loading">Loading …</string>
+    <string name="images_blocked">Pictures blocked (protects from tracking)</string>
+    <string name="load_images">Load</string>
+    <string name="setup_hint">Address and password are enough for most services</string>
+    <string name="f_address">E-mail address</string>
+    <string name="f_password">Password (app password if the service asks for one)</string>
+    <string name="f_password_keep">Password (empty = keep)</string>
+    <string name="f_label">Name of the account</string>
+    <string name="f_imap">IMAP server</string>
+    <string name="f_smtp">SMTP server</string>
+    <string name="f_port">Port</string>
+    <string name="f_user">User name (if not the address)</string>
+    <string name="f_archive">Archive folder (empty = automatic)</string>
+    <string name="f_invalid_certs">Accept self-signed certificate</string>
+    <string name="checking">Checking …</string>
+    <string name="check_connection">Check connection</string>
+    <string name="save">Save</string>
+    <string name="remove_account">Remove account</string>
+    <string name="nav_focus">In focus</string>
+    <string name="nav_boxes">Mailboxes</string>
+    <string name="n_accounts">%1$d accounts</string>
+    <string name="n_mails">%1$d mails</string>
+    <string name="settings">Settings</string>
+    <string name="label_accounts">Accounts</string>
+    <string name="label_display">Display</string>
+    <string name="disabled">Switched off</string>
+    <string name="set_images">Load pictures from the net</string>
+    <string name="set_images_hint">Off protects from tracking; each mail can still load them</string>
+    <string name="set_rest">Also show the rest of the inbox</string>
+    <string name="set_rest_hint">All mails in the mailbox, the new ones first</string>
+    <string name="set_delete">Offer "delete" as a decision</string>
+    <string name="set_delete_hint">A bin button that asks twice</string>
+    <string name="set_days">Days that count as new</string>
+    <string name="set_days_hint">Mails of the last days wait for a decision</string>
+    <string name="label_test">Test</string>
+    <string name="open_probe">Connection and IDLE test</string>
+    <plurals name="n_new">
+        <item quantity="one">%1$d new</item>
+        <item quantity="other">%1$d new</item>
+    </plurals>
+    <plurals name="n_tasks">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
+    <plurals name="n_waiting">
+        <item quantity="one">%1$d waiting</item>
+        <item quantity="other">%1$d waiting</item>
+    </plurals>
+</resources>

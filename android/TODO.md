@@ -1,0 +1,19 @@
+# TODO
+
+<!-- Nächste Kennungen: T13, I1. -->
+
+## Offene Punkte
+<!-- Fragestellungen, offene Entscheidungen, notwendige Abklärungen -->
+- [ ] T3 Meldung neuer Mails im Detail (Takt, Standardwert, Ruhezeiten); der Dienst ist bevorzugt (A3)
+  - Warum: Der Vordergrunddienst zeigt dauerhaft eine Benachrichtigung und kostet Akku; der Machbarkeitstest (E2) misst es.
+
+## Aufgaben
+- [ ] T11 Minimale App für den Test auf dem Handy
+  - Warum: A5 verlangt den Nachweis auf einem echten Gerät samt Akkumessung (A3).
+  - Stand: Die Test-App steht (`app/`, Verbindung prüfen, Testmail, IDLE im Vordergrunddienst mit Protokoll); auf dem Emulator (Android 16) läuft der Kern über TLS und IDLE. Offen: ein Tag mit IDLE auf einem echten Handy samt Akkustand, danach Ergebnis in `docs/ENTSCHEIDUNGEN.md`.
+  - Fertig, wenn: Auf dem Handy lässt sich ein Konto eintragen, die Verbindung prüfen und IDLE einen Tag lang messen.
+- [ ] T12 CI: Tests des Kerns und Bau der App bei jedem Push (GitHub Actions)
+  - Fertig, wenn: `./gradlew :mailcore:test assembleDebug` läuft in der CI grün.
+
+## Ideen
+<!-- Entwürfe. Nicht ohne ausdrückliche Freigabe umsetzen. -->

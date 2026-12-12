@@ -1,0 +1,13 @@
+.scratch/
+
+# Android, Gradle
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+
+# Rust
+ffi/target/

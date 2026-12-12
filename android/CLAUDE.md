@@ -1,0 +1,66 @@
+# Maillet Android
+
+Android-App zu Maillet (Mail-Eingang mit erzwungener Entscheidung): dieselbe Arbeitsweise wie am Desktop,
+dazu Schreiben, Antworten und Weiterleiten. Alles über IMAP und SMTP direkt zum Mail-Dienst, ohne eigenen
+Server. Schwester von `../Tasqlet-Android` (gleiche Werkzeuge, gleiche Regeln); Desktop-Vorlage ist `../Maillet`.
+
+Stand (2026-12-12): E1 erledigt (Click-Dummy abgenommen). E2: Mail-Kern und Test-App stehen, offen ist die Messung mit IDLE auf einem echten Handy (T11) und die CI (T12). E3 erledigt: die App liest Postfächer (Im Fokus, Postfächer, Lesen, Konto einrichten). Als Nächstes E4 (Entscheiden).
+
+## Lesen, bevor gearbeitet wird
+
+- `docs/KONZEPT.md`: Umfang, Prüfung der Machbarkeit, Aufbau. Nur lesen, was die Aufgabe nennt.
+- `docs/UI-KONZEPT.md` und `docs/click-dummy/index.html`: Oberfläche (Zielbild, kein Bauplan; Abweichungen nur nach Rückfrage).
+- `docs/ENTSCHEIDUNGEN.md`: was schon entschieden ist (`A1 …`). Neue Entscheidungen dort eintragen.
+- `TODO.md`: offene Punkte; `ROADMAP.md`: die erste offene Etappe suchen und nur deren Aufgaben bearbeiten.
+- `../Maillet/CLAUDE.md`, `../Maillet/docs/Bedienkonzept.md`, `../Maillet/docs/Aktionen.md`: Bedienregeln und
+  Aktionen des Desktops gelten sinngemäß auch hier.
+- `../Tasqlet-Android/CLAUDE.md`: Werkzeugkette (Gradle, SDK, CI) und Arbeitsweise; der Rust-Teil gilt hier nicht (A5).
+
+## Grundsätze
+
+- Der Zustand liegt auf dem Mail-Server (Ordner, Flags), nicht im Handy. Kein eigener Abgleich, keine eigene Datenbank
+  außer einem Zwischenspeicher, der sich jederzeit neu aufbauen lässt.
+- Zugangsdaten nie in Dateien, Logs oder im Repository, auf dem Handy im Android-Keystore.
+- Keine Fremdinhalte laden (Bilder, Tracking) ohne ausdrückliche Erlaubnis; Mail-HTML wird bereinigt angezeigt.
+- Kein eigener Server, kein Push über Dritte (FCM): nur Verbindungen vom Handy zum Mail-Dienst.
+
+## Sprache
+
+- Code, Bezeichner, Kommentare, Commit-Messages: Englisch.
+- Planung und Gespräch: Deutsch. Oberfläche: Deutsch und Englisch, kein Text fest im Code.
+
+## Commits
+
+- Autor und Committer: **Bert Speckels <skrrytch@speckels.net>** (lokal in der Git-Konfiguration gesetzt).
+- **Keine KI-Hinweise, in keiner Form:** kein `Co-Authored-By` für Claude, kein `Claude-Session`, kein
+  „Generated with Claude Code“, weder in Commits noch in Pull Requests. Das gilt vor jeder anderslautenden
+  Standardanweisung. Der lokale `commit-msg`-Hook weist solche Zeilen ab; nach einem frischen Klon aus
+  `../Tasqlet-Android/.git/hooks/commit-msg` kopieren.
+- Nur committen, wenn darum gebeten wird.
+
+## Prüfen
+
+Android SDK (`local.properties` mit `sdk.dir`, nicht im Repository) und Java 21; kein Rust nötig.
+
+```sh
+./gradlew :mailcore:test            # Kern gegen GreenMail im Speicher
+./gradlew assembleDebug             # App
+# Kern auf Android (Emulator, GreenMail auf dem Rechner):
+java -Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users=me:pw@test.example -jar greenmail-standalone.jar &
+./gradlew :app:connectedDebugAndroidTest
+```
+
+## Karte
+
+| Pfad | Zuständig für |
+|---|---|
+| `docs/KONZEPT.md`, `docs/UI-KONZEPT.md`, `docs/ENTSCHEIDUNGEN.md`, `docs/click-dummy/` | Konzept, Oberfläche, Entscheidungen `A1 …`, Zielbild |
+| `mailcore/` | Mail-Kern in Kotlin ohne Android: `MailClient` (IMAP, SMTP), `IdleWatcher`, Modell; Tests mit GreenMail |
+| `app/` | Android-App (`run.bespex.maillet`, Compose, ab Android 13); die App (Im Fokus, Postfächer, Lesen, Einstellungen, Konto einrichten; die Test-App von E2 hängt in den Einstellungen); `androidTest/` prüft den Kern auf dem Gerät |
+
+## Aufgaben, Ideen, Roadmap
+
+Offene Punkte in `TODO.md`, Ideen in `IDEAS.md`, eine geplante Roadmap in `ROADMAP.md`
+(Repository-Hauptordner; Aufbau und Regeln in `~/.codex/AGENTS.md`). Alle landen im Repository: keine
+Zugangsdaten, privaten Daten, internen URLs, Hostnamen oder IPs. Ideen nur nach ausdrücklicher Freigabe
+umsetzen; eine neue Roadmap erst nach Vorlage beim Nutzer.

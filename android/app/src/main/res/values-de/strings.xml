@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Maillet</string>
+    <string name="tag_new">NEU</string>
+    <string name="tag_answer">ANTWORT DA</string>
+    <string name="tag_task">AUFGABE</string>
+    <string name="tag_wait">WARTET</string>
+    <string name="to_x">An %1$s</string>
+    <string name="from_x">Von %1$s</string>
+    <string name="no_subject">(ohne Betreff)</string>
+    <string name="has_attachments">Mit Anhängen</string>
+    <string name="when_now">jetzt</string>
+    <string name="when_min">vor %1$d Min.</string>
+    <string name="when_hours">vor %1$d Std.</string>
+    <string name="when_yesterday">gestern</string>
+    <string name="q_now">Was ist jetzt dran?</string>
+    <string name="q_free">Alles entschieden</string>
+    <string name="no_account">Noch kein Konto. Richte dein Postfach ein, um zu beginnen.</string>
+    <string name="add_account">Konto hinzufügen</string>
+    <string name="edit_account">Konto</string>
+    <string name="all_decided">Nichts Neues. Der Eingang ist leer.</string>
+    <string name="label_next">Danach</string>
+    <string name="label_tasks">Aufgaben</string>
+    <string name="label_waiting">Wartet auf Antwort</string>
+    <string name="label_rest">Rest des Eingangs</string>
+    <string name="back">Zurück</string>
+    <string name="answer_to">Antwort auf deine Mail „%1$s“</string>
+    <string name="loading">Lädt …</string>
+    <string name="images_blocked">Bilder blockiert (Schutz vor Tracking)</string>
+    <string name="load_images">Laden</string>
+    <string name="setup_hint">Adresse und Passwort genügen bei den meisten Diensten</string>
+    <string name="f_address">E-Mail-Adresse</string>
+    <string name="f_password">Passwort (App-Passwort, wenn der Dienst es verlangt)</string>
+    <string name="f_password_keep">Passwort (leer = behalten)</string>
+    <string name="f_label">Name des Kontos</string>
+    <string name="f_imap">IMAP-Server</string>
+    <string name="f_smtp">SMTP-Server</string>
+    <string name="f_port">Port</string>
+    <string name="f_user">Benutzername (wenn nicht die Adresse)</string>
+    <string name="f_archive">Archiv-Ordner (leer = automatisch)</string>
+    <string name="f_invalid_certs">Selbst signiertes Zertifikat akzeptieren</string>
+    <string name="checking">Prüfe …</string>
+    <string name="check_connection">Verbindung prüfen</string>
+    <string name="save">Speichern</string>
+    <string name="remove_account">Konto entfernen</string>
+    <string name="nav_focus">Im Fokus</string>
+    <string name="nav_boxes">Postfächer</string>
+    <string name="n_accounts">%1$d Konten</string>
+    <string name="n_mails">%1$d Mails</string>
+    <string name="settings">Einstellungen</string>
+    <string name="label_accounts">Konten</string>
+    <string name="label_display">Anzeige</string>
+    <string name="disabled">Deaktiviert</string>
+    <string name="set_images">Bilder aus dem Netz laden</string>
+    <string name="set_images_hint">Aus schützt vor Tracking; jede Mail kann sie trotzdem laden</string>
+    <string name="set_rest">Auch den Rest des Eingangs zeigen</string>
+    <string name="set_rest_hint">Alle Mails im Postfach, Neues zuerst</string>
+    <string name="set_delete">„Löschen“ als Entscheidung anbieten</string>
+    <string name="set_delete_hint">Ein Papierkorb-Knopf, der zweimal fragt</string>
+    <string name="set_days">Tage, die als neu zählen</string>
+    <string name="set_days_hint">Mails der letzten Tage warten auf eine Entscheidung</string>
+    <string name="label_test">Test</string>
+    <string name="open_probe">Verbindungs- und IDLE-Test</string>
+    <plurals name="n_new">
+        <item quantity="one">%1$d neu</item>
+        <item quantity="other">%1$d neu</item>
+    </plurals>
+    <plurals name="n_tasks">
+        <item quantity="one">%1$d Aufgabe</item>
+        <item quantity="other">%1$d Aufgaben</item>
+    </plurals>
+    <plurals name="n_waiting">
+        <item quantity="one">%1$d wartet</item>
+        <item quantity="other">%1$d warten</item>
+    </plurals>
+</resources>

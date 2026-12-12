@@ -1,0 +1,28 @@
+package run.bespex.maillet
+
+import android.content.Context
+
+/** The settings of the app (the ones that are no account). */
+class Prefs(context: Context) {
+    private val p = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    /** Load pictures from the net in mails (A7); default off. */
+    var imagesAlways: Boolean
+        get() = p.getBoolean("imagesAlways", false)
+        set(v) = p.edit().putBoolean("imagesAlways", v).apply()
+
+    /** Mails of the last days count as new in "Im Fokus" (as on the desktop). */
+    var inboxDays: Int
+        get() = p.getInt("inboxDays", 7)
+        set(v) = p.edit().putInt("inboxDays", v).apply()
+
+    /** Also show the rest of the inbox in "Im Fokus". */
+    var showRest: Boolean
+        get() = p.getBoolean("showRest", false)
+        set(v) = p.edit().putBoolean("showRest", v).apply()
+
+    /** Delete is offered as a decision (A13). */
+    var deleteOffered: Boolean
+        get() = p.getBoolean("deleteOffered", false)
+        set(v) = p.edit().putBoolean("deleteOffered", v).apply()
+}

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maillet Android – Click-Dummy (Entwurf)</title>
+<style>
+:root{color-scheme:light dark;
+--page:light-dark(#f4f3ef,#111215);--sf:light-dark(#ffffff,#1c1e23);--sf2:light-dark(#f3f2ee,#262930);--sf3:light-dark(#e9e8e3,#31343b);
+--line:light-dark(#e6e4de,#2f3239);--ink:light-dark(#1d1f23,#f0efec);--mut:light-dark(#6b6f76,#9fa4ac);
+--acc:light-dark(#0f7f73,#4fc3b5);--accs:light-dark(#dff2ef,#16312d);--onacc:light-dark(#fff,#06201c);
+--amb:light-dark(#9c600c,#eab762);--ambs:light-dark(#fbefd9,#3a2f1b);--ok:light-dark(#2f7d4f,#6cc58f);--oks:light-dark(#e3f3e9,#1d3326)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:light-dark(#d9d7d1,#08090b);color:var(--ink);font:16px/1.45 Inter,"Noto Sans",system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .1s}
+button:active{transform:scale(.97)}
+.stage{display:grid;grid-template-columns:auto 300px;gap:32px;justify-content:center;align-items:start;padding:24px 16px}
+@media(max-width:760px){.stage{display:block;padding:0}.side{display:none}}
+.phone{width:390px;height:800px;border-radius:40px;border:10px solid #050505;background:var(--page);position:relative;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 60px #0006}
+@media(max-width:760px){.phone{width:100vw;height:100dvh;border:0;border-radius:0;box-shadow:none}}
+.sb{height:28px;display:flex;justify-content:space-between;align-items:center;padding:0 24px;font-size:12px;font-weight:600;flex:none}
+.top{height:52px;flex:none;display:flex;align-items:center;justify-content:flex-end;gap:4px;padding:0 10px}
+.ib{width:48px;height:48px;border-radius:50%;border:0;background:none;font-size:26px;display:grid;place-items:center;position:relative;color:var(--ink)}
+.ib:active{background:var(--sf3)}
+.ib .dot{position:absolute;top:11px;right:11px;width:9px;height:9px;border-radius:50%;background:var(--ok);border:2px solid var(--page)}
+.ib.busy .dot{background:var(--amb);animation:p 1s infinite}
+@keyframes p{50%{opacity:.3}}
+.content{flex:1;overflow-y:auto;padding:0 16px 120px;scrollbar-width:none}
+.big{font-size:34px;line-height:1.05;margin:0 4px 4px;font-weight:800;letter-spacing:-.025em}
+.sub{margin:0 4px 18px;color:var(--mut);font-size:15px}
+.nav{position:absolute;left:0;right:0;bottom:0;height:78px;display:flex;align-items:flex-start;padding-top:6px;background:linear-gradient(transparent,var(--page) 32%);z-index:10}
+.nav>div{flex:1;display:flex;justify-content:center}
+.tab{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mut);padding:6px 18px;border-radius:16px;font-weight:600}
+.tab span{font-size:23px;line-height:1.1}
+.tab.on{color:var(--acc)}
+.plus{width:68px;height:68px;border-radius:24px;border:0;background:var(--acc);color:var(--onacc);font-size:38px;font-weight:300;margin-top:-22px;box-shadow:0 8px 22px color-mix(in srgb,var(--acc) 45%,transparent)}
+.lbl{font-size:13px;font-weight:700;color:var(--mut);letter-spacing:.04em;margin:30px 6px 12px;display:flex;justify-content:space-between}
+.hero{background:var(--sf);border-radius:28px;padding:20px 18px 18px;box-shadow:0 1px 0 var(--line),0 12px 30px light-dark(#0001,#0004);position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0 0 auto;height:6px;background:var(--acc)}
+.eyebrow{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--acc);margin-bottom:10px}
+.eyebrow.ready{color:var(--amb)}
+.hero h2{font-size:24px;line-height:1.2;margin:0 0 14px;letter-spacing:-.015em}
+.meter{height:8px;border-radius:4px;background:var(--sf3);overflow:hidden;margin-bottom:6px}
+.meter i{display:block;height:100%;background:var(--ok);border-radius:4px;transition:width .35s cubic-bezier(.3,1.4,.5,1)}
+.mt{font-size:13px;color:var(--mut);margin-bottom:6px}
+.ck{display:flex;align-items:center;gap:14px;padding:6px 4px;min-height:60px;border-top:1px solid var(--line);cursor:pointer}
+.ck:first-of-type{border-top:0}
+.box{width:34px;height:34px;border-radius:11px;border:2.5px solid var(--mut);flex:none;display:grid;place-items:center;font-size:20px;color:transparent;transition:background .15s,border-color .15s}
+.ck.d .box{background:var(--ok);border-color:var(--ok);color:#fff}
+.ck.pop .box{animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{0%{transform:scale(.6)}100%{transform:scale(1)}}
+.ck .tx{flex:1;font-size:17px;line-height:1.3}
+.ck.d .tx{color:var(--mut);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--mut) 50%,transparent)}
+.ck textarea.tx{border:0;background:none;outline:0;resize:none;field-sizing:content;min-height:28px;padding:0;margin:12px 0;line-height:1.3;overflow:hidden}
+.ck .x{border:0;background:none;color:var(--mut);font-size:20px;width:44px;height:44px;border-radius:50%}
+.addrow{display:flex;align-items:center;gap:14px;padding:4px;min-height:60px;border-top:1px solid var(--line)}
+.addrow .plusbox{width:34px;height:34px;border-radius:11px;border:2.5px dashed var(--line);display:grid;place-items:center;color:var(--mut);font-size:22px;flex:none}
+.addrow input{flex:1;height:56px;border:0;background:none;outline:0;font-size:17px}
+.addrow input::placeholder{color:var(--mut)}
+.note{color:var(--mut);font-size:16px;white-space:pre-wrap;margin:12px 4px 4px;line-height:1.5}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 4px}
+.chip{border:0;background:var(--sf2);border-radius:16px;min-height:50px;padding:0 16px;font-size:15px;font-weight:500;display:flex;gap:8px;align-items:center;color:var(--ink)}
+.btns{display:flex;gap:10px;margin-top:16px}
+.btn{flex:1;min-height:56px;border-radius:18px;border:0;background:var(--sf2);font-weight:700;font-size:16px}
+.btn.pri{background:var(--acc);color:var(--onacc)}
+.btn.ok{background:var(--ok);color:#fff}
+.btn.pulse{animation:glow 1.6s infinite}
+@keyframes glow{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--ok) 25%,transparent)}}
+.sw{position:relative;margin-bottom:10px;border-radius:22px;overflow:hidden;touch-action:pan-y}
+.sw .bgL,.sw .bgR{position:absolute;inset:0;display:flex;align-items:center;padding:0 24px;font-weight:700;color:#fff;opacity:0}
+.sw .bgL{background:var(--acc);justify-content:flex-start}.sw .bgR{background:var(--ok);justify-content:flex-end}
+.row{display:flex;align-items:center;gap:14px;padding:16px 18px;background:var(--sf);border:0;border-radius:22px;min-height:76px;width:100%;text-align:left;position:relative;transition:transform .2s}
+.row.drag{transition:none}
+.row .n{width:34px;height:34px;border-radius:12px;background:var(--sf2);display:grid;place-items:center;font-size:14px;font-weight:800;color:var(--mut);flex:none}
+.row .t{flex:1;font-size:17px;line-height:1.3;font-weight:500}
+.row small{display:block;color:var(--mut);font-size:13px;font-weight:400;margin-top:3px}
+.row .go{color:var(--mut);font-size:22px}
+.hint{color:var(--mut);font-size:13px;text-align:center;margin:4px 0 0}
+.pills{display:flex;gap:10px;overflow-x:auto;margin:0 -16px;padding:2px 16px 8px;scrollbar-width:none;scroll-snap-type:x proximity}
+.pill{flex:none;scroll-snap-align:start;border:0;background:var(--ambs);color:var(--amb);border-radius:20px;min-height:56px;padding:0 20px;font-size:16px;font-weight:700;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.idea{display:block;width:100%;text-align:left;border:0;background:var(--sf);border-radius:24px;padding:18px;margin-bottom:12px}
+.idea b{display:block;font-size:18px;line-height:1.25;letter-spacing:-.01em}
+.idea p{margin:8px 0 0;color:var(--mut);font-size:15px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
+.idea small{display:block;margin-top:10px;color:var(--mut);font-size:13px}
+.empty{color:var(--mut);text-align:center;padding:60px 20px;font-size:17px}
+.empty b{display:block;font-size:44px;margin-bottom:8px}
+.search{width:100%;height:60px;border-radius:20px;border:0;background:var(--sf);padding:0 20px;font-size:18px;outline:0;margin-bottom:4px}
+.ov{position:absolute;inset:0;background:var(--page);z-index:20;display:flex;flex-direction:column;animation:in .22s ease-out}
+@keyframes in{from{transform:translateX(40px);opacity:0}}
+.ov.up{animation:upo .25s ease-out}
+@keyframes upo{from{transform:translateY(40px);opacity:0}}
+.fld{width:100%;border:0;background:var(--sf);border-radius:22px;padding:16px 18px;resize:none;font-size:17px;line-height:1.5;outline:0}
+.fld.title{font-size:25px;font-weight:800;letter-spacing:-.02em;line-height:1.2;background:none;padding:4px}
+.actbar{flex:none;display:flex;gap:10px;padding:12px 16px 20px;background:linear-gradient(transparent,var(--page) 20%)}
+.actbar .btn{min-height:58px}
+.actbar .more{flex:none;width:58px}
+.cap{display:flex;flex-direction:column;flex:1;padding:0 16px;min-height:0}
+.cap textarea{flex:1;border:0;background:none;outline:0;resize:none;font-size:22px;line-height:1.4;padding:4px;letter-spacing:-.01em}
+.cap textarea::placeholder{color:var(--mut)}
+.caphint{color:var(--mut);font-size:14px;padding:0 4px 10px;line-height:1.5}
+.microw{display:flex;align-items:center;gap:14px;padding:6px 4px 14px}
+.mic{width:68px;height:68px;border-radius:50%;border:0;background:var(--sf2);font-size:28px;flex:none}
+.mic.on{background:var(--acc);animation:p 1s infinite}
+.tgt{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px 20px}
+.tgt button{min-height:72px;border-radius:20px;border:0;background:var(--sf);font-weight:700;font-size:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.tgt button small{font-weight:400;color:var(--mut);font-size:12px}
+.tgt button.main{background:var(--acc);color:var(--onacc)}.tgt button.main small{color:inherit;opacity:.85}
+.tgt button:disabled{opacity:.4}
+.scrim{position:absolute;inset:0;background:#0008;z-index:30;animation:fade .15s}
+@keyframes fade{from{opacity:0}}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:31;background:var(--sf);border-radius:30px 30px 0 0;padding:12px 16px 24px;animation:up .22s ease-out;max-height:92%;overflow-y:auto}
+@keyframes up{from{transform:translateY(60px);opacity:0}}
+.grab{width:44px;height:5px;border-radius:3px;background:var(--sf3);margin:0 auto 14px}
+.sheet h3{margin:0 4px 8px;font-size:22px}
+.act{display:flex;align-items:center;gap:14px;width:100%;min-height:62px;border:0;background:none;font-size:18px;text-align:left;padding:0 6px;border-top:1px solid var(--line)}
+.act:first-of-type{border-top:0}.act span{font-size:24px;width:32px;text-align:center}
+.act.warn{color:var(--acc)}
+.kv{display:flex;justify-content:space-between;gap:16px;padding:14px 4px;border-top:1px solid var(--line);font-size:16px}
+.kv:first-of-type{border-top:0}.kv span:last-child{color:var(--mut);text-align:right}
+.toast{position:absolute;left:14px;right:14px;bottom:96px;z-index:40;background:#25272c;color:#fff;border-radius:18px;padding:6px 8px 6px 18px;display:flex;align-items:center;gap:10px;min-height:56px;animation:up .2s;box-shadow:0 8px 24px #0006}
+.toast span{flex:1;font-size:16px}.toast button{border:0;background:none;color:#ffb09f;font-weight:800;padding:0 14px;min-height:48px;font-size:16px}
+.side{position:sticky;top:24px;font-size:13px;color:var(--mut)}
+.side h2{font-size:16px;color:var(--ink);margin:0 0 6px}
+.side p{margin:0 0 12px}
+.side button{display:block;width:100%;text-align:left;margin:0 0 6px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--sf);font-size:13px}
+.side .no{color:var(--acc)}
+
+:root{--wt:light-dark(#4a63b8,#8ea2f0);--wts:light-dark(#e6eaf8,#1e2542)}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;letter-spacing:.04em;border-radius:10px;padding:3px 9px}
+.tag.new{background:var(--accs);color:var(--acc)}.tag.task{background:var(--ambs);color:var(--amb)}.tag.wait{background:var(--wts);color:var(--wt)}.tag.ans{background:var(--accs);color:var(--acc)}.tag.plain{background:var(--sf2);color:var(--mut)}
+.av{width:44px;height:44px;border-radius:50%;background:var(--sf2);display:grid;place-items:center;font-weight:800;color:var(--mut);flex:none;font-size:15px}
+.row .t b{font-weight:700}.row .t .sj{display:block;color:var(--ink);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row.k-new{box-shadow:inset 5px 0 0 var(--acc)}.row.k-task{box-shadow:inset 5px 0 0 var(--amb)}.row.k-wait{box-shadow:inset 5px 0 0 var(--wt)}.row.k-ans{box-shadow:inset 5px 0 0 var(--ok)}
+.hero.m::before{background:var(--acc)}.hero .from{display:flex;gap:12px;align-items:center;margin:2px 0 12px}.hero .from b{display:block;font-size:17px}.hero .from small{color:var(--mut)}
+.hero .pv{color:var(--mut);font-size:16px;margin:0 0 14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.btn small{display:block;font-weight:500;font-size:11px;opacity:.8}.btns .btn{padding:0 6px}
+.seg{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 6px;padding:0 16px;scrollbar-width:none}
+.seg button{flex:none;border:0;background:var(--sf);border-radius:18px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px;color:var(--mut)}
+.seg button.on{background:var(--ink);color:var(--page)}.seg button i{font-style:normal;opacity:.7;margin-left:5px}
+.body{font-size:17px;line-height:1.55;white-space:pre-wrap;margin:6px 4px}
+.imgs{background:var(--sf2);border-radius:18px;padding:12px 14px;font-size:14px;color:var(--mut);display:flex;gap:10px;align-items:center;margin:10px 0}.imgs button{border:0;background:none;color:var(--acc);font-weight:800;font-size:14px}
+.meta{margin:0 4px 6px;color:var(--mut);font-size:14px}.subj{font-size:25px;font-weight:800;letter-spacing:-.02em;line-height:1.2;margin:6px 4px}
+.fr{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:2px 4px}.fr label{color:var(--mut);width:56px;font-size:15px}.fr input{flex:1;border:0;background:none;outline:0;height:54px;font-size:17px}
+.quote{border-left:3px solid var(--line);margin:10px 4px;padding:2px 12px;color:var(--mut);font-size:15px;white-space:pre-wrap}
+.cbody{width:100%;border:0;background:none;outline:0;resize:none;font-size:18px;line-height:1.5;min-height:160px;padding:12px 4px;field-sizing:content}
+.sw .bgL{background:var(--ok)}.sw .bgR{background:var(--amb)}
+.fold{display:flex;align-items:center;gap:14px;width:100%;min-height:62px;border:0;background:var(--sf);border-radius:20px;padding:0 18px;margin-bottom:8px;font-size:17px;font-weight:600;text-align:left}.fold .c{margin-left:auto;color:var(--mut);font-weight:500}.fold span.ic{font-size:22px;width:28px;text-align:center}
+.card{background:var(--sf);border-radius:24px;padding:14px 12px 8px;margin-bottom:14px}.card h3{margin:2px 8px 10px;font-size:19px}.card h3 small{color:var(--mut);font-weight:500;font-size:14px;margin-left:6px}
+.card .fold{background:var(--sf2)}
+.opt{display:flex;gap:12px;align-items:flex-start;width:100%;border:0;background:none;text-align:left;padding:12px 6px;border-top:1px solid var(--line);font-size:16px}.opt:first-of-type{border-top:0}.opt i{font-style:normal;width:26px;height:26px;border-radius:50%;border:2.5px solid var(--mut);flex:none;margin-top:1px}.opt.on i{border-color:var(--acc);background:radial-gradient(var(--acc) 45%,transparent 50%)}.opt small{display:block;color:var(--mut);font-size:13px}
+.side .on{background:var(--accs)}
+
+.ser{font-family:Georgia,"Noto Serif","DejaVu Serif",serif}
+.ic{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.hd{display:flex;padding:4px 4px 22px}.hd .b{font-size:12px;font-weight:700;letter-spacing:3px}.hd .b i{display:block;margin-top:8px;width:28px;height:3px;border-radius:2px;background:var(--acc)}
+.hd .r{flex:1;padding-left:16px;text-align:right}.hd .r h1{margin:0;font-size:26px;line-height:30px;font-weight:300;letter-spacing:-.3px}.hd .r p{margin:4px 0 0;color:var(--mut);font-size:13px}
+.ibs{display:flex;gap:8px;margin-top:14px}
+.ibs button{flex:1;min-height:56px;border-radius:18px;border:0;background:var(--sf2);display:grid;place-items:center;color:var(--ink)}
+.ibs button.pri{background:var(--acc);color:var(--onacc)}.ibs button.ok{background:var(--ok);color:#fff}
+.ibs button.arm{background:var(--acc);color:var(--onacc);font-weight:800;font-size:15px;flex:2}
+.ibs button.del{color:var(--mut)}
+.actbar .ibs{margin:0;width:100%}
+.hero{cursor:pointer}.tap{cursor:pointer}
+.chiprow{display:flex;gap:8px;flex-wrap:wrap;margin:10px 4px}
+.tg{border:0;background:var(--sf2);border-radius:16px;min-height:48px;padding:0 16px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;color:var(--ink)}
+.tg.on{background:var(--wts);color:var(--wt)}
+.grid4{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.grid4 button{border:0;background:var(--sf);border-radius:20px;min-height:68px;padding:0 16px;display:flex;align-items:center;gap:12px;font-size:16px;font-weight:700;text-align:left}
+.grid4 button span.c{margin-left:auto;color:var(--mut);font-weight:600}
+.acc{background:var(--sf);border-radius:22px;margin-bottom:10px;overflow:hidden}
+.acc>button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;min-height:64px;padding:0 18px;font-size:17px;font-weight:700;text-align:left}
+.acc>button small{color:var(--mut);font-weight:500;margin-left:auto}
+.acc .fl{padding:0 10px 10px}.acc .fold{background:var(--sf2);min-height:54px;font-size:16px}
+.coll{display:flex;align-items:center;width:100%;border:0;background:none;padding:0 6px;margin:30px 0 12px;color:var(--mut);font-size:12px;font-weight:600;letter-spacing:1.2px}.coll span:first-child{flex:1;text-align:left}
+.nav .tab .ic{width:24px;height:24px}
+.plus .ic{width:30px;height:30px;stroke-width:1.7}
+.sugg{display:flex;gap:8px;overflow-x:auto;margin:6px 4px;scrollbar-width:none}.sugg button{flex:none;border:0;background:var(--sf2);border-radius:14px;min-height:40px;padding:0 14px;font-size:14px}
+.known{display:inline-flex;gap:6px;align-items:center}
+.st-row{display:flex;align-items:center;gap:12px;min-height:58px;padding:6px 6px;border-top:1px solid var(--line)}.st-row:first-of-type{border-top:0}
+.st-row>span:nth-child(2){flex:1;font-weight:600;font-size:16px}.st-row small{display:block;color:var(--mut);font-weight:400;font-size:13px}.st-row.bad small{color:#c0392b}
+.dot2{width:12px;height:12px;border-radius:50%;flex:none;background:var(--ok)}.dot2.warn{background:var(--amb)}.dot2.err{background:#c0392b}
+.ibtn{border:0;background:var(--sf2);border-radius:14px;min-height:44px;min-width:44px;display:grid;place-items:center;color:var(--ink)}.ibtn.txt{padding:0 14px;font-weight:700;font-size:14px;color:var(--acc)}
+.chips3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:4px}.chips3 button{border:0;background:var(--sf);border-radius:20px;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;font-weight:600;color:var(--mut)}.chips3 b{font-size:26px;color:var(--ink);font-weight:300;line-height:1}.chips3 button.warn{background:var(--ambs);color:var(--amb)}.chips3 button.warn b{color:var(--amb)}
+.gbadge{position:absolute;top:9px;right:9px;width:12px;height:12px;border-radius:50%;background:#c0392b;border:2px solid var(--page)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+<symbol id="i-task" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></symbol>
+<symbol id="i-fwd" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0-6 6v3"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v6H3v-6z"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v12h16V8M10 12h4"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5"/></symbol>
+<symbol id="i-clip" viewBox="0 0 24 24"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-8 8"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="i-userplus" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M2 21a8 8 0 0 1 14-5M19 14v6M16 17h6"/></symbol>
+<symbol id="i-focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 21v-5h-5"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+</defs></svg>
+<div class="stage">
+  <div class="phone" id="phone">
+    <div class="sb"><span>9:41</span><span>▂▄▆ 5G ▮</span></div>
+    <div class="top"><button class="ib" data-a="tab" data-v="search" aria-label="Suche">IC_search</button><button class="ib" id="gear" data-a="settings" aria-label="Einstellungen">IC_gear</button></div>
+    <div class="content" id="content"></div>
+    <nav class="nav">
+      <div><button class="tab" data-a="tab" data-v="work">IC_focus Im Fokus</button></div>
+      <div><button class="plus" data-a="compose" aria-label="Neue Mail">IC_edit</button></div>
+      <div><button class="tab" data-a="tab" data-v="boxes">IC_inbox Postfächer</button></div>
+    </nav>
+  </div>
+  <aside class="side">
+    <h2>Maillet Android (Entwurf 2)</h2>
+    <p>Klickbarer Entwurf, keine echten Daten. Ein Strom für alles, was Aufmerksamkeit braucht; dazu der Sprung ins Postfach.</p>
+    <button data-a="tab" data-v="work">Im Fokus: neu, Aufgaben, wartet</button>
+    <button data-a="open" data-id="m1">Mail lesen</button>
+    <button data-a="reply" data-id="m1">Antworten (Senden &amp; erledigt)</button>
+    <button data-a="compose">Neue Mail schreiben</button>
+    <button data-a="tab" data-v="boxes">Postfächer, Ordner, Suche</button>
+    <button data-a="settings">Einstellungen</button>
+    <button data-a="multi">Ein Konto / drei Konten (Standard: eins)</button>
+    <button data-a="theme">Hell / Dunkel umschalten</button>
+    <p style="margin-top:14px"><b>Kennzeichen:</b> <span class="tag new">NEU</span> braucht eine Entscheidung · <span class="tag ans">ANTWORT DA</span> Antwort auf eine vorgemerkte Mail, steht unter Neu · <span class="tag task">AUFGABE</span> · <span class="tag wait">WARTET</span> gesendet, Antwort erwartet.</p>
+    <p><b>Wischen:</b> nach <b>rechts</b> = erledigt, nach <b>links</b> = Aufgabe. Symbole wie am Desktop: ✓ erledigt, ☑ Aufgabe, Ordner = ablegen, Papierkorb = löschen (nur wenn in den Einstellungen eingeschaltet, mit zweimal Tippen).</p>
+  </aside>
+</div>
+<script>
+const $=s=>document.querySelector(s), phone=$('#phone');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ic=(n,c='')=>`<svg class="ic ${c}"><use href="#i-${n}"/></svg>`;
+document.querySelectorAll('.top,.nav').forEach(e=>e.innerHTML=e.innerHTML.replace(/IC_(\w+)/g,(_,n)=>ic(n)));
+let M=[
+ {id:'m1',acc:'mailbox.org',from:'Lena Brandt',addr:'lena.brandt@nordwind.example',known:true,subj:'Angebot Gartenhaus – Rückfrage zu Position 3',time:'vor 12 Min.',folder:'Eingang',new:true,body:'Hallo,\n\nvielen Dank für das Angebot. Bei Position 3 (Fundament) steht ein Pauschalpreis, in der Besprechung war aber von Abrechnung nach Aufwand die Rede. Können Sie das bis Donnerstag klären?\n\nViele Grüße\nLena Brandt'},
+ {id:'m11',acc:'mailbox.org',from:'Petra Lang',addr:'petra@lang.example',known:true,subj:'Re: Einladung Samstag',time:'vor 40 Min.',folder:'Eingang',new:true,replyTo:'m8',body:'Super, dann bis Samstag! Salat nehme ich gern.'},
+ {id:'m2',acc:'mailbox.org',from:'Jonas Weber',addr:'jonas@weber-bau.example',known:false,subj:'Termin Aufmaß verschoben auf Mittwoch',time:'vor 1 Std.',folder:'Eingang',new:true,body:'Moin,\n\nder Termin fürs Aufmaß rutscht auf Mittwoch, 10 Uhr. Passt das bei Ihnen?\n\nJonas'},
+ {id:'m3',acc:'mailbox.org',from:'Bahn Fahrkarten',addr:'noreply@bahn.example',subj:'Ihre Buchung für Dienstag',time:'vor 2 Std.',folder:'Eingang',new:true,bulk:true,body:'Ihre Buchung wurde bestätigt. Ticket im Anhang.',img:true},
+ {id:'m4',acc:'Arbeit',from:'Jira',addr:'jira@firma.example',subj:'CORE-418 wurde Ihnen zugewiesen',time:'vor 3 Std.',folder:'Eingang',new:true,bulk:true,body:'Marie hat CORE-418 „Webhook-Authentifizierung umstellen“ Ihnen zugewiesen.'},
+ {id:'m5',acc:'mailbox.org',from:'Steuerberatung Kluge',addr:'office@kluge.example',known:true,subj:'Unterlagen für die Erklärung 2025',time:'gestern',folder:'Aufgaben',body:'Bitte senden Sie uns bis Monatsende die Belege zu.'},
+ {id:'m6',acc:'Arbeit',from:'Marie Hoffmann',addr:'marie@firma.example',known:true,subj:'Review PR #42 bis Freitag?',time:'vor 2 Tagen',folder:'Aufgaben',draft:true,body:'Kannst du bis Freitag drüberschauen?'},
+ {id:'m7',acc:'mailbox.org',to:'Hausverwaltung Süd',from:'Ich',addr:'verwaltung@sued.example',subj:'Heizung im Flur ohne Funktion',time:'vor 4 Tagen',folder:'Gesendet',wait:true,body:'Guten Tag, die Heizung im Flur 2. OG bleibt kalt. Bitte um Rückmeldung.'},
+ {id:'m8',acc:'mailbox.org',to:'Petra Lang',from:'Ich',addr:'petra@lang.example',subj:'Einladung Samstag',time:'vor 2 Tagen',folder:'Gesendet',body:'Kommst du am Samstag?'},
+ {id:'m12',acc:'mailbox.org',to:'Jonas Weber',from:'Ich',addr:'jonas@weber-bau.example',subj:'Re: Termin Aufmaß verschoben auf Mittwoch',time:'vor 8 Min.',folder:'Postausgang',body:'Mittwoch 10 Uhr passt.'},
+ {id:'m9',acc:'mailbox.org',from:'Newsletter Garten',addr:'news@garten.example',subj:'Winterschnitt: fünf Fehler',time:'vor 3 Tagen',folder:'Eingang',new:false,bulk:true,body:'…'},
+ {id:'m10',acc:'mailbox.org',from:'Hausverwaltung Süd',addr:'verwaltung@sued.example',known:true,subj:'Betriebskostenabrechnung 2025',time:'vor 5 Tagen',folder:'Archiv',body:'Anbei die Abrechnung.'}
+];
+const ALL=[['mailbox.org','imap.mailbox.org','ok','Verbunden'],['Arbeit','imap.firma.example','ok','Verbunden'],['Privat','imap.web.example','err','Anmeldung fehlgeschlagen']];
+let ACCS=ALL;
+const FOLDERS=['Eingang','Gesendet','Entwürfe','Archiv','Papierkorb','Info','Rechnungen'];
+const FIC={Rechnungen:'folder',Postausgang:'send',Eingang:'inbox',Aufgaben:'task',Gesendet:'send',Entwürfe:'file',Archiv:'box',Info:'folder',Papierkorb:'trash'};
+let S={multi:true,view:'work',mode:'neu',images:'ask',sendMode:'erledigt',del:false,undoSec:10,arm:null,waitOpen:false,open:{'mailbox.org':true},stack:[],sheet:null,sid:null,folder:null,q:'',compose:null};
+let undo=[],toastT=null,armT=null;const get=id=>M.find(m=>m.id===id),snap=()=>{undo.push(JSON.stringify(M));if(undo.length>30)undo.shift()};
+const ini=n=>n.split(' ').map(w=>w[0]).slice(0,2).join('');
+const kind=m=>m.folder==='Eingang'&&m.new?(m.replyTo?'ans':'new'):m.folder==='Aufgaben'?'task':m.folder==='Gesendet'&&m.wait?'wait':'';
+const TAG={new:'NEU',ans:'ANTWORT DA',task:'AUFGABE',wait:'WARTET'};
+const tag=m=>{const k=kind(m);return k?`<span class="tag ${k}">${TAG[k]}${k==='task'&&m.draft?' · Entwurf liegt bereit':''}</span>`:''};
+function toast(msg,u=true,ms=4500){clearTimeout(toastT);$('.toast')?.remove();const t=document.createElement('div');t.className='toast';t.innerHTML=`<span>${esc(msg)}</span>${u?'<button data-a="undo">Rückgängig</button>':''}`;phone.append(t);toastT=setTimeout(()=>t.remove(),ms)}
+function stream(){const l=M.filter(m=>['new','ans'].includes(kind(m))).sort((a,b)=>(kind(a)==='ans'?0:1)-(kind(b)==='ans'?0:1));return{l,tk:M.filter(m=>kind(m)==='task'),wt:M.filter(m=>kind(m)==='wait')}}
+const row=m=>{const k=kind(m);return`<div class="sw" data-sw="${m.id}"><div class="bgL">${ic('check')}</div><div class="bgR">${ic('task')}</div><button class="row k-${k==='ans'?'new':k}" data-a="open" data-id="${m.id}"><span class="av">${esc(ini(m.to||m.from))}</span><span class="t"><b>${m.folder==='Gesendet'?'An '+esc(m.to):esc(m.from)}</b><span class="sj ser">${esc(m.subj)}</span><small>${tag(m)} ${esc(m.time)}</small></span><span class="go">›</span></button></div>`};
+const exitBtns=(m,hero)=>{const id=m.id,b=(a,i,c='',l='')=>`<button class="${c}" data-a="${a}" data-id="${id}" aria-label="${l||a}">${ic(i)}</button>`;
+ return`<div class="ibs">${b('reply','reply','pri','Antworten')}${b('done','check','ok','Erledigt')}${b('task','task','','Aufgabe')}${b('morefile','folder','','Ablegen')}${S.del?(S.arm===id?`<button class="arm" data-a="del" data-id="${id}">Sicher?</button>`:b('del','trash','del','Löschen')):''}${b('more','more','','Mehr')}</div>`};
+function hdr(title,detail){return`<div class="hd"><div class="b">MAILLET<i></i></div><div class="r"><h1>${esc(title)}</h1>${detail?`<p>${esc(detail)}</p>`:''}</div></div>`}
+function work(){const s=stream();const d=[s.l.length&&s.l.length+' neu',s.tk.length&&s.tk.length+' Aufgaben',s.wt.length&&s.wt.length+' wartet'].filter(Boolean).join(' · ');
+ let h=hdr(s.l.length?'Was ist jetzt dran?':'Alles entschieden',d);
+ if(s.l.length){const m=s.l[0];h+=`<div class="hero m tap" data-a="open" data-id="${m.id}"><div class="eyebrow">${tag(m)} <span style="color:var(--mut);font-weight:500">${esc(m.acc)} · ${esc(m.time)}</span></div><div class="from"><span class="av">${esc(ini(m.from))}</span><div><b>${esc(m.from)}</b><small>${esc(m.addr)}</small></div></div><h2 class="ser">${esc(m.subj)}</h2><p class="pv ser">${esc(m.body)}</p><div data-stop>${exitBtns(m)}</div></div>`;
+  if(s.l.length>1)h+=`<div class="lbl"><span>DANACH</span><span>${s.l.length-1}</span></div>`+s.l.slice(1).map(row).join('')+`<p class="hint">← Aufgabe · wischen · erledigt →</p>`}
+ else h+=`<div class="empty"><b>☕</b>Nichts Neues.</div>`;
+ if(s.tk.length)h+=`<div class="lbl"><span>AUFGABEN</span><span>${s.tk.length}</span></div>`+s.tk.map(row).join('');
+ if(s.wt.length)h+=`<button class="coll" data-a="waitopen"><span>WARTET AUF ANTWORT</span><span>${s.wt.length} ${ic('chev')}</span></button>`+(S.waitOpen?s.wt.map(row).join(''):'');
+ if(S.mode==='alle'){const r=M.filter(m=>m.folder==='Eingang'&&!m.new);if(r.length)h+=`<div class="lbl"><span>REST DES EINGANGS</span><span>${r.length}</span></div>`+r.map(row).join('')}
+ return h}
+function boxes(){const c=f=>M.filter(m=>m.folder===f&&(f!=='Eingang'||m.new)).length;ACCS=S.multi?ALL:[ALL[0]];
+ const chip=(f,n,w)=>`<button class="${w?'warn':''}" data-a="folder" data-acc="*" data-f="${f}"><b>${c(f)}</b>${n}</button>`;
+ const fl=a=>FOLDERS.map(f=>{const n=M.filter(m=>(a==='*'||m.acc===a)&&m.folder===f&&(f!=='Eingang'||m.new)).length;return`<button class="fold" data-a="folder" data-acc="${a}" data-f="${f}">${ic(FIC[f]||'folder')}${f}<span class="c">${n||''}</span></button>`}).join('');
+ let h=hdr('Postfächer',ACCS.length>1?ACCS.length+' Konten':ACCS[0][0])+`<div class="chips3">${chip('Entwürfe','Entwürfe')}${chip('Aufgaben','Aufgaben')}${chip('Postausgang','Postausgang',c('Postausgang'))}</div>`;
+ if(ACCS.length===1)return h+`<div class="lbl"><span>ORDNER</span><span></span></div>`+fl(ACCS[0][0]);
+ h+=`<div class="lbl"><span>ALLE KONTEN</span></div><div class="acc"><div class="fl" style="padding-top:10px">${['Eingang','Gesendet'].map(f=>`<button class="fold" data-a="folder" data-acc="*" data-f="${f}">${ic(FIC[f])}${f==='Eingang'?'Alle Eingänge':'Alle gesendeten'}<span class="c">${c(f)||''}</span></button>`).join('')}</div></div><div class="lbl"><span>KONTEN</span><span>${ACCS.length}</span></div>`;
+ return h+ACCS.map(([a])=>{const o=S.open[a];return`<div class="acc"><button data-a="accopen" data-acc="${a}"><span>${esc(a)}</span><small>${M.filter(m=>m.acc===a&&m.folder==='Eingang'&&m.new).length||''} neu</small>${ic('chev')}</button>${o?`<div class="fl">${fl(a)}</div>`:''}</div>`}).join('')}
+function search(){const q=S.q.trim().toLowerCase();const r=q?M.filter(m=>(m.subj+' '+m.from+' '+(m.to||'')+' '+m.body).toLowerCase().includes(q)):[];
+ return hdr('Suche','Alle Konten und Ordner')+`<input class="search" id="q" placeholder="Absender, Betreff, Text …" value="${esc(S.q)}" autocomplete="off"><div class="seg" style="margin-top:8px"><button>von:</button><button>hat:anhang</button><button>vor:30d</button><button>konto:</button></div><div class="lbl"><span>${q?r.length+' TREFFER':''}</span></div>`+(r.length?r.map(m=>`<div class="sw"><button class="row k-${kind(m)}" data-a="open" data-id="${m.id}"><span class="av">${esc(ini(m.to||m.from))}</span><span class="t"><b>${esc(m.to?'An '+m.to:m.from)}</b><span class="sj ser">${esc(m.subj)}</span><small>${tag(m)} ${m.folder} · ${esc(m.acc)}</small></span><span class="go">›</span></button></div>`).join(''):`<div class="empty">${ic('search')}<br>${q?'Nichts gefunden.':'Tippe, um zu suchen.'}</div>`)}
+function folderView(){const {acc,f}=S.folder;const l=M.filter(m=>(acc==='*'||m.acc===acc)&&m.folder===f&&(f!=='Eingang'||acc!=='*'||m.new));const q=S.q.trim().toLowerCase();const r=q?l.filter(m=>(m.subj+m.from+(m.to||'')+m.body).toLowerCase().includes(q)):l;
+ return`<div class="ov"><div class="top" style="justify-content:space-between"><button class="ib" data-a="back">${ic('back')}</button><span style="color:var(--mut);font-weight:600">${acc==='*'?'Alle Konten':esc(acc)}</span><span style="width:48px"></span></div><div class="content">${hdr(f,l.length+' Mails')}<input class="search" id="fq" placeholder="In diesem Ordner suchen …" value="${esc(S.q)}" autocomplete="off"><div class="seg" style="margin-top:8px"><button class="on">Dieser Ordner</button><button data-a="tab" data-v="search">Überall →</button></div>`+(r.length?r.map(row).join(''):`<div class="empty">Leer.</div>`)+`</div></div>`}
+function reader(id){const m=get(id);const blocked=m.img&&S.images==='ask'&&!m.show;const out=m.folder==='Gesendet'||m.folder==='Postausgang';
+ const bar=m.folder==='Postausgang'?`<div class="ibs"><button class="pri" data-a="sendnow" data-id="${id}" aria-label="Jetzt senden">${ic('send')}</button><button data-a="del2" data-id="${id}" aria-label="Verwerfen">${ic('trash')}</button></div>`:out?(m.wait?`<div class="ibs"><button class="pri" data-a="reply" data-id="${id}" aria-label="Nachhaken">${ic('reply')}</button><button data-a="unwatch" data-id="${id}" aria-label="Nicht mehr erwarten">${ic('x')}</button></div>`:`<div class="ibs"><button class="pri" data-a="watch" data-id="${id}" aria-label="Antwort erwarten">${ic('clock')}</button></div>`):exitBtns(m);
+ const who=out?'An <b>'+esc(m.to)+'</b>':'Von <b>'+esc(m.from)+'</b> &lt;'+esc(m.addr)+'&gt;';
+ const known=out?'':(m.bulk?'':m.known?`<span class="known" style="color:var(--ok)">${ic('user')} In Kontakten</span>`:`<button class="link" style="border:0;background:none;color:var(--acc);font-weight:800;font-size:14px;padding:6px 0" data-a="addcontact">${ic('userplus')} Zu Kontakten</button>`);
+ return`<div class="ov"><div class="top" style="justify-content:space-between"><button class="ib" data-a="back" aria-label="Zurück">${ic('back')}</button><span>${tag(m)}</span><button class="ib" data-a="more" data-id="${id}">${ic('more')}</button></div><div class="content" style="padding-bottom:30px"><div class="subj ser">${esc(m.subj)}</div><p class="meta">${who} · ${esc(m.time)} · ${esc(m.acc)}</p>${known?`<p class="meta">${known}</p>`:''}${m.replyTo?`<div class="imgs" style="background:var(--accs);color:var(--acc)">${ic('reply')} Antwort auf deine Mail „${esc(get(m.replyTo).subj)}“. <button data-a="open" data-id="${m.replyTo}">Ansehen</button></div>`:''}${m.draft?`<div class="imgs">${ic('file')} Ein Entwurf liegt bereit. <button data-a="reply" data-id="${id}">Weiterschreiben</button></div>`:''}<div class="body ser">${esc(m.body)}</div>${m.img?(blocked?`<div class="imgs">${ic('image')} Bilder blockiert (Schutz vor Tracking) <button data-a="showimg" data-id="${id}">Laden</button></div>`:`<div class="imgs">${ic('image')} Bilder geladen</div>`):''}</div><div class="actbar">${bar}</div></div>`}
+function composeView(){const c=S.compose,o=c.orig?get(c.orig):null;const rep=o&&o.folder!=='Gesendet';
+ const btns=rep?(S.sendMode==='erledigt'?`<button class="btn ok" data-a="send" data-k="erledigt">Senden<small>&amp; erledigt</small></button><button class="btn" data-a="send" data-k="stay">Senden<small>Mail bleibt</small></button>`:`<button class="btn pri" data-a="send" data-k="stay">Senden<small>Mail bleibt</small></button><button class="btn" data-a="send" data-k="erledigt">Senden<small>&amp; erledigt</small></button>`):`<button class="btn pri" data-a="send" data-k="plain">${ic('send')}&nbsp; Senden</button>`;
+ return`<div class="ov up"><div class="top" style="justify-content:space-between"><button class="ib" data-a="back" aria-label="Schließen">${ic('x')}</button><span style="color:var(--mut);font-weight:600">${o?'Antworten':'Neue Mail'}</span><button class="ib" data-a="more2" aria-label="Mehr">${ic('more')}</button></div><div class="content" style="padding-bottom:30px"><div class="fr"><label>Von</label><span style="color:var(--mut)">${esc(o?o.acc:'mailbox.org')}</span></div><div class="fr"><label>An</label><input id="c-to" value="${esc(c.to)}" placeholder="Name oder Adresse"></div>${!c.to?`<div class="sugg"><button data-a="pick" data-v="Lena Brandt">Lena Brandt</button><button data-a="pick" data-v="Petra Lang">Petra Lang</button><button data-a="pick" data-v="Marie Hoffmann">Marie Hoffmann</button></div>`:''}<div class="fr"><label>Betreff</label><input id="c-subj" value="${esc(c.subj)}"></div><textarea class="cbody ser" id="c-body" placeholder="Nachricht …">${esc(c.body)}</textarea><div class="chiprow"><button class="tg ${c.watch?'on':''}" data-a="togglewatch">${ic('clock')} Antwort erwartet</button><button class="tg" data-a="more2">${ic('clip')} Anhang</button></div>${c.watch?`<p class="meta" style="color:var(--wt)">Du siehst die Mail unter „Wartet auf Antwort“. Kommt eine Antwort, steht sie oben unter Neu.</p>`:''}${o?`<div class="quote ser">${esc(o.from)} schrieb:\n${esc(o.body)}</div>`:''}</div><div class="actbar">${btns}</div></div>`}
+function sheetHtml(){const sh=S.sheet;let b='';
+ const act=(a,i,t,id,x='',cls='')=>`<button class="act ${cls}" data-a="${a}" data-id="${id}" ${x}><span>${ic(i)}</span>${t}</button>`;
+ if(sh==='file'){const m=get(S.sid);b=`<div class="grab"></div><h3>Kategorien</h3>${['Info','Rechnungen'].map(f=>act('file','folder',f,m.id,`data-f="${f}"`)).join('')}<h3 style="margin-top:12px">Zuletzt benutzt</h3>${['Archiv','Reisen'].map(f=>act('file','clock',f,m.id,`data-f="${f}"`)).join('')}${act('file','search','Alle Ordner … (mit Suche)',m.id,'data-f="Info"')}`}
+ if(sh==='more'){const m=get(S.sid);b=`<div class="grab"></div><h3>Mehr</h3>${act('forward','fwd','Weiterleiten',m.id)}${act('pin','star','Anpinnen',m.id)}${act('noise','mute','Absender ist Rauschen',m.id)}${!m.known&&!m.bulk&&m.folder!=='Gesendet'?act('addcontact','userplus','Zu Kontakten hinzufügen',m.id):''}${S.del?act('del','trash','Löschen',m.id,'','warn'):''}`}
+ if(sh==='more2'){b=`<div class="grab"></div><h3>Mehr</h3>${act('togglewatch','clock',S.compose.watch?'Antwort nicht mehr erwarten':'Antwort erwarten','')}${act('draft','file','Als Entwurf zur Aufgabe machen','')}${act('x','clip','Anhang hinzufügen','')}${act('back','trash','Verwerfen','','','warn')}`}
+ if(sh==='settings'){const o=(g,k,t,s)=>`<button class="opt ${S[g]===k?'on':''}" data-a="set" data-g="${g}" data-k="${k}"><i></i><span>${t}<small>${s}</small></span></button>`;
+  b=`<div class="grab"></div><h3>Konten</h3>${(S.multi?ALL:[ALL[0]]).map(([a,srv,st,tx])=>`<div class="st-row ${st==='ok'?'':'bad'}"><span class="dot2 ${st}"></span><span>${esc(a)}<small>${tx}${st==='ok'?' · Sofortmeldung':''}</small></span>${st==='ok'?'':`<button class="ibtn txt" data-a="signin">Neu anmelden</button>`}</div>`).join('')}<div class="st-row"><span class="dot2 ok"></span><span>Meldung neuer Mails<small>Dienst läuft · geprüft vor 2 Min.</small></span><button class="ibtn" data-a="refresh" aria-label="Jetzt prüfen">${ic('refresh')}</button></div><h3 style="margin-top:14px">Im Fokus zeigt</h3>${o('mode','neu','Neues, Aufgaben, Wartendes','Der Eingang bleibt leer, sobald alles entschieden ist')}${o('mode','alle','Zusätzlich den Rest des Eingangs','Alle Mails im Postfach, Neues steht vorn')}<h3 style="margin-top:14px">Entscheidungen</h3>${o('del',false,'Löschen nicht anbieten','Erledigt, Aufgabe und Ablegen genügen (Standard)')}${o('del',true,'Löschen als Entscheidung anbieten','Papierkorb-Knopf, erst zweites Tippen löscht')}<h3 style="margin-top:14px">Bilder aus dem Netz</h3>${o('images','ask','Nicht laden, auf Wunsch erlauben','Schützt vor Tracking (Standard)')}${o('images','always','Immer laden','Für alle Absender')}<h3 style="margin-top:14px">Nach dem Antworten</h3>${o('sendMode','erledigt','„Senden &amp; erledigt“ vorn','Die beantwortete Mail verlässt den Eingang')}${o('sendMode','stay','„Senden“ vorn','Erledigt wird getrennt entschieden')}<h3 style="margin-top:14px">Senden</h3><div class="kv" style="border-top:0"><span>Rückgängig-Frist</span><span id="us">${S.undoSec===0?'aus (sofort)':S.undoSec+' s'}</span></div><input type="range" min="0" max="60" step="1" value="${S.undoSec}" id="undosec" style="width:100%;accent-color:var(--acc);height:40px"><div class="kv" style="margin-top:8px"><span>Kontakte</span><span>Lesen erlaubt · für Absender und Adressen</span></div><div class="kv"><span>Neue Mails melden</span><span>Sofort (Dienst) · alle 15 Min.</span></div>`}
+ return b?`<div class="scrim" data-a="closesheet"></div><div class="sheet">${b}</div>`:''}
+function render(keep){const c=$('#content'),sc=keep?c.scrollTop:0;$('#gear').querySelector('.gbadge')?.remove();if(S.multi)$('#gear').insertAdjacentHTML('beforeend','<i class="gbadge" title="Konto braucht Aufmerksamkeit"></i>');
+ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
+ c.innerHTML={work,boxes,search}[S.view]();c.scrollTop=sc;
+ phone.querySelectorAll('.ov,.scrim,.sheet').forEach(e=>e.remove());
+ for(const o of S.stack){phone.insertAdjacentHTML('beforeend',o.t==='mail'?reader(o.id):o.t==='folder'?folderView():composeView())}
+ phone.insertAdjacentHTML('beforeend',sheetHtml())}
+function decide(id,folder,msg){snap();const m=get(id);m.folder=folder;m.new=false;S.arm=null;S.stack=S.stack.filter(o=>o.t==='folder');S.sheet=null;render(true);toast(msg)}
+phone.addEventListener('input',e=>{const t=e.target;if(t.id==='undosec'){S.undoSec=+t.value;$('#us').textContent=S.undoSec===0?'aus (sofort)':S.undoSec+' s'}if(t.id==='q'){S.q=t.value;const p=t.selectionStart;$('#content').innerHTML=search();const n=$('#q');n.focus();n.setSelectionRange(p,p)}
+ if(t.id==='fq'){S.q=t.value;const p=t.selectionStart;render(true);const n=$('#fq');n.focus();n.setSelectionRange(p,p)}
+ if(S.compose){if(t.id==='c-to')S.compose.to=t.value;if(t.id==='c-subj')S.compose.subj=t.value;if(t.id==='c-body')S.compose.body=t.value}});
+(()=>{let d=null;phone.addEventListener('pointerdown',e=>{const w=e.target.closest('[data-sw]');if(!w)return;d={w,r:w.querySelector('.row'),x:e.clientX,y:e.clientY,dx:0,on:false}});
+ phone.addEventListener('pointermove',e=>{if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(!d.on){if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.5){d.on=true;d.r.classList.add('drag');d.w.setPointerCapture?.(e.pointerId)}else return}
+  d.dx=dx;d.r.style.transform=`translateX(${dx}px)`;d.w.querySelector('.bgL').style.opacity=dx>0?1:0;d.w.querySelector('.bgR').style.opacity=dx<0?1:0});
+ const end=()=>{if(!d)return;const{w,r,dx,on}=d,id=w.dataset.sw;d=null;r.classList.remove('drag');if(on){w._b=true;setTimeout(()=>w._b=false,50);
+  if(dx>110){r.style.transform='translateX(110%)';setTimeout(()=>decide(id,'Archiv','Erledigt'),160)}else if(dx<-110){r.style.transform='translateX(-110%)';setTimeout(()=>decide(id,'Aufgaben','Als Aufgabe abgelegt'),160)}else r.style.transform=''}};
+ phone.addEventListener('pointerup',end);phone.addEventListener('pointercancel',end);phone.addEventListener('click',e=>{if(e.target.closest('[data-sw]')?._b){e.stopPropagation();e.preventDefault()}},true)})();
+function send(k){const c=S.compose,o=c.orig?get(c.orig):null;snap();
+ M.push({id:'s'+Date.now(),acc:o?o.acc:'mailbox.org',to:c.to||'Empfänger',from:'Ich',addr:c.to,subj:c.subj||'(ohne Betreff)',time:'gerade eben',folder:'Gesendet',wait:!!c.watch,body:c.body||''});
+ let msg='Gesendet'+(c.watch?' · Antwort erwartet':'');if(k==='erledigt'&&o){o.folder='Archiv';o.new=false;msg='Gesendet, Original erledigt'+(c.watch?' · Antwort erwartet':'')}
+ S.compose=null;S.stack=S.stack.filter(x=>x.t==='folder');S.sheet=null;render(true);S.undoSec>0?toast(msg+' · wird in '+S.undoSec+' s gesendet',true,S.undoSec*1000):toast(msg,false)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;
+ if(e.target.closest('[data-stop]')&&b.dataset.a==='open')return;
+ const a=b.dataset.a,id=b.dataset.id;
+ switch(a){
+ case'tab':S.view=b.dataset.v;S.stack=[];S.sheet=null;S.q='';render();break;
+ case'open':{const o=S.stack.filter(x=>x.t==='folder');S.stack=[...o,{t:'mail',id}];S.sheet=null;render(true);break}
+ case'back':S.stack.pop();S.sheet=null;if(!S.stack.some(x=>x.t==='compose'))S.compose=null;S.q=S.stack.length?S.q:'';render(true);break;
+ case'folder':S.folder={acc:b.dataset.acc,f:b.dataset.f};S.stack=[{t:'folder'}];S.q='';render(true);break;
+ case'accopen':S.open[b.dataset.acc]=!S.open[b.dataset.acc];render(true);break;
+ case'sendnow':snap();get(id).folder='Gesendet';S.stack=S.stack.filter(o=>o.t==='folder');render(true);toast('Gesendet');break;
+ case'del2':snap();get(id).folder='Papierkorb';S.stack=S.stack.filter(o=>o.t==='folder');render(true);toast('Verworfen');break;
+ case'refresh':toast('Geprüft: nichts Neues',false);break;
+ case'signin':toast('Öffnet die Anmeldung für „Privat“',false);break;
+ case'multi':S.multi=!S.multi;S.open={'mailbox.org':true};render(true);break;
+ case'waitopen':S.waitOpen=!S.waitOpen;render(true);break;
+ case'done':decide(id,'Archiv','Erledigt');break;
+ case'task':decide(id,'Aufgaben','Als Aufgabe abgelegt');break;
+ case'morefile':S.sheet='file';S.sid=id;render(true);break;
+ case'file':decide(id,b.dataset.f,'Abgelegt in „'+b.dataset.f+'“');break;
+ case'noise':decide(id,'Archiv','Absender ist Rauschen, künftig leise');break;
+ case'del':if(S.arm===id){clearTimeout(armT);decide(id,'Papierkorb','Gelöscht')}else{S.arm=id;clearTimeout(armT);armT=setTimeout(()=>{S.arm=null;render(true)},3000);S.sheet=null;render(true)}break;
+ case'pin':S.sheet=null;render(true);toast('Angepinnt',false);break;
+ case'addcontact':S.sheet=null;render(true);toast('Öffnet „Kontakt anlegen“ in der Kontakte-App',false);break;
+ case'forward':{const m=get(id);S.compose={orig:null,to:'',subj:'Fwd: '+m.subj,body:'\n\n---------- Weitergeleitet ----------\n'+m.body,watch:false};S.sheet=null;S.stack.push({t:'compose'});render(true);break}
+ case'more':S.sheet='more';S.sid=id;render(true);break;
+ case'more2':S.sheet='more2';render(true);break;
+ case'closesheet':S.sheet=null;render(true);break;
+ case'reply':{const m=get(id);S.compose={orig:id,to:m.folder==='Gesendet'?m.to:m.from,subj:(m.subj.startsWith('Re:')?'':'Re: ')+m.subj,body:m.draft?'Hallo Marie,\n\nich schaue Donnerstag drüber und melde mich.':'',watch:false};S.sheet=null;S.stack=S.stack.filter(x=>x.t==='folder');S.stack.push({t:'compose'});render(true);setTimeout(()=>$('#c-body')?.focus(),60);break}
+ case'compose':S.compose={orig:null,to:'',subj:'',body:'',watch:false};S.sheet=null;S.stack=[{t:'compose'}];render(true);setTimeout(()=>$('#c-to')?.focus(),60);break;
+ case'pick':S.compose.to=b.dataset.v;render(true);break;
+ case'togglewatch':S.compose.watch=!S.compose.watch;S.sheet=null;render(true);break;
+ case'draft':{const c=S.compose;if(c.orig){snap();const m=get(c.orig);m.folder='Aufgaben';m.new=false;m.draft=true}S.compose=null;S.stack=[];S.sheet=null;render(true);toast('Entwurf gespeichert, Mail liegt in den Aufgaben')}break;
+ case'send':send(b.dataset.k);break;
+ case'watch':snap();get(id).wait=true;S.stack.pop();render(true);toast('Antwort wird erwartet');break;
+ case'unwatch':snap();get(id).wait=false;S.stack.pop();render(true);toast('Antwort nicht mehr erwartet');break;
+ case'showimg':get(id).show=true;render(true);break;
+ case'settings':S.sheet='settings';render(true);break;
+ case'set':S[b.dataset.g]=b.dataset.k==='true'?true:b.dataset.k==='false'?false:b.dataset.k;render(true);break;
+ case'undo':if(undo.length){M=JSON.parse(undo.pop());S.stack=[];S.sheet=null;render(true);toast('Rückgängig gemacht',false)}break;
+ case'theme':{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='light'?'dark':'light';break}}});
+render();
+</script>
+</body>
+</html>
