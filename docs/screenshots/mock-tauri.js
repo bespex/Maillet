@@ -7,8 +7,8 @@
   Object.defineProperty(navigator, 'language', { get: () => 'en-US' })
   const now = Date.now()
   const accounts = [
-    { id: 'acc-gmail', label: 'Gmail', server: 'imap.gmail.com', port: 993, security: 'ssl', allow_invalid_certs: false, user: 'alex.doe@gmail.com', mailbox: 'INBOX', tag: 'gmail' },
-    { id: 'acc-work', label: 'Work', server: 'imap.example-corp.com', port: 993, security: 'ssl', allow_invalid_certs: false, user: 'a.doe@example-corp.com', mailbox: 'INBOX', tag: 'work' },
+    { id: 'acc-gmail', label: 'Gmail', server: 'imap.gmail.com', port: 993, security: 'ssl', allow_invalid_certs: false, user: 'alex.doe@gmail.com', smtp: { server: 'smtp.gmail.com', port: 465, security: 'ssl' }, mailbox: 'INBOX', tag: 'gmail' },
+    { id: 'acc-work', label: 'Work', server: 'imap.example-corp.com', port: 993, security: 'ssl', allow_invalid_certs: false, user: 'a.doe@example-corp.com', smtp: { server: 'smtp.example-corp.com', port: 587, security: 'starttls' }, mailbox: 'INBOX', tag: 'work' },
     { id: 'acc-proton', label: 'Proton', server: '127.0.0.1', port: 1143, security: 'starttls', allow_invalid_certs: true, user: 'alex.doe@proton.me', mailbox: 'INBOX', tag: 'proton' },
   ]
   const statuses = [
@@ -64,7 +64,7 @@
   const m = (minutesAgo, account_id, from_name, from_addr, subject, preview, o = {}) => ({
     id: `${account_id}:1:${++mid}`, account_id, account: accName(account_id), uid: mid, from_name, from_addr, subject, preview,
     date: sec(minutesAgo), has_attachments: !!o.att, seen: !!o.seen, flagged: !!o.kept, message_id: `<demo-${mid}@example>`,
-    bulk: !!o.bulk, findings: o.code ? [{ feature: 'otp', kind: 'code', value: o.code }] : [] })
+    bulk: !!o.bulk, in_reply_to: o.answers || null, references: [], to: o.to || [], findings: o.code ? [{ feature: 'otp', kind: 'code', value: o.code }] : [] })
   const inbox = [
     m(14, 'acc-work', 'Mira Hansen', 'mira.hansen@example-corp.com', 'Offer for the spring campaign – your feedback?', 'Hi Alex, attached is the revised offer. Could you look at the two open points before Friday?', { att: true }),
     m(38, 'acc-proton', 'Jonas Weber', 'jonas.weber@example.org', 'Harz weekend: who brings the stove?', 'Train is booked for 8:32. Ada has the map, I can bring the gas – we still need someone for the stove.'),
@@ -82,6 +82,11 @@
     task('progress', 1600, 'acc-work', 'Sam Okafor', 'sam.okafor@example-corp.com', 'Budget sheet Q1 – numbers for marketing', 'I need the campaign figures to finish the sheet.'),
     task('progress', 4400, 'acc-gmail', 'Lena Brandt', 'lena.brandt@example.org', 'Workshop agenda, second draft', 'Changed the order of the sessions as discussed.'),
   ]
+  // Mails of one's own: one waits for an answer, one has it, and an answer is half written.
+  const sent = (minutesAgo, account_id, to, subject) => ({ ...m(minutesAgo, account_id, 'Alex Doe', accounts.find(a => a.id === account_id).user, subject, '', { to: [to], seen: true, kept: true }) })
+  const waiting = [sent(3000, 'acc-work', 'legal@example-corp.com', 'Contract draft: is clause 7 final?'), sent(2900, 'acc-work', 'sam.okafor@example-corp.com', 'Release notes 2.4')]
+  inbox.find(x => x.subject.startsWith('Release notes')).in_reply_to = waiting[1].message_id
+  const drafts = [m(5, 'acc-work', 'Alex Doe', 'a.doe@example-corp.com', 'Re: Offer for the spring campaign', '', { to: ['mira.hansen@example-corp.com'], answers: inbox[0].message_id, seen: true })]
   const unread = id => inbox.filter(x => x.account_id === id && !x.seen).length
   const mailData = {
     accounts: accounts.map(a => ({ account_id: a.id, account: a.label, unread_total: unread(a.id), inbox_total: inbox.filter(x => x.account_id === a.id).length })),
@@ -97,6 +102,14 @@
     get_i18n: () => ({ strings: window.__DEMO_I18N__ || {}, language: 'en', languages: [{ code: 'en', name: 'English' }] }),
     list_mails: () => mailData,
     list_tasks: () => tasks,
+    list_outgoing: () => accounts.map(a => ({ account_id: a.id, sent: 'Sent', drafts_folder: 'Drafts', drafts: drafts.filter(d => d.account_id === a.id), waiting: waiting.filter(w => w.account_id === a.id) })),
+    get_mail: ({ id }) => ({ key: 'demo', text: `${inbox.find(x => x.id === id).preview}\n\nThanks!`, html: null, attachments: [], reply_to: [], remote_images: 0 }),
+    get_folder_mail: () => ({ key: 'demo', text: 'Hi, could you tell me whether this is final?', html: null, attachments: [], reply_to: [], remote_images: 0 }),
+    start_answer: ({ subject, who, date, text, forward }) => ({ subject: `${forward ? 'Fwd' : 'Re'}: ${subject}`, body: `\n\nOn ${date}, ${who} wrote:\n${text.split('\n').map(l => `> ${l}`).join('\n')}\n` }),
+    read_draft: () => ({ to: ['mira.hansen@example-corp.com'], cc: [], subject: 'Re: Offer for the spring campaign – your feedback?', body: 'Hi Mira,\n\nthe offer looks good. On the two open points:\n', in_reply_to: inbox[0].message_id, references: [], richer: false }),
+    save_draft: () => '<draft@example>',
+    send_mail: () => ({ wait: 10, draft: '<draft@example>' }),
+    cancel_send: () => true,
     list_mailboxes: () => {
       const f = (path, name, role, extra = {}) => ({ path, delimiter: '/', role, name, label: name, parent: null, selectable: true, ...extra })
       const own = (path, parent, color) => ({ ...f(path, path.split('/').pop(), null), label: path.replace(/\//g, ' › '), parent, color })
@@ -128,14 +141,17 @@
     get_appearance: () => { const q = new URLSearchParams(location.search); return q.get('theme') ? { theme: q.get('theme'), style: q.get('style') || 'calm' } : null },
   }
 
+  const calls = (window.__DEMO_CALLS__ = []), listeners = {}
+  window.__demoEmit = (name, payload) => (listeners[name] || []).forEach(cb => cb({ payload }))
   async function invoke(cmd, args = {}) {
     const fn = commands[cmd]
+    calls.push([cmd, args])
     return fn ? fn(args) : null
   }
 
   window.__TAURI__ = {
     core: { invoke },
-    event: { listen: async (name, cb) => { if (name === 'show-code') window.__showCode = p => cb({ payload: p }) } },
+    event: { listen: async (name, cb) => { (listeners[name] ||= []).push(cb); if (name === 'show-code') window.__showCode = p => cb({ payload: p }) } },
   }
 
   const popup = (kind, code, account, rule, from, subject) =>
@@ -160,6 +176,7 @@
       await openRulePane()
     },
     home: () => {},
+    compose: async () => { document.querySelector('.mcard.focus [data-act=reply]').click() },
     kept: () => document.getElementById('navKept').click(),
     tasks: () => document.getElementById('navKept').click(),
     boxes: () => document.getElementById('navBoxes').click(),

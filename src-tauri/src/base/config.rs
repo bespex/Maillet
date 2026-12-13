@@ -680,6 +680,12 @@ pub fn set_window_form(config: &SharedConfig, form: &str, side: &str) -> Result<
     save_config(&cfg)
 }
 
+pub fn set_send_wait(config: &SharedConfig, seconds: u32) -> Result<()> {
+    let mut cfg = config.blocking_lock();
+    cfg.send_wait = Some(seconds.min(MAX_SEND_WAIT));
+    save_config(&cfg)
+}
+
 pub fn set_mark_read_on_open(config: &SharedConfig, on: bool) -> Result<()> {
     let mut cfg = config.blocking_lock();
     cfg.mark_read_on_open = Some(on);

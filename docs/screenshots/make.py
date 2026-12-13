@@ -20,7 +20,8 @@ OUT = ROOT / "docs" / "images"
 # name: (page, width, height)
 SHOTS = {
     "maillet-home": ("app.html#home", 700, 700),
-    "maillet-tasks": ("app.html#tasks", 700, 700),
+    "maillet-kept": ("app.html#kept", 700, 700),
+    "maillet-compose": ("app.html#compose", 700, 700),
     "rule-from-mail": ("app.html#rule-from-mail", 700, 700),
     "popup-code": ("code.html#code", 400, 236),
     "popup-link": ("code.html#link", 400, 220),

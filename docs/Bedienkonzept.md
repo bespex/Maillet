@@ -129,7 +129,10 @@ Alle Bearbeitung läuft über dieselben Aktionen. Sie sind überall gleich benan
 | `U` | **Gelesen / ungelesen** | Umschalten. |
 | `N` | **Rauschen / Mensch** | Schaltet den Absender zwischen Rauschen und Mensch um. |
 | `Entf` | **Löschen** | Löscht die Mail. |
-| `Z` / `Strg+Z` | **Rückgängig** | Nimmt die letzte Aktion zurück. |
+| `R` | **Antworten** | Öffnet die Antwort; liegt schon ein Entwurf bereit, geht es dort weiter. |
+| `W` | **Weiterleiten** | Öffnet eine neue Mail mit dem zitierten Text (ohne Anhänge). |
+| `Strg+N` | **Neue Mail** | Beim Schreiben: `Esc` sichert den Entwurf und führt zurück, `Strg+Enter` löst die Hauptaktion aus. |
+| `Z` / `Strg+Z` | **Rückgängig** | Nimmt die letzte Aktion zurück, auch eine gesendete Mail, solange die Wartezeit läuft (Einstellungen → Actions). |
 
 Dazu: `Strg+1` bis `Strg+3` und `Strg+Tab` wechseln die Reiter, die Pfeiltasten bewegen den Fokus zwischen Karten, `Enter` öffnet, `Esc` schließt die oberste Ebene.
 

@@ -43,6 +43,12 @@ pub struct MailSummary {
     pub flagged: bool,
     /// `Message-ID` header, used to find the mail again after moving it.
     pub message_id: Option<String>,
+    /// Message-ID of the mail this one answers.
+    pub in_reply_to: Option<String>,
+    /// Message-IDs of the conversation so far, oldest first.
+    pub references: Vec<String>,
+    /// Addresses in `To`, for mails of one's own.
+    pub to: Vec<String>,
     /// Newsletter or other bulk mail (`List-Unsubscribe`, `Precedence: bulk`, …).
     pub bulk: bool,
     pub findings: Vec<Finding>,
@@ -70,6 +76,8 @@ pub struct MailContent {
     /// Remote images in `html`, blocked until loaded on request.
     pub remote_images: usize,
     pub attachments: Vec<Attachment>,
+    /// Where answers should go (`Reply-To`), if the sender asks for another address.
+    pub reply_to: Vec<String>,
     /// Key of the raw mail in the app's attachment cache (set by the app layer).
     pub key: String,
     /// The raw mail, kept so attachments can be opened without fetching it again.

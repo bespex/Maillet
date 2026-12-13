@@ -161,7 +161,7 @@ mod tests {
 
     fn content(attachment_size: usize, raw_len: usize) -> MailContent {
         let a = crate::mail::model::Attachment { index: 0, name: "a.bin".into(), mime: "application/octet-stream".into(), size: attachment_size, viewable: true };
-        MailContent { text: String::new(), html: None, remote_images: 0, attachments: vec![a], key: String::new(), raw: vec![0; raw_len] }
+        MailContent { text: String::new(), html: None, remote_images: 0, attachments: vec![a], reply_to: vec![], key: String::new(), raw: vec![0; raw_len] }
     }
 
     #[test]

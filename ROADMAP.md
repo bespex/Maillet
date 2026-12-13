@@ -100,16 +100,16 @@ Voraussetzung: P6
 Prüfung: Tests gegen den lokalen SMTP-Testserver laufen; eine Mail geht an ein echtes Postfach und liegt danach in „Gesendet“.
 
 ## P8: Schreiben in der Oberfläche
-Status: offen
+Status: in Arbeit
 
 Ziel: Neue Mail, Antworten, Weiterleiten, Entwurf weiterschreiben, „Senden & erledigt“, „Antwort erwartet“.
 
 Voraussetzung: P7
 
-- [ ] T16 Seite „Neue Mail“ im Fenster
-- [ ] T17 Antworten, Weiterleiten, Entwurf weiterschreiben
-- [ ] T18 Einstellung Wartezeit vor dem Senden
-- [ ] T19 „Antwort erwartet“, „Wartet auf Antwort“, „Antwort da“
+- [x] T16 Seite „Neue Mail“ im Fenster
+- [x] T17 Antworten, Weiterleiten, Entwurf weiterschreiben
+- [x] T18 Einstellung Wartezeit vor dem Senden
+- [~] T19 „Antwort erwartet“, „Wartet auf Antwort“, „Antwort da“
 
 Prüfung: Eine Mail beantworten und erledigen, eine mit „Antwort erwartet“ senden und die Antwort als „ANTWORT DA“ wiederfinden; Gemerkt und „Gesendet“ stimmen mit Android überein.
 

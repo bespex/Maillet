@@ -221,6 +221,9 @@ mod tests {
             seen: false,
             flagged: false,
             message_id: None,
+            in_reply_to: None,
+            references: vec![],
+            to: vec![],
             bulk: false,
             findings: vec![],
         }

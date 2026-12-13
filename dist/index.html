@@ -596,6 +596,13 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
     <div class="hint" style="margin-left:24px" data-t="set.actions.off_a_mail_stays">Off: a mail stays unread – and in the overview – until you mark it as read with the eye or move it on (Done, File, Keep).</div>
   </div>
   <div class="card">
+    <h3 class="card-title" data-t="set.actions.sending">Sending</h3>
+    <div class="form-group" style="max-width:280px"><label data-t="set.actions.send_wait">Wait before sending (seconds)</label>
+      <input id="send-wait" type="number" min="0" max="60" onchange="setSendWait(this.value)"></div>
+    <div class="hint" data-t="set.actions.send_wait_hint">0 to 60. For this long, “Undo” brings a sent mail back; with 0 it leaves at once.</div>
+    <div class="hint" data-t="set.actions.write_keys">Reply (R) and Forward (W) are always on every mail; New mail is Ctrl+N.</div>
+  </div>
+  <div class="card">
     <h3 class="card-title" data-t="set.actions.categories">Categories</h3>
     <div class="hint" data-t="set.actions.targets_of_file_the">Targets of “File”. The order sets the keys 1–9. A new folder is created on the server on first use; you can also pick an existing one.</div>
     <div id="cat-list" class="cat-list"></div>
@@ -1980,6 +1987,7 @@ async function loadActions() {
   actOrder = [...on, ...(st.all_actions || []).filter(a => !on.includes(a))]
   actOn = new Set(on)
   categories = (st.categories || []).map(c => ({ ...c }))
+  document.getElementById('send-wait').value = st.send_wait ?? 10
   document.getElementById('mark-read-open').checked = st.mark_read_on_open !== false
   renderActionLists(); renderCategories(); renderPreview()
   invoke('list_folders').then(names => { document.getElementById('folder-names').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('') }).catch(() => {})
@@ -2012,6 +2020,11 @@ function moveAction(a, dir) {
   let k = 0
   actOrder = actOrder.map(x => group.includes(x) ? members[k++] : x)
   renderActionLists(); renderPreview(); saveActions()
+}
+async function setSendWait(value) {
+  const n = Math.min(60, Math.max(0, parseInt(value) || 0))
+  document.getElementById('send-wait').value = n
+  try { await invoke('set_send_wait', { seconds: n }); showToast(t('set.js.send_wait_saved', { n }), 'success') } catch (e) { showToast(String(e), 'error') }
 }
 async function setMarkReadOnOpen(on) {
   try { await invoke('set_mark_read_on_open', { on }); showToast(on ? t('set.actions.opening_a_mail_marks') : t('set.js.stay_unread'), 'success') } catch (e) { showToast(String(e), 'error') }

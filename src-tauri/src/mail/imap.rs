@@ -438,16 +438,19 @@ impl Commands {
         self.run(account, FolderCount(folder.to_string())).await.map(Some)
     }
 
-    /// The folder of a role (`drafts`, `sent`, …): by the server's flag, else by the usual names;
-    /// created with the role's English name when the account has none.
-    pub async fn role_folder(&self, account: &AccountConfig, role: &str) -> Result<String> {
+    /// The folders of the given roles (`drafts`, `sent`, …), by the server's flag, else by the usual names.
+    pub async fn find_roles<const N: usize>(&self, account: &AccountConfig, roles: [&str; N]) -> Result<[Option<String>; N]> {
         let raw = self.list_folder_infos(account).await?;
-        let list = super::roles::current();
-        let found = super::roles::classify(&list, &raw, &account.mailbox, "en").into_iter().find(|f| f.role.as_deref() == Some(role) && f.selectable);
-        if let Some(f) = found {
-            return Ok(f.path);
+        let folders = super::roles::classify(&super::roles::current(), &raw, &account.mailbox, "en");
+        Ok(roles.map(|role| folders.iter().find(|f| f.role.as_deref() == Some(role) && f.selectable).map(|f| f.path.clone())))
+    }
+
+    /// The folder of a role, created with the role's English name when the account has none.
+    pub async fn role_folder(&self, account: &AccountConfig, role: &str) -> Result<String> {
+        if let [Some(path)] = self.find_roles(account, [role]).await? {
+            return Ok(path);
         }
-        let name = list.roles.iter().find(|r| r.id == role).map(|r| r.display.en.clone()).context("Unknown folder role")?;
+        let name = super::roles::current().roles.iter().find(|r| r.id == role).map(|r| r.display.en.clone()).context("Unknown folder role")?;
         self.resolve_folder(account, &name, true).await?.with_context(|| format!("Folder '{name}' could not be created"))
     }
 
@@ -464,6 +467,17 @@ impl Commands {
     /// Removes the mail with this Message-ID from `folder` for good (used for the finished draft).
     pub async fn remove_message_id(&self, account: &AccountConfig, folder: &str, message_id: &str) -> Result<()> {
         self.run(account, FindMessageId { folder: folder.to_string(), message_id: message_id.to_string(), remove: true, mailbox: account.mailbox.clone() }).await.map(|_| ())
+    }
+
+    /// Sets or ends the star of the mail with this Message-ID in `folder`.
+    pub async fn flag_message_id(&self, account: &AccountConfig, folder: &str, message_id: &str, on: bool) -> Result<()> {
+        self.run(account, FlagMessageId { folder: folder.to_string(), message_id: message_id.to_string(), on, mailbox: account.mailbox.clone() }).await
+    }
+
+    /// The newest mails with a star in `folder`.
+    pub async fn flagged_mails(&self, account: &AccountConfig, folder: &str, limit: usize) -> Result<Vec<MailSummary>> {
+        let op = FolderMails { folder: folder.to_string(), limit, since: None, flagged: true, account_id: account.id.clone(), label: account.label.clone(), mailbox: account.mailbox.clone() };
+        Ok(self.run(account, op).await?.0)
     }
 
     /// The subfolder `child` of `parent` (full name), created on request.
@@ -503,7 +517,7 @@ impl Commands {
             return super::graph::shared().folder_mails_since(account, folder, days, limit).await;
         }
         let since = days.map(imap_date_days_ago);
-        self.run(account, FolderMails { folder: folder.to_string(), limit, since, account_id: account.id.clone(), label: account.label.clone(), mailbox: account.mailbox.clone() }).await
+        self.run(account, FolderMails { folder: folder.to_string(), limit, since, flagged: false, account_id: account.id.clone(), label: account.label.clone(), mailbox: account.mailbox.clone() }).await
     }
 
     /// Moves a mail found by Message-ID from `from` to `to` (`None` = the archive
@@ -770,6 +784,32 @@ impl AsyncOp<bool> for FindMessageId {
     }
 }
 
+struct FlagMessageId {
+    folder: String,
+    message_id: String,
+    on: bool,
+    mailbox: String,
+}
+impl AsyncOp<()> for FlagMessageId {
+    async fn call(&self, s: &mut Session) -> Result<()> {
+        let id = self.message_id.trim_matches(['<', '>']).replace('"', "");
+        let result = async {
+            with_timeout(s.select(encode(&self.folder))).await.with_context(|| format!("Failed to open '{}'", self.folder))?;
+            let uids = with_timeout(s.uid_search(format!("HEADER Message-ID \"{id}\""))).await?;
+            if uids.is_empty() {
+                bail!("Mail not found in '{}'", self.folder);
+            }
+            for uid in uids {
+                SetFlag(uid, "\\Flagged", self.on).call(s).await?;
+            }
+            Ok(())
+        }
+        .await;
+        with_timeout(s.select(encode(&self.mailbox))).await?;
+        result
+    }
+}
+
 struct ListFolders;
 impl AsyncOp<Vec<String>> for ListFolders {
     async fn call(&self, s: &mut Session) -> Result<Vec<String>> {
@@ -848,6 +888,8 @@ struct FolderMails {
     limit: usize,
     /// IMAP date: only mails received since then.
     since: Option<String>,
+    /// Only mails with a star.
+    flagged: bool,
     account_id: String,
     label: String,
     mailbox: String,
@@ -864,7 +906,10 @@ impl AsyncOp<(Vec<MailSummary>, bool)> for FolderMails {
             return Ok((vec![], false));
         };
         let result = async {
-            let query = self.since.as_ref().map_or("NOT DELETED".to_string(), |d| format!("NOT DELETED SINCE {d}"));
+            let mut query = self.since.as_ref().map_or("NOT DELETED".to_string(), |d| format!("NOT DELETED SINCE {d}"));
+            if self.flagged {
+                query.push_str(" FLAGGED");
+            }
             let mut uids: Vec<u32> = with_timeout(s.uid_search(&query)).await?.into_iter().collect();
             // More mails in the folder than found since the date: older ones exist.
             // Saves a second SEARCH round trip.

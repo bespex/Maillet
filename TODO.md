@@ -12,14 +12,9 @@
 
 ## Geplante Aufgaben & Anpassungen
 <!-- Konkrete Features, Refactorings und umsetzbare Arbeitspakete -->
-- [ ] T16 Seite „Neue Mail“ im Fenster
-  - Fertig, wenn: eine Seite mit An, Cc, Betreff, Text (bekommt den Rest), Absenderkonto (bei mehreren Konten), dem Schalter „Antwort erwartet“ (Standard aus), den Knöpfen „Senden & erledigt“ (Hauptaktion) und „Senden“ und ⋯ mit „Verwerfen“; `Esc` speichert den Entwurf und führt zurück; ✎ „Neue Mail“ in der Kopfleiste, im Tray-Menü und per `Strg+N`; Konten ohne SMTP-Daten bieten das Einrichten an.
-- [ ] T17 Antworten, Weiterleiten, Entwurf weiterschreiben
-  - Fertig, wenn: `R` Antworten und „Weiterleiten“ stehen an Fokus-Karte, Zeilen und geöffneter Mail (Taste für Weiterleiten wählen und in Einstellungen → Actions und im Bedienkonzept festhalten), Entwürfe auf dem Server zeigen „Weiterschreiben“ und in Im Blick „ENTWURF LIEGT BEREIT“; Anhänge, Kontaktvorschläge und Senden ohne Netz bleiben Idee (siehe unten).
-- [ ] T18 Einstellung Wartezeit vor dem Senden
-  - Fertig, wenn: Einstellungen → Allgemein (oder Actions) bieten 0 bis 60 s mit Standard 10 und Hinweis auf „Rückgängig“.
-- [ ] T19 „Antwort erwartet“, „Wartet auf Antwort“, „Antwort da“
-  - Fertig, wenn: „Antwort erwartet“ sternt die gesendete Kopie (bei Diensten, die selbst ablegen, über die Message-ID mit wenigen Versuchen); Gemerkt zeigt sie leiser unter „Wartet auf Antwort“, mit „Antwort erwarten“ und „Nicht mehr erwarten“; trifft eine Antwort ein (`In-Reply-To`, `References`), steht sie als „ANTWORT DA“ an der Spitze von Im Blick und der Stern an der gesendeten Mail endet; das Lesen zeigt „Antwort auf deine Mail …“ mit Sprung. Wie bei Android gegen einen echten Server prüfen (Gmail und ein IONOS-/Fastmail-Konto, Android-T25).
+- [~] T19 „Antwort erwartet“, „Wartet auf Antwort“, „Antwort da“
+  - Warum: gebaut und gegen den lokalen Testserver geprüft; der Alltag mit echten Diensten fehlt.
+  - Fertig, wenn: wie bei Android gegen echte Server geprüft (Gmail und ein IONOS-/Fastmail-Konto, Android-T25): Stern an der gesendeten Kopie auch dort, wo der Dienst selbst ablegt, „ANTWORT DA“ in Im Blick, Ende des Sterns mit der Entscheidung über die Antwort.
 - [ ] T20 Bedienkonzept und Doku nachziehen
   - Fertig, wenn: `docs/Bedienkonzept.md` (Fluss und Bestand ohne „Angepinntes“, Begriffe, Reiter, Verben `E K F U N Entf Z R`, Abschnitt 3.3 neu), `docs/Aktionen.md`, `docs/accounts.md`, README, Screenshots (`docs/screenshots/make.py`) und `IDEAS.md` (Anpinnen-Stellen B9, A2, I1) entsprechen dem Stand; die Abweichung von Abschnitt 3.3 des gemeinsamen Konzepts (T4) ist im Kit eingetragen.
 - [ ] T21 Version 0.8.0 vorbereiten

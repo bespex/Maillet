@@ -37,8 +37,49 @@ pub fn summarize(origin: &Origin, header: &[u8], text_start: &[u8]) -> MailSumma
         seen: false,
         flagged: false,
         message_id: parsed.as_ref().and_then(|m| m.message_id()).map(str::to_string),
+        in_reply_to: parsed.as_ref().and_then(|m| ids(m.in_reply_to()).into_iter().next()),
+        references: parsed.as_ref().map(|m| ids(m.references())).unwrap_or_default(),
+        to: parsed.as_ref().map(|m| addresses(m.to())).unwrap_or_default(),
         bulk: parsed.as_ref().is_some_and(is_bulk),
         findings: vec![],
+    }
+}
+
+/// Message-IDs of a header such as `References`, without brackets.
+fn ids(v: &mail_parser::HeaderValue) -> Vec<String> {
+    v.as_text_list().unwrap_or_default().iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
+}
+
+/// The addresses of a header such as `To`; an entry without one keeps its text.
+fn addresses(v: Option<&mail_parser::Address>) -> Vec<String> {
+    v.map(|a| a.iter().filter_map(|x| x.address().or(x.name())).map(str::to_string).collect()).unwrap_or_default()
+}
+
+/// A draft to write on.
+#[derive(Debug, serde::Serialize)]
+pub struct Draft {
+    pub to: Vec<String>,
+    pub cc: Vec<String>,
+    pub subject: String,
+    pub body: String,
+    pub in_reply_to: Option<String>,
+    pub references: Vec<String>,
+    /// It holds more than Maillet can write (attachments, formatting, Bcc): writing on must not
+    /// replace it.
+    pub richer: bool,
+}
+
+pub fn parse_draft(raw: &[u8]) -> Draft {
+    let msg = MessageParser::default().parse(raw);
+    let m = msg.as_ref();
+    Draft {
+        to: addresses(m.and_then(|m| m.to())),
+        cc: addresses(m.and_then(|m| m.cc())),
+        subject: m.and_then(|m| m.subject()).unwrap_or("").to_string(),
+        body: parse_body(raw).text.replace("\r\n", "\n"),
+        in_reply_to: m.and_then(|m| ids(m.in_reply_to()).into_iter().next()),
+        references: m.map(|m| ids(m.references())).unwrap_or_default(),
+        richer: m.is_some_and(|m| m.attachment_count() > 0 || m.bcc().is_some() || m.parts.iter().any(|p| p.is_text_html())),
     }
 }
 
@@ -166,6 +207,7 @@ pub fn parse_content(raw: &[u8]) -> MailContent {
         remote_images: safe.as_ref().map_or(0, |s| s.remote_images),
         html: safe.map(|s| s.html),
         attachments,
+        reply_to: parsed.as_ref().map(|m| addresses(m.reply_to())).unwrap_or_default(),
         key: String::new(),
         raw: raw.to_vec(),
     }

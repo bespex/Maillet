@@ -241,6 +241,28 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 /* Mail-Ansicht: deckt das Fenster ab, nur die Navigation bleibt */
 #reader{position:absolute;top:var(--toph);left:0;right:0;bottom:var(--sth);background:var(--sx-surface);transform:translateX(105%);transition:transform .25s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;z-index:10}
 #reader.show{transform:none}
+/* Schreiben: An und Betreff je eine Zeile, der Text bekommt den Rest, eine Zeile mit Wahlen darunter */
+#compose{position:absolute;top:var(--toph);left:0;right:0;bottom:var(--sth);background:var(--sx-surface);display:flex;flex-direction:column;z-index:12}
+#compose[hidden]{display:none}
+#compose.busy{pointer-events:none;opacity:.6}
+.cp-title{flex:1;min-width:0;font-weight:750;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp-line{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 16px;border-bottom:1px solid var(--sx-line)}
+.cp-line[hidden]{display:none}
+.cp-line label{width:56px;flex:none;color:var(--sx-ink-2);font-size:12.5px}
+.cp-line input{flex:1;min-width:0;font:inherit;font-size:13.5px;background:transparent;border:0;outline:0;color:var(--sx-ink);padding:8px 0}
+.cp-line.bad input{color:var(--sx-danger)}
+#cpBody{flex:1;min-height:0;resize:none;border:0;outline:0;background:transparent;color:var(--sx-ink);font:inherit;font-size:14px;line-height:1.55;padding:12px 16px}
+.cp-note{padding:6px 16px;font-size:12px;color:var(--sx-ink-2);border-top:1px solid var(--sx-line)}
+.cp-note:empty{display:none}
+.cp-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;border-top:1px solid var(--sx-line)}
+.cp-foot .grow{flex:1}
+.tag.answer{color:var(--sx-on-accent);background:var(--sx-accent-fill);border-color:transparent}
+.tag.draft{color:var(--sx-warn);border-color:color-mix(in srgb,var(--sx-warn) 45%,var(--sx-line))}
+.rd-answer{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:8px 12px;border-radius:var(--sx-radius-l);background:var(--sx-accent-soft);font-size:12.5px}
+.nrow.wait{opacity:.75}
+.focus-tags{display:flex;gap:6px;flex-wrap:wrap}
+/* Beim Schreiben stehen Meldungen über der Knopfzeile, nicht darauf. */
+#compose:not([hidden])~#toasts{bottom:calc(var(--sth) + 62px)}
 .rd-top{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--sx-line)}
 .rd-top .grow{flex:1}
 .rd-scroll{flex:1;overflow:auto;padding:16px 16px 40px;user-select:text}
@@ -287,7 +309,7 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .toast{pointer-events:auto;max-width:100%;padding:9px 14px;border-radius:var(--sx-radius-l);background:var(--sx-ink);color:var(--sx-surface);box-shadow:var(--shadow-lg);font-weight:550;font-size:12.5px;animation:up .25s ease}
 .toast.err{background:var(--sx-danger);color:var(--sx-on-danger)}
 .toast{display:flex;align-items:center;gap:10px}
-.toast button{padding:4px 9px;border-radius:var(--sx-radius-m);font-weight:700;color:var(--sx-info)}
+.toast button{padding:4px 9px;border-radius:var(--sx-radius-m);font-weight:700;color:inherit;text-decoration:underline}
 .toast button:hover{background:rgba(127,127,127,.25)}
 #view>.zone:first-child{margin-top:0}
 .noise-head{margin-top:18px}
@@ -317,7 +339,8 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .nrow.then b{font-weight:650}
 .nrow.then .sub{color:var(--sx-ink-3)}
 .nrow.then.read{opacity:.8}
-.nrow .tag{margin-left:8px}
+.nrow .grow~.tag,.nrow .grow .tag{margin-left:8px}
+.nrow>.tag{flex:none}
 .noise-head{cursor:pointer}
 .noise-head .twist{display:inline-block;width:10px;transition:transform .15s}
 .noise-head.open .twist{transform:rotate(90deg)}
@@ -358,6 +381,7 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
       <button class="tab" id="navBoxes" data-act="boxes" role="tab"><span class="lab"></span></button>
     </div>
     <div class="grow" data-tauri-drag-region></div>
+    <button class="ib" id="composeBtn" data-act="compose"><svg class="i"><use href="#i-pen"/></svg></button>
     <button class="ib" id="pinBtn" data-act="pinWin" aria-pressed="false"><svg class="i"><use href="#i-pin"/></svg></button>
     <button class="ib" data-act="settings" data-t-title="app.settings"><svg class="i"><use href="#i-gear"/></svg></button>
   </header>
@@ -370,6 +394,7 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
     <span class="st-hint" id="escHint"></span>
   </footer>
   <aside id="reader"></aside>
+  <section id="compose" hidden></section>
   <div id="rulePane" hidden role="dialog"></div>
   <button id="selRule" hidden data-act="ruleSel"></button>
   <div id="toasts"></div>
@@ -389,6 +414,10 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
     <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></symbol>
     <symbol id="i-focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 17 4 12l5-5"/><path d="M4 12h10a6 6 0 0 1 6 6v1"/></symbol>
+    <symbol id="i-forward" viewBox="0 0 24 24"><path d="m15 17 5-5-5-5"/><path d="M20 12H10a6 6 0 0 0-6 6v1"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
     <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></symbol>
     <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v6H3v-6z"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-8 8"/></symbol>
@@ -438,7 +467,7 @@ const TAB_VIEWS = { inbox: 'boxes' };
 const DEFAULT_ACTIONS = ['archive', 'keep', 'file', 'noise'];
 const EXITS = ['archive', 'file', 'delete'], MARKS = ['keep', 'read', 'noise'];
 const MAX_EXITS = 4, MAX_MARKS = 3;
-const KEYS = { archive: 'E', keep: 'K', file: 'F', delete: 'Del', read: 'U', noise: 'N', focus: 'I' };
+const KEYS = { archive: 'E', keep: 'K', file: 'F', delete: 'Del', read: 'U', noise: 'N', focus: 'I', reply: 'R', forward: 'W' };
 const actList = () => (S.status && S.status.actions) || DEFAULT_ACTIONS;
 const can = a => actList().includes(a);
 const DEFAULT_CATS = [{ id: 'info', name: 'Info', folder: 'Info', color: '#3b82f6' }];
@@ -456,7 +485,9 @@ async function loadI18n() {
 
 const S = { data: null, accounts: null, filter: 'all', noiseOpen: false, view: 'home', tasks: null, inbox: null, inboxBase: null, inboxDays: null,
   // Inbox je Konto; der gewählte Ordner gilt, solange die App läuft (nicht gespeichert).
-  inboxAccount: null, inboxFolder: {}, boxes: null, boxAccount: null, boxPath: {}, boxQuery: '', newFolder: null, open: null, content: null, codes: [], loading: true, pinned: false, form: null };
+  inboxAccount: null, inboxFolder: {}, boxes: null, boxAccount: null, boxPath: {}, boxQuery: '', newFolder: null, open: null, content: null, codes: [], loading: true, pinned: false, form: null,
+  // Entwürfe, erwartete Antworten und die Ordner dazu je Konto; laufende Sendungen dieses Fensters.
+  out: [], jobs: {} };
 
 function when(ts, long) {
   if (!ts) return '';
@@ -535,10 +566,12 @@ function blickLists(d) {
   const keptIds = new Set((d.kept || []).map(m => m.id));
   const listed = d.mails.filter(m => (S.filter === 'all' || m.account_id === S.filter) && !keptIds.has(m.id) && !m.flagged);
   // Was man selbst in den Fokus nimmt, steht dort, auch wenn es als Rauschen gilt.
-  const want = getFocusKey(), quiet = m => m.bulk && mailKey(m) !== want;
+  const want = getFocusKey(), quiet = m => m.bulk && mailKey(m) !== want && !answerTo(m);
   const people = listed.filter(m => !quiet(m)).sort(byDate(1)), noise = listed.filter(quiet).sort(byDate(-1));
   const i = want ? people.findIndex(m => mailKey(m) === want) : -1;
-  if (i > 0) people.unshift(...people.splice(i, 1));
+  // Oben steht, was man selbst gewählt hat, dann eingetroffene Antworten, dann die älteste Mail.
+  const first = i >= 0 ? people.splice(i, 1) : [], answers = people.filter(answerTo);
+  people.splice(0, people.length, ...first, ...answers, ...people.filter(m => !answerTo(m)));
   return { people, noise };
 }
 function home(d, total) {
@@ -569,7 +602,7 @@ const greetEmpty = (text, summary) => `<div class="empty"><div class="big">🌿<
 function focusCard(m) {
   const codes = (m.findings || []).filter(f => f.feature === 'otp');
   return `<div class="mcard focus ${m.seen ? 'read' : ''} ${fresh(m.id)}" data-act="open" data-id="${esc(m.id)}" tabindex="0">
-    <span class="focus-tag">${t('home.focus_tag')}</span>
+    <div class="focus-tags"><span class="focus-tag">${t('home.focus_tag')}</span>${stateTags(m)}</div>
     <div class="mc-head">${statusAvatar(m)}<div class="mc-from"><b>${esc(sender(m))}</b><small>${esc(m.account)} · ${esc(when(m.date))}${m.has_attachments ? ' · 📎' : ''}</small></div></div>
     <div class="mc-subj">${esc(m.subject || t('mail.no_subject'))}</div>
     ${m.preview ? `<div class="mc-prev">${esc(m.preview)}</div>` : ''}
@@ -584,7 +617,7 @@ const rowActs = (m, withFocus) => {
   const list = actList();
   const marks = list.filter(a => MARKS.includes(a) && (a !== 'noise' || m.from_addr));
   const exits = [...list.filter(a => EXITS.includes(a) && a !== 'archive'), ...(list.includes('archive') ? ['archive'] : [])];
-  return [...(withFocus ? ['focus'] : []), ...marks, ...exits].map(a => actButton(a, m)).join('');
+  return (withFocus ? writeButtons(m) : '') + [...(withFocus ? ['focus'] : []), ...marks, ...exits].map(a => actButton(a, m)).join('');
 };
 const noiseRow = m => `<div class="nrow ${m.seen ? 'read' : ''}" data-act="open" data-id="${esc(m.id)}" tabindex="0">
     <span class="grow"><b>${esc(sender(m))}</b> · ${esc(m.subject || t('mail.no_subject'))}</span>
@@ -592,7 +625,7 @@ const noiseRow = m => `<div class="nrow ${m.seen ? 'read' : ''}" data-act="open"
     <span class="nacts">${rowActs(m, false)}</span>
   </div>`;
 const thenRow = m => `<div class="nrow then ${m.seen ? 'read' : ''}" data-act="open" data-id="${esc(m.id)}" tabindex="0">
-    <span class="grow"><b>${esc(sender(m))}</b> · ${esc(m.subject || t('mail.no_subject'))}${m.preview ? ` <span class="sub">– ${esc(m.preview)}</span>` : ''}</span>
+    ${stateTags(m)}<span class="grow"><b>${esc(sender(m))}</b> · ${esc(m.subject || t('mail.no_subject'))}${m.preview ? ` <span class="sub">– ${esc(m.preview)}</span>` : ''}</span>
     <span class="faint when">${esc(when(m.date))}</span>
     <span class="nacts">${rowActs(m, true)}</span>
   </div>`;
@@ -603,6 +636,49 @@ function statusAvatar(m, cls = '') {
   return `<span class="av-wrap">${avatar(m, cls)}${badge}</span>`;
 }
 const isKept = id => ((S.data && S.data.kept) || []).some(p => p.id === id || (p.message_id && S.data.mails.some(m => m.id === id && m.message_id === p.message_id)));
+/* ---- Eigene Mails unterwegs: erwartete Antworten (Stern in „Gesendet“) und Entwürfe ---- */
+const outOf = acc => S.out.find(o => o.account_id === acc) || {};
+const outKey = m => `${m.account_id}|${m.message_id}`;
+const allWaiting = () => S.out.flatMap(o => o.waiting.map(m => ({ ...m, folder: o.sent })));
+const allDrafts = () => S.out.flatMap(o => o.drafts.map(m => ({ ...m, folder: o.drafts_folder })));
+// Die eigene Mail, auf deren Antwort man wartet und die diese Mail beantwortet.
+function answerTo(m) {
+  if (!m || m.folder || m.task) return undefined;
+  const refs = new Set([m.in_reply_to, ...(m.references || [])].filter(Boolean));
+  return refs.size ? (outOf(m.account_id).waiting || []).find(w => refs.has(w.message_id)) : undefined;
+}
+const draftFor = m => m && m.message_id && !m.folder ? (outOf(m.account_id).drafts || []).find(d => d.message_id && d.in_reply_to === m.message_id) : undefined;
+const stateTags = m => (answerTo(m) ? `<span class="tag answer">${t('tag.answer')}</span>` : '') + (draftFor(m) ? `<span class="tag draft">${t('tag.draft')}</span>` : '');
+const waitRow = m => `<div class="nrow then wait" data-act="openOut" data-key="${esc(outKey(m))}" tabindex="0">
+    <span class="grow"><b>${t('mail.to', { a: esc((m.to || []).join(', ')) })}</b> · ${esc(m.subject || t('mail.no_subject'))}</span>
+    <span class="faint when">${esc(when(m.date))}</span>
+    <span class="nacts"><button class="ib sm" data-act="expect" data-key="${esc(outKey(m))}" data-on="0" title="${t('wait.end')}">${ic('x', 'sm')}</button></span>
+  </div>`;
+let outSeq = 0;
+async function refreshOut() {
+  const seq = ++outSeq;
+  let list;
+  try { list = await invoke('list_outgoing'); } catch (e) { return; }
+  if (seq !== outSeq) return;
+  S.outAt = Date.now(); S.out = list || [];
+  render();
+  if (S.open) renderReader();
+}
+async function setExpected(m, on, quiet) {
+  const o = outOf(m.account_id), before = o.waiting;
+  if (before) o.waiting = on ? [m, ...before.filter(w => w.message_id !== m.message_id)] : before.filter(w => w.message_id !== m.message_id);
+  render(); if (S.open) renderReader();
+  try {
+    await invoke('set_expected', { accountId: m.account_id, messageId: m.message_id, on });
+    if (!quiet) toast(t(on ? 'toast.expected' : 'toast.not_expected'), false, { label: t('toast.undo'), run: () => setExpected(m, !on, true) });
+  } catch (e) { if (before) o.waiting = before; render(); toast(String(e), true); }
+}
+// Ist die Antwort entschieden (erledigt, abgelegt, gelöscht), endet das Warten; „Rückgängig“ stellt es wieder her.
+function endWaiting(w) {
+  if (!w) return () => {};
+  setExpected(w, false, true);
+  return () => setExpected(w, true, true);
+}
 /* ---- Gemerkt: Mails mit Stern (Eingang) und Altbestand im Ordner „Tasks“ ---- */
 // Message-ID bleibt beim Verschieben gleich (die UID nicht): stabiler Schlüssel,
 // damit eine Karte nach dem Neuladen nicht als neu gilt und erneut einblendet.
@@ -612,16 +688,20 @@ function keptView(d) {
   const mails = (d.kept || []).filter(m => S.filter === 'all' || m.account_id === S.filter);
   const old = (S.tasks || []).filter(it => S.filter === 'all' || it.mail.account_id === S.filter);
   const items = [...mails.map(m => ({ date: m.date || 0, html: thenRow(m) })), ...old.map(it => ({ date: it.mail.date || 0, html: legacyRow(it) }))].sort((a, b) => a.date - b.date);
+  // Ist die Antwort schon da, steht sie in „Im Blick“.
+  const answered = new Set(d.mails.map(answerTo).filter(Boolean).map(w => w.message_id));
+  const waiting = allWaiting().filter(m => (S.filter === 'all' || m.account_id === S.filter) && !answered.has(m.message_id)).sort(byDate(1));
   const loading = !S.tasks && !mails.length;
   return `<div class="hero"><h1>${t('app.kept')}</h1><p>${t('kept.summary', { n: items.length })}</p></div>
     <div class="zone">${ic('bookmark', 'sm')}${t('kept.todo')}<span class="grow"></span><span class="faint">${items.length}</span></div>
-    ${items.length ? `<div class="nlist">${items.map(i => i.html).join('')}</div>` : loading ? skeleton() : empty(t('kept.empty'))}`;
+    ${items.length ? `<div class="nlist">${items.map(i => i.html).join('')}</div>` : loading ? skeleton() : empty(t('kept.empty'))}
+    ${waiting.length ? `<div class="zone">${ic('clock', 'sm')}${t('kept.waiting')}<span class="grow"></span><span class="faint">${waiting.length}</span></div><div class="nlist">${waiting.map(waitRow).join('')}</div>` : ''}`;
 }
 // Altbestand: eine Mail im Ordner „Tasks“. Erledigt archiviert sie, „In den Fokus nehmen“ holt sie in den Eingang.
 const legacyRow = it => { const m = it.mail, key = esc(taskKey(it)); return `<div class="nrow then" data-act="openTask" data-key="${key}" tabindex="0">
     <span class="grow"><b>${esc(sender(m))}</b> · ${esc(m.subject || t('mail.no_subject'))}<span class="tag" title="${t('kept.legacy_tip')}">${t('kept.legacy')}</span></span>
     <span class="faint when">${esc(when(m.date))}</span>
-    <span class="nacts"><button class="ib sm" data-act="taskMove" data-key="${key}" data-to="inbox" title="${keyTip(t('card.focus'), 'focus')}">${ic('focus', 'sm')}</button><button class="ib sm main" data-act="taskMove" data-key="${key}" data-to="archive" title="${keyTip(t('card.archive'), 'archive')}">${ic('check', 'sm')}</button></span>
+    <span class="nacts">${writeButtons(m, key)}<button class="ib sm" data-act="taskMove" data-key="${key}" data-to="inbox" title="${keyTip(t('card.focus'), 'focus')}">${ic('focus', 'sm')}</button><button class="ib sm main" data-act="taskMove" data-key="${key}" data-to="archive" title="${keyTip(t('card.archive'), 'archive')}">${ic('check', 'sm')}</button></span>
   </div>`; };
 /* ---- Postfächer: Kacheln je Konto, Ordnernamen nach ihrer Rolle (Data: folder-roles) ---- */
 const ROLE_ICON = { inbox: 'inbox', sent: 'send', drafts: 'file', archive: 'box', junk: 'ban', trash: 'trash' };
@@ -766,14 +846,20 @@ function actButton(a, m) {
   }
   return '';
 }
-// Beschriftete Knöpfe für die Fokus-Karte: Erledigt, Merken, Ablegen, dann Markierungen und ⋯.
+// Antworten und Weiterleiten: an jeder Mail eines Kontos, das senden kann (Outlook liest nur).
+const canWrite = acc => { const a = (S.accounts || []).find(x => x.id === acc); return !!a && a.kind !== 'graph'; };
+const writeRef = (m, key) => key ? `data-key="${key}"` : `data-id="${esc(m.id)}"`;
+const writeButtons = (m, key) => canWrite(m.account_id) ? `<button class="ib sm" data-act="reply" ${writeRef(m, key)} title="${keyTip(t('card.reply'), 'reply')}">${ic('reply', 'sm')}</button><button class="ib sm" data-act="forward" ${writeRef(m, key)} title="${keyTip(t('card.forward'), 'forward')}">${ic('forward', 'sm')}</button>` : '';
+// Beschriftete Knöpfe für die Fokus-Karte: Erledigt, Antworten, Merken, Ablegen, dann Markierungen und ⋯.
 function mailButtons(m) {
   const id = esc(m.id), out = [];
   const lab = (act, icon, text, tip, cls = '') => `<button class="ab ${cls}" data-act="${act}" data-id="${id}" title="${tip}">${ic(icon, cls.includes('on') ? 'sm filled' : 'sm')}${text}</button>`;
   if (can('archive')) out.push(lab('archive', 'check', t('reader.done'), keyTip(t('card.archive'), 'archive'), 'main'));
+  if (canWrite(m.account_id)) out.push(lab('reply', 'reply', t(draftFor(m) ? 'reader.write_on' : 'reader.reply'), keyTip(t('card.reply'), 'reply')));
   if (can('keep')) out.push(lab('keep', 'bookmark', isKept(m.id) ? t('reader.kept') : t('reader.keep'), keyTip(isKept(m.id) ? t('card.unkeep') : t('card.keep'), 'keep'), isKept(m.id) ? 'on' : ''));
   if (can('file')) out.push(lab('filePick', 'folder', t('reader.file') + ' ▾', keyTip(t('card.file'), 'file')));
   out.push('<span class="grow"></span>');
+  if (canWrite(m.account_id)) out.push(`<button class="ib sm" data-act="forward" data-id="${id}" title="${keyTip(t('card.forward'), 'forward')}">${ic('forward', 'sm')}</button>`);
   if (can('read')) out.push(actButton('read', m));
   if (can('noise') && m.from_addr) out.push(actButton('noise', m));
   if (can('delete')) out.push(actButton('delete', m));
@@ -893,7 +979,10 @@ setInterval(() => {
 /* ---- Mail-Ansicht ---- */
 async function openMail(id) {
   const m = S.data.mails.find(x => x.id === id) || (S.data.kept || []).find(x => x.id === id) || (S.inbox || []).find(x => x.id === id);
-  if (!m) return;
+  if (m) showMail(m);
+}
+async function showMail(m) {
+  const id = m.id;
   // Öffnen setzt auf gelesen, außer der Nutzer will das selbst entscheiden (Einstellungen → Actions).
   // Mails aus anderen Ordnern nur lesen: nichts markieren, Inhalt über die Message-ID.
   const markRead = !m.folder && (!S.status || S.status.mark_read_on_open !== false);
@@ -923,12 +1012,20 @@ async function openTask(key) {
   if (S.open && S.open.key === key) renderReader();
 }
 function readerActs(m) {
-  if (m.folder) return `<span class="muted" style="font-size:12.5px">${esc(m.folder)}</span>`;
-  const id = esc(m.id), out = [];
+  const id = esc(m.id), out = [], o = outOf(m.account_id);
+  const reply = canWrite(m.account_id) ? `<button class="ab" data-act="reply" title="${keyTip(t('card.reply'), 'reply')}">${ic('reply', 'sm')}${t(draftFor(m) ? 'reader.write_on' : 'reader.reply')}</button>` : '';
+  const forward = canWrite(m.account_id) ? `<button class="ib" data-act="forward" title="${keyTip(t('card.forward'), 'forward')}">${ic('forward')}</button>` : '';
+  if (m.folder) {
+    if (m.folder === o.drafts_folder) return `<button class="ab main" data-act="writeOn">${ic('pen', 'sm')}${t('reader.write_on')}</button>`;
+    const waits = (o.waiting || []).some(w => w.message_id === m.message_id);
+    const expect = m.folder === o.sent && m.message_id ? `<button class="ab ${waits ? 'on' : ''}" data-act="expect" data-on="${waits ? 0 : 1}">${ic('clock', 'sm')}${t(waits ? 'wait.end' : 'wait.start')}</button>` : '';
+    return `${reply}${expect}<span class="grow"></span>${forward}<span class="muted" style="font-size:12.5px;align-self:center">${esc(m.folder)}</span>`;
+  }
   if (can('archive')) out.push(`<button class="ab main" data-act="archive" data-id="${id}" title="${keyTip(t('card.archive'), 'archive')}">${ic('check', 'sm')}${t('reader.done')}</button>`);
+  out.push(reply);
   if (can('keep')) out.push(`<button class="ab ${isKept(m.id) ? 'on' : ''}" data-act="keep" data-id="${id}" title="${keyTip(isKept(m.id) ? t('card.unkeep') : t('card.keep'), 'keep')}">${ic('bookmark', isKept(m.id) ? 'sm filled' : 'sm')}${isKept(m.id) ? t('reader.kept') : t('reader.keep')}</button>`);
   if (can('file')) out.push(`<button class="ab" data-act="filePick" data-id="${id}" title="${keyTip(t('card.file'), 'file')}">${ic('folder', 'sm')}${t('reader.file')} ▾</button>`);
-  out.push('<span class="grow"></span>');
+  out.push('<span class="grow"></span>', forward);
   out.push(`<button class="ib" data-act="focus" data-id="${id}" title="${keyTip(t('card.focus'), 'focus')}">${ic('focus')}</button>`);
   for (const a of actList()) {
     if (a === 'read') out.push(m.seen
@@ -954,7 +1051,7 @@ function renderReader() {
   if (S.rule && (!m || m.id !== S.rule.mailId)) closeRulePane();
   r.classList.toggle('show', !!m);
   if (!m) return;
-  const c = S.content;
+  const c = S.content, answered = answerTo(m);
   // Den angezeigten HTML-Rahmen behalten, wenn sich nur Knöpfe ändern (z. B. Merken):
   // neu aufgebaut würde er kurz weiß und leer.
   const frameKey = c && c.html && S.htmlMode ? `${m.id || m.key}|${S.loadImages}` : '';
@@ -963,14 +1060,16 @@ function renderReader() {
   r.innerHTML = `<div class="rd-top"><button class="ib" data-act="close" title="${t('app.back')}">${ic('back')}</button>
       <span class="muted" style="font-size:12.5px">${esc(m.account)}</span><span class="grow"></span></div>
     <div class="rd-scroll"><div class="rd-inner">
-      <div class="rd-head">${m.task ? avatar(m, 'lg') : statusAvatar(m, 'lg')}<div class="grow"><b>${esc(sender(m))}</b><br><small>${esc(m.from_addr || '')}${m.date ? ' · ' + esc(when(m.date, true)) : ''}</small></div></div>
+      <div class="rd-head">${m.task ? avatar(m, 'lg') : statusAvatar(m, 'lg')}<div class="grow"><b>${esc(sender(m))}</b><br><small>${esc(m.from_addr || '')}${m.folder && m.folder === outOf(m.account_id).sent ? ' → ' + esc((m.to || []).join(', ')) : ''}${m.date ? ' · ' + esc(when(m.date, true)) : ''}</small></div></div>
       <h2 class="rd-subj">${esc(m.subject || t('mail.no_subject'))}</h2>
       <div class="rd-actions">${m.task
         ? `<button class="ab main" data-act="taskMove" data-key="${esc(m.key)}" data-to="archive" title="${keyTip(t('card.archive'), 'archive')}">${ic('check', 'sm')}${t('reader.done')}</button>
            <button class="ab" data-act="taskMove" data-key="${esc(m.key)}" data-to="inbox" title="${keyTip(t('card.focus'), 'focus')}">${ic('focus', 'sm')}${t('reader.focus')}</button>
+           ${canWrite(m.account_id) ? `<button class="ab" data-act="reply" title="${keyTip(t('card.reply'), 'reply')}">${ic('reply', 'sm')}${t('reader.reply')}</button>` : ''}
            <span class="tag">${t('kept.legacy')}</span>`
         : readerActs(m)}
       </div>
+      ${answered ? `<div class="rd-answer">${ic('reply', 'sm')}<span class="grow">${t('reader.answer_to', { s: esc(answered.subject || t('mail.no_subject')) })}</span><button class="link" data-act="openOut" data-key="${esc(outKey(answered))}">${t('reader.show')}</button></div>` : ''}
       ${!c ? `<div class="loading"><div class="skel" style="width:90%"></div><div class="skel" style="width:75%"></div><div class="skel" style="width:82%"></div></div>`
         : c.error ? `<div class="loading" style="color:var(--sx-danger)">${t('reader.load_error', { e: esc(c.error) })}</div>`
         : `${c.html ? `<div class="view-bar"><div class="seg2"><button class="${S.htmlMode ? 'on' : ''}" data-act="htmlMode" data-v="1">${t('reader.html')}</button><button class="${S.htmlMode ? '' : 'on'}" data-act="htmlMode" data-v="0">${t('reader.text')}</button></div>
@@ -1053,22 +1152,23 @@ function inboxDrop(id) { if (S.inbox) { S.inbox = S.inbox.filter(m => m.id !== i
 function inboxSeen(id, seen) { (S.inbox || []).forEach(m => { if (m.id === id) m.seen = seen; }); if (S.view === 'inbox') render(); }
 async function archive(id) {
   const card = document.querySelector(`.mcard[data-id="${CSS.escape(id)}"]`);
-  const m = findMail(id), kept = isKept(id);
+  const m = findMail(id), kept = isKept(id), waited = answerTo(m);
   if (card) card.style.opacity = .4;
   try {
     const folder = await invoke('archive_mail', { id });
+    const rewait = endWaiting(waited);
     inboxDrop(id);
     if (S.open && S.open.id === id) closeReader();
-    toast(t('toast.archived', { f: folder }), false, m && undoBack({ account_id: m.account_id, folder, message_id: m.message_id, kept }));
+    toast(t('toast.archived', { f: folder }), false, m && undoBack({ account_id: m.account_id, folder, message_id: m.message_id, kept }, rewait));
   } catch (e) {
     if (card) card.style.opacity = 1;
     toast(String(e), true);
   }
 }
 /** Rückgängig für eine Mail, die den Eingang verlassen hat: über die Message-ID zurück, ungelesen. */
-function undoBack(item) {
+function undoBack(item, rewait = () => {}) {
   if (!item || !item.message_id) return undefined;
-  return { label: t('toast.undo'), run: () => invoke('unarchive_mails', { items: [item] }).then(n => toast(n ? t('toast.back_inbox') : t('toast.not_found'), !n)).catch(e => toast(String(e), true)) };
+  return { label: t('toast.undo'), run: () => { rewait(); return invoke('unarchive_mails', { items: [item] }).then(n => toast(n ? t('toast.back_inbox') : t('toast.not_found'), !n)).catch(e => toast(String(e), true)); } };
 }
 function findMail(id) {
   return (S.data && (S.data.mails.find(x => x.id === id) || (S.data.kept || []).find(x => x.id === id))) || (S.inbox || []).find(x => x.id === id);
@@ -1084,6 +1184,8 @@ async function setSeen(id, seen) {
 function renderStatic() {
   $('#checkBtn').innerHTML = `${ic('refresh', 'sm')}<span>${esc(t('app.check'))}</span>`;
   $('#escHint').textContent = t('app.esc_hint');
+  const write = $('#composeBtn');
+  write.title = `${t('app.compose')} (${t('key.ctrl')}+N)`;
   const pin = $('#pinBtn');
   pin.classList.toggle('on', S.pinned);
   pin.setAttribute('aria-pressed', S.pinned);
@@ -1102,19 +1204,20 @@ async function check() {
   setTimeout(() => b.classList.remove('spin'), 1200);
 }
 let lastUndo = null;
-function toast(text, error, action) {
+function toast(text, error, action, ms) {
   const el = document.createElement('div');
   el.className = 'toast' + (error ? ' err' : '');
   el.textContent = text;
   if (action) {
-    lastUndo = { run: action.run, until: Date.now() + 8000 };
+    if (!error) lastUndo = { run: action.run, until: Date.now() + (ms || 8000) };
     const b = document.createElement('button');
     b.textContent = action.label;
     b.onclick = () => { el.remove(); action.run(); };
     el.appendChild(b);
   }
   $('#toasts').appendChild(el);
-  setTimeout(() => el.remove(), error ? 6000 : action ? 8000 : 3000);
+  setTimeout(() => el.remove(), ms || (error ? 6000 : action ? 8000 : 3000));
+  return el;
 }
 async function toggleKeep(id) {
   const kept = isKept(id);
@@ -1174,17 +1277,17 @@ const mailById = id => (S.data && S.data.mails.find(m => m.id === id)) || (S.dat
 async function fileMail(id, catId) {
   const cat = cats().find(c => c.id === catId);
   if (!cat || (mailById(id) || {}).folder) return;
-  const mid = (mailById(id) || {}).message_id;
+  const mid = (mailById(id) || {}).message_id, waited = answerTo(mailById(id));
   const card = document.querySelector(`.mcard[data-id="${CSS.escape(id)}"]`);
   if (card) card.style.opacity = .4;
   try {
     const r = await invoke('file_mail', { id, category: catId });
-    const messageId = r.message_id || mid;
+    const messageId = r.message_id || mid, rewait = endWaiting(waited);
     inboxDrop(id);
     if (S.open && S.open.id === id) closeReader();
     render();
     toast(t('toast.filed', { c: cat.name }), false, messageId ? {
-      label: t('toast.undo'), run: () => invoke('unfile_mail', { accountId: r.account_id, messageId, folder: r.folder, kept: r.kept }).then(() => toast(t('toast.back_inbox'))).catch(e => toast(String(e), true)),
+      label: t('toast.undo'), run: () => { rewait(); return invoke('unfile_mail', { accountId: r.account_id, messageId, folder: r.folder, kept: r.kept }).then(() => toast(t('toast.back_inbox'))).catch(e => toast(String(e), true)); },
     } : undefined);
   } catch (e) {
     if (card) card.style.opacity = 1;
@@ -1545,10 +1648,12 @@ function runAction(a, id, anchor) {
 }
 async function trashMail(id) {
   try {
+    const waited = answerTo(mailById(id));
     const gone = await invoke('trash_mail', { id });
+    const rewait = endWaiting(waited);
     inboxDrop(id);
     if (S.open && S.open.id === id) closeReader();
-    toast(t('toast.trashed'), false, undoBack(gone));
+    toast(t('toast.trashed'), false, undoBack(gone, rewait));
   } catch (e) { toast(String(e), true); }
 }
 // Altbestand aus dem Ordner „Tasks“: erledigen (Archiv) oder in den Eingang zurückholen (dann im Fokus).
@@ -1599,6 +1704,220 @@ async function setKind(addr, bulk) {
   } catch (e) { toast(String(e), true); }
 }
 
+/* ---- Schreiben: neue Mail, Antwort, Weiterleitung, Entwurf ----
+   C ist die offene Mail. Die Felder leben im DOM (#compose) und werden nie neu gezeichnet, solange
+   geschrieben wird. Esc legt den Entwurf auf den Server und führt zurück; so geht nichts verloren. */
+let C = null;
+const sendable = () => (S.accounts || []).filter(a => !a.disabled && a.kind !== 'graph' && a.smtp && a.smtp.server);
+const accountOf = id => (S.accounts || []).find(a => a.id === id);
+const addrOf = a => a.address || a.user;
+// „Anna <a@b.de>, c@d.de“: an Komma, Semikolon und Zeilenende trennen, nicht in Anführungszeichen;
+// mehrere nackte Adressen dürfen auch durch Leerzeichen getrennt sein.
+function splitAddresses(text) {
+  return (text.match(/(?:"[^"]*"|[^,;\n"])+/g) || []).map(x => x.trim()).filter(Boolean)
+    .flatMap(x => !x.includes('<') && (x.match(/@/g) || []).length > 1 ? x.split(/\s+/) : [x]);
+}
+const looksRight = a => /^(?:[^<>]*<)?[^\s@<>]+@[^\s@<>]+\.?[^\s@<>]*>?$/.test(a);
+const offerSetup = acc => toast(t('send.no_smtp'), true, { label: t('send.setup'), run: () => invoke('open_window', { label: 'settings' }) }, 12000);
+
+function newMail() {
+  if (C) return;
+  const list = sendable();
+  if (!list.length) { offerSetup(); return; }
+  const a = list.find(x => x.id === S.filter) || list[0];
+  openCompose({ mode: 'new', acc: a.id });
+}
+async function loadContent(m) {
+  if (S.open && S.content && !S.content.error && (S.open.key || S.open.id) === (m.key || m.id)) return S.content;
+  if (m.task) return invoke('get_task_mail', { accountId: m.account_id, messageId: m.message_id || '' });
+  return m.folder ? invoke('get_folder_mail', { accountId: m.account_id, folder: m.folder, messageId: m.message_id }) : invoke('get_mail', { id: m.id });
+}
+// Die Mail hinter einem Knopf oder einer Taste: Zeile aus „Tasks“, Zeile/Karte oder die geöffnete.
+function mailFor(id, key) {
+  if (key) { const it = (S.tasks || []).find(x => taskKey(x) === key); return it && { ...it.mail, task: true, key }; }
+  return id ? mailById(id) : S.open;
+}
+let starting = false;
+async function answer(m, forward) {
+  if (!m || C || starting) return;
+  if (!canWrite(m.account_id)) { toast(t('send.graph'), true); return; }
+  if (!sendable().some(a => a.id === m.account_id)) { offerSetup(); return; }
+  const begun = !forward && draftFor(m);
+  if (begun) { writeOn(begun); return; }
+  starting = true;
+  try {
+    const c = await loadContent(m), own = m.folder && m.folder === outOf(m.account_id).sent;
+    const start = await invoke('start_answer', { subject: m.subject || '', who: sender(m), date: when(m.date, true), text: c.text || '', forward });
+    const to = forward ? [] : own ? m.to || [] : c.reply_to && c.reply_to.length ? c.reply_to : [m.from_addr].filter(Boolean);
+    openCompose({ mode: forward ? 'forward' : 'reply', acc: m.account_id, to, subject: start.subject, body: start.body,
+      in_reply_to: forward ? null : m.message_id, references: forward ? [] : [...(m.references || [])],
+      from: m, note: forward && (c.attachments || []).length ? t('compose.no_attachments') : '' });
+  } catch (e) { toast(String(e), true); }
+  starting = false;
+}
+// Einen Entwurf vom Server weiterschreiben. Was Maillet nicht schreiben kann (Anhänge, Formatierung),
+// ginge beim Ersetzen verloren: Dann bleibt der alte Entwurf liegen.
+async function writeOn(d) {
+  if (!d || C || starting) return;
+  if (!sendable().some(a => a.id === d.account_id)) { offerSetup(); return; }
+  starting = true;
+  try {
+    const r = await invoke('read_draft', { accountId: d.account_id, messageId: d.message_id });
+    const from = r.in_reply_to && S.data ? [...S.data.mails, ...(S.data.kept || [])].find(m => m.account_id === d.account_id && m.message_id === r.in_reply_to) : null;
+    openCompose({ ...r, mode: from ? 'reply' : 'draft', acc: d.account_id, from, draft: r.richer ? null : d.message_id, draftAcc: d.account_id, note: r.richer ? t('compose.richer') : '' });
+  } catch (e) { toast(String(e), true); }
+  starting = false;
+}
+function openCompose(c) {
+  closeFloat();
+  C = { to: [], cc: [], subject: '', body: '', in_reply_to: null, references: [], expects: false, draft: null, dirty: false, ...c };
+  const el = $('#compose');
+  // „& erledigt“ gibt es, wenn die beantwortete Mail noch zu entscheiden ist.
+  const finish = C.mode === 'reply' && C.from && !C.from.folder;
+  el.innerHTML = `<div class="rd-top"><button class="ib" data-act="cpBack" title="${t('compose.back')}">${ic('back')}</button>
+      <span class="cp-title">${t('compose.title_' + C.mode)}</span>
+      <button class="ib" data-act="cpMore" title="${t('card.more')}">${ic('more')}</button></div>
+    <div class="cp-line"><label for="cpTo">${t('compose.to')}</label><input id="cpTo" spellcheck="false" autocomplete="off"><button class="link" id="cpCcBtn" data-act="cpCc">${t('compose.cc')}</button></div>
+    <div class="cp-line" id="cpCcLine"><label for="cpCc">${t('compose.cc')}</label><input id="cpCc" spellcheck="false" autocomplete="off"></div>
+    <div class="cp-line"><label for="cpSubject">${t('compose.subject')}</label><input id="cpSubject" autocomplete="off"></div>
+    <textarea id="cpBody" placeholder="${t('compose.body')}"></textarea>
+    <div class="cp-note">${esc(C.note || '')}</div>
+    <div class="cp-foot">
+      <button class="chip" id="cpFrom" data-act="cpFrom" title="${t('compose.from')}"></button>
+      <button class="chip" id="cpExpect" data-act="cpExpect" title="${t('compose.expect_tip')}">${t('compose.expect')}</button>
+      <span class="grow"></span>
+      <button class="ab ${finish ? '' : 'main'}" data-act="cpSend" ${finish ? '' : `title="${t('key.ctrl')}+Enter"`}>${ic('send', 'sm')}${t('compose.send')}</button>
+      ${finish ? `<button class="ab main" data-act="cpSendDone" title="${t('key.ctrl')}+Enter">${ic('check', 'sm')}${t('compose.send_done')}</button>` : ''}
+    </div>`;
+  $('#cpTo').value = C.to.join(', '); $('#cpCc').value = C.cc.join(', ');
+  $('#cpSubject').value = C.subject; $('#cpBody').value = C.body;
+  C.finish = finish;
+  showCc(C.cc.length > 0); composeChips();
+  el.classList.remove('busy'); el.hidden = false;
+  if (C.mode === 'reply' || (C.mode === 'draft' && C.to.length)) { const b = $('#cpBody'); b.focus(); b.setSelectionRange(0, 0); b.scrollTop = 0; } else $('#cpTo').focus();
+}
+function showCc(on) { $('#cpCcLine').hidden = !on; $('#cpCcBtn').hidden = on; }
+function composeChips() {
+  const a = accountOf(C.acc), many = sendable().length > 1;
+  const f = $('#cpFrom'), e = $('#cpExpect');
+  f.hidden = !many; f.textContent = `${t('compose.from')}: ${a ? a.label : ''} ▾`;
+  e.classList.toggle('on', C.expects); e.setAttribute('aria-pressed', C.expects);
+}
+// Ein eigenes Menü statt <select>: Dessen Liste öffnet unter Linux ein eigenes Fenster, das Popover verlöre den Fokus.
+function composeMenu(anchor, rows, pick) {
+  closeFloat();
+  const el = document.createElement('div');
+  el.className = 'float menu';
+  el.innerHTML = rows.map(([v, label, on]) => `<div class="pk-opt ${on ? 'sel' : ''}" data-v="${esc(v)}">${label}</div>`).join('');
+  placeFloat(el, anchor);
+  el.addEventListener('click', e => { e.stopPropagation(); const o = e.target.closest('[data-v]'); if (o) { closeFloat(); pick(o.dataset.v); } });
+}
+const collect = () => ({ to: splitAddresses($('#cpTo').value), cc: splitAddresses($('#cpCc').value), subject: $('#cpSubject').value, body: $('#cpBody').value });
+const outgoing = c => ({ to: c.to, cc: c.cc, subject: c.subject, body: c.body, in_reply_to: c.in_reply_to, references: c.references || [], expects: c.expects, draft: c.draft && c.draftAcc === c.acc ? c.draft : null });
+function closeCompose() { closeFloat(); C = null; const el = $('#compose'); el.hidden = true; el.innerHTML = ''; }
+// Nach dem Wechsel des Absenderkontos liegt der frühere Entwurf noch im alten Konto.
+async function dropForeignDraft(c) {
+  if (c.draft && c.draftAcc !== c.acc) await invoke('discard_draft', { accountId: c.draftAcc, messageId: c.draft }).catch(() => {});
+}
+// Alles, was auf den Server geht, läuft nacheinander: Zwei Sicherungen zugleich ließen einen Entwurf doppelt liegen.
+let writing = Promise.resolve();
+const inTurn = job => (writing = writing.then(job, job));
+// Sichert den Entwurf, wenn etwas geschrieben wurde. Wirft bei Fehlern; C bleibt offen.
+async function keepDraft() {
+  const c = C;
+  if (!c || !c.dirty) return false;
+  Object.assign(c, collect()); c.dirty = false;
+  if (!c.to.length && !c.cc.length && !c.subject.trim() && !c.body.trim()) {
+    if (c.draft) { await invoke('discard_draft', { accountId: c.draftAcc, messageId: c.draft }); c.draft = null; }
+    return false;
+  }
+  try {
+    const id = await invoke('save_draft', { accountId: c.acc, mail: outgoing(c) });
+    await dropForeignDraft(c);
+    c.draft = id; c.draftAcc = c.acc;
+    return true;
+  } catch (e) { c.dirty = true; throw e; }
+}
+// Zurück (Esc, Pfeil, Reiter): Entwurf sichern und schließen. Gelingt das nicht, bleibt die Seite offen.
+async function leaveCompose() {
+  if (!C) return true;
+  if (C.busy) return false;
+  const c = C;
+  c.busy = true; $('#compose').classList.add('busy');
+  try {
+    const saved = await inTurn(keepDraft);
+    if (C === c) closeCompose();
+    if (saved) toast(t('compose.saved'));
+    return true;
+  } catch (e) {
+    c.busy = false; $('#compose').classList.remove('busy');
+    toast(t('compose.not_saved', { e: String(e) }), true);
+    return false;
+  }
+}
+async function discardCompose() {
+  const c = C;
+  if (!c || c.busy) return;
+  Object.assign(c, collect());
+  closeCompose();
+  // Der Text ist noch da: „Rückgängig“ öffnet ihn wieder, bis dahin bleibt auch der Entwurf liegen.
+  let back = false;
+  toast(t('compose.discarded'), false, { label: t('toast.undo'), run: () => { if (C) return; back = true; openCompose({ ...c, busy: false, dirty: true }); } });
+  // Erst danach nachsehen: Eine Sicherung kann beim Verwerfen noch unterwegs gewesen sein.
+  setTimeout(() => { if (!back) inTurn(async () => { if (c.draft) await invoke('discard_draft', { accountId: c.draftAcc, messageId: c.draft }).catch(e => toast(String(e), true)); }); }, 8200);
+}
+async function sendCompose(finish) {
+  const c = C;
+  if (!c || c.busy) return;
+  Object.assign(c, collect());
+  const bad = [...c.to, ...c.cc].find(a => !looksRight(a));
+  if (!c.to.length || bad) { toast(bad ? t('compose.bad_address', { a: bad }) : t('compose.no_recipient'), true); $(bad && !c.to.includes(bad) ? '#cpCc' : '#cpTo').focus(); return; }
+  c.busy = true; $('#compose').classList.add('busy');
+  const job = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2);
+  const done = finish && c.finish ? c.from : null;
+  S.jobs[job] = { c, done };
+  try {
+    const q = await inTurn(() => invoke('send_mail', { accountId: c.acc, mail: outgoing(c), job, done: done && !done.task ? done.id : null }));
+    await dropForeignDraft(c);
+    c.draft = q.draft; c.draftAcc = c.acc;
+    closeCompose(); closeReader();
+    if (q.wait) S.jobs[job] && (S.jobs[job].toast = toast(t('send.waiting', { n: q.wait }), false, { label: t('toast.undo'), run: () => undoSend(job) }, q.wait * 1000));
+  } catch (e) {
+    delete S.jobs[job];
+    c.busy = false; $('#compose').classList.remove('busy');
+    toast(String(e), true);
+  }
+}
+async function undoSend(job) {
+  const j = S.jobs[job];
+  const stopped = await invoke('cancel_send', { job }).catch(() => false);
+  if (!stopped) { toast(t('send.too_late'), true); return; }
+  if (!C && j) openCompose({ ...j.c, busy: false, dirty: false }); else toast(t('compose.saved'));
+}
+listen('send-state', ev => {
+  const st = ev.payload, j = S.jobs[st.job];
+  if (!j) return;
+  if (j.toast && st.state !== 'cancelled') j.toast.remove();
+  if (st.state === 'sent') {
+    toast(t(j.done ? 'send.sent_done' : 'send.sent'));
+    if (j.done) {
+      endWaiting(answerTo(j.done));
+      if (j.done.task) taskMove(j.done.key, 'archive'); else inboxDrop(j.done.id);
+    }
+  } else if (st.state === 'failed') {
+    toast(t(st.uncertain ? 'send.uncertain' : 'send.failed', { e: st.error }), true, { label: t('send.open'), run: () => { if (!C) openCompose({ ...j.c, busy: false, dirty: false }); } }, 30000);
+  } else if (st.state === 'incomplete') toast(t('send.incomplete', { e: st.error }), true, undefined, 15000);
+});
+// Entwürfe oder „Gesendet“ haben sich geändert.
+listen('outgoing-changed', () => { refreshOut(); if (S.view === 'boxes') refreshBoxes(); scheduleInbox(); });
+listen('compose', () => { toggleStatus(false); newMail(); });
+document.addEventListener('input', e => { if (C && e.target.closest('#compose')) C.dirty = true; });
+// Verschwindet das Fenster beim Schreiben, liegt der Stand als Entwurf auf dem Server.
+// (Je nach Fenstersystem meldet sich beim Verstecken nur eines der beiden Ereignisse.)
+const keepQuietly = () => { if (C && C.dirty && !C.busy) inTurn(keepDraft).catch(() => {}); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) keepQuietly(); });
+window.addEventListener('blur', keepQuietly);
+
 document.addEventListener('click', e => {
   if (!e.target.closest('#statusPop') && !e.target.closest('#statusBtn')) toggleStatus(false);
   if (!e.target.closest('.float')) closeFloat();
@@ -1606,7 +1925,22 @@ document.addEventListener('click', e => {
   if (!el) return;
   e.stopPropagation();
   const id = el.dataset.id;
+  // Ein Reiter verlässt die Seite zum Schreiben: erst den Entwurf sichern.
+  if (C && ['home', 'kept', 'boxes'].includes(el.dataset.act)) { leaveCompose().then(ok => { if (ok) el.click(); }); return; }
   switch (el.dataset.act) {
+    case 'compose': newMail(); break;
+    case 'reply': answer(mailFor(id, el.dataset.key)); break;
+    case 'forward': answer(mailFor(id, el.dataset.key), true); break;
+    case 'writeOn': writeOn(S.open); break;
+    case 'openOut': { const w = [...allWaiting(), ...allDrafts()].find(m => outKey(m) === el.dataset.key); if (w) showMail(w); break; }
+    case 'expect': { const m = el.dataset.key ? allWaiting().find(w => outKey(w) === el.dataset.key) : S.open; if (m) setExpected(m, el.dataset.on === '1'); break; }
+    case 'cpBack': leaveCompose(); break;
+    case 'cpCc': showCc(true); $('#cpCc').focus(); break;
+    case 'cpExpect': C.expects = !C.expects; composeChips(); break;
+    case 'cpFrom': composeMenu(el, sendable().map(a => [a.id, `${esc(a.label)} <small>${esc(addrOf(a))}</small>`, a.id === C.acc]), v => { C.acc = v; C.dirty = true; composeChips(); }); break;
+    case 'cpMore': composeMenu(el, [['discard', `${ic('trash', 'sm')}${esc(t('compose.discard'))}`]], discardCompose); break;
+    case 'cpSend': sendCompose(false); break;
+    case 'cpSendDone': sendCompose(true); break;
     case 'open': openMail(id); break;
     case 'close': closeReader(); break;
     case 'htmlMode': S.htmlMode = el.dataset.v === '1'; renderReader(); break;
@@ -1615,7 +1949,7 @@ document.addEventListener('click', e => {
     case 'attSave': if (S.content && S.content.key) invoke('save_attachment', { key: S.content.key, index: +el.dataset.i })
       .then(path => { if (path) toast(t('att.saved', { path })); }).catch(e => toast(String(e), true)); break;
     case 'home': closeReader(); S.view = 'home'; render(); break;
-    case 'kept': closeReader(); S.view = 'kept'; render(); refreshTasks(); break;
+    case 'kept': closeReader(); S.view = 'kept'; render(); refreshTasks(); refreshOut(); break;
     case 'boxes': closeReader(); S.view = 'boxes'; S.newFolder = null; render(); refreshBoxes(); break;
     case 'boxAcc': S.boxAccount = el.dataset.acc; S.boxQuery = ''; render(); break;
     case 'boxOpen': openInbox(el.dataset.acc, el.dataset.folder); break;
@@ -1690,11 +2024,16 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Escape') { e.preventDefault(); S.newFolder = null; render(); } else if (e.key === 'Enter') { e.preventDefault(); const v = e.target.value.trim(); if (v) createFolder(S.newFolder, v); }
     return;
   }
+  if (C) {
+    if (e.key === 'Escape') { e.preventDefault(); if (document.querySelector('.float')) closeFloat(); else leaveCompose(); }
+    else if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); sendCompose(C.finish); }
+    return;
+  }
   if (e.key === 'Escape') { if (document.querySelector('.float')) closeFloat(); else if (S.rule) closeRulePane(); else if ($('#statusPop').classList.contains('show')) toggleStatus(false); else if (S.open) closeReader(); else if (S.view === 'inbox') { S.view = 'boxes'; render(); } else invoke('hide_main'); return; }
   if (e.key === 'Enter' && S.rule && e.target.closest && e.target.closest('#rulePane input')) { e.preventDefault(); ruleSave(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('noise-head')) { e.preventDefault(); S.noiseOpen = !S.noiseOpen; render(); return; }
   if (e.key === 'Enter' && e.target.classList && (e.target.classList.contains('mcard') || e.target.classList.contains('nrow'))) {
-    if (e.target.dataset.act === 'code' || e.target.dataset.act === 'openTask') e.target.click(); else openMail(e.target.dataset.id);
+    if (e.target.dataset.act === 'code' || e.target.dataset.act === 'openTask' || e.target.dataset.act === 'openOut') e.target.click(); else openMail(e.target.dataset.id);
     return;
   }
   // Tasten wie in Tasqlet (kit PLAN K9): Strg+1…3 und Strg+Tab wechseln die Reiter, Strg+Z macht rückgängig.
@@ -1708,6 +2047,7 @@ document.addEventListener('keydown', e => {
       selectTab(tabs[(i + (e.shiftKey ? tabs.length - 1 : 1)) % tabs.length]);
       return;
     }
+    if (e.key.toLowerCase() === 'n') { e.preventDefault(); newMail(); return; }
     if (e.key.toLowerCase() === 'z' && !(e.target.closest && e.target.closest('input,textarea,[contenteditable]'))) { e.preventDefault(); runUndo(); return; }
   }
   if (e.key.startsWith('Arrow') && !e.ctrlKey && !e.altKey && !S.open && !document.querySelector('.float')
@@ -1716,6 +2056,13 @@ document.addEventListener('keydown', e => {
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (key === 'z') { runUndo(); return; }
   const focused = e.target.closest && e.target.closest('.mcard[data-id], .nrow[data-id]');
+  const write = key === 'r' ? 'reply' : key === 'w' ? 'forward' : null;
+  if (write) {
+    const row = e.target.closest && e.target.closest('.nrow[data-key]'), key = row && row.dataset.act === 'openTask' ? row.dataset.key : null;
+    const m = S.open && S.open.folder === outOf(S.open.account_id).drafts_folder && S.open.folder ? null : S.open || mailFor(focused ? focused.dataset.id : key ? null : hoverId, key);
+    if (m) { e.preventDefault(); answer(m, write === 'forward'); }
+    return;
+  }
   // Altbestand aus „Tasks“ (geöffnet oder fokussierte Zeile): nur Erledigt und In den Fokus nehmen.
   const legacy = S.open ? (S.open.task ? S.open.key : null) : (e.target.closest && e.target.closest('.nrow[data-key]') || {}).dataset?.key;
   if (legacy && (key === 'e' || key === 'i')) { e.preventDefault(); taskMove(legacy, key === 'e' ? 'archive' : 'inbox'); return; }
@@ -1753,16 +2100,17 @@ listen('api-status', () => soon('status'));
 // opens – not on a timer while nobody looks.
 listen('tasks-changed', refreshTasks);
 // Klick auf eine Desktop-Benachrichtigung: diese Mail öffnen.
-listen('open-mail', async ev => { await refresh(); toggleStatus(false); openMail(ev.payload); });
+listen('open-mail', async ev => { if (!await leaveCompose()) return; await refresh(); toggleStatus(false); openMail(ev.payload); });
 listen('auth-code', ev => addCode(ev.payload));
 listen('main-shown', ev => {
   S.pinned = false; S.form = ev.payload; renderStatic();
   if (pending.mails || pending.status) soon('status');
   if (Date.now() - (S.tasksAt || 0) > 60000) refreshTasks();
+  if (Date.now() - (S.outAt || 0) > 60000) refreshOut();
 });
 invoke('get_last_code').then(p => { if (p) { const c = JSON.parse(p); if (Date.now() / 1000 - c.timestamp < CODE_TTL / 1000) addCode(c); } }).catch(() => {});
 listen('settings-changed', async () => { await loadI18n(); renderStatic(); S.inboxBase = null; render(); renderReader(); refreshStatus(); if (S.view === 'inbox') refreshInbox(); });
-loadI18n().then(() => { renderStatic(); render(); refresh(); refreshStatus(); refreshTasks(); });
+loadI18n().then(() => { renderStatic(); render(); refresh(); refreshStatus(); refreshTasks(); refreshOut(); });
 </script>
 </body>
 </html>

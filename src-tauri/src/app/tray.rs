@@ -99,6 +99,7 @@ impl Tray for MailletTray {
         let open = if self.count > 0 { t("tray.open_n", &[("n", &self.count.to_string())]) } else { t("tray.open", &[]) };
         vec![
             StandardItem { label: open, activate: Box::new(|t: &mut Self| windows::show_main(&t.app, None)), ..Default::default() }.into(),
+            StandardItem { label: t("tray.compose", &[]), activate: Box::new(|t: &mut Self| super::compose::open(&t.app)), ..Default::default() }.into(),
             StandardItem { label: t("tray.check", &[]), activate: Box::new(|t: &mut Self| super::check_now_sync(&t.app)), ..Default::default() }.into(),
             MenuItem::Separator,
             StandardItem { label: t("tray.settings", &[]), activate: Box::new(|t: &mut Self| windows::show(&t.app, "settings")), ..Default::default() }.into(),

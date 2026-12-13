@@ -3,7 +3,8 @@
 //! waits (undoable), is sent, copied to Sent and the draft is removed.
 
 use anyhow::{bail, Context, Result};
-use lettre::message::header::ContentType;
+use lettre::address::Envelope;
+use lettre::message::header::{ContentType, HeaderName, HeaderValue};
 use lettre::message::Mailbox;
 use lettre::{AsyncTransport, Message};
 use serde::Deserialize;
@@ -31,6 +32,9 @@ pub struct Outgoing {
     /// Message-ID of the draft this was written on; the new one replaces it.
     #[serde(default)]
     pub draft: Option<String>,
+    /// An answer is expected: the copy in Sent gets the star.
+    #[serde(default)]
+    pub expects: bool,
 }
 
 /// A finished message: its Message-ID, the bytes as sent, and the envelope for SMTP.
@@ -50,19 +54,32 @@ fn bracket(id: &str) -> String {
 
 /// Builds the message of `account` (UTF-8 text; headers encoded as needed).
 pub fn build(account: &AccountConfig, out: &Outgoing) -> Result<Built> {
-    let from_addr = account.sender_address()?;
-    let from = mailbox(&from_addr)?;
     if out.to.iter().all(|a| a.trim().is_empty()) {
         bail!("Enter at least one recipient");
     }
+    compose(account, out, false)
+}
+
+/// With `draft`, recipients may be missing or unfinished: they are kept as typed.
+fn compose(account: &AccountConfig, out: &Outgoing, draft: bool) -> Result<Built> {
+    let from_addr = account.sender_address()?;
+    let from = mailbox(&from_addr)?;
     let domain = from_addr.rsplit_once('@').map(|(_, d)| d).unwrap_or("maillet.local");
     let message_id = format!("<{}@{}>", uuid::Uuid::new_v4().simple(), domain);
-    let mut b = Message::builder().from(from).subject(out.subject.trim()).message_id(Some(message_id.clone()));
-    for a in out.to.iter().filter(|a| !a.trim().is_empty()) {
-        b = b.to(mailbox(a)?);
+    let mut b = Message::builder().from(from.clone()).subject(out.subject.trim()).message_id(Some(message_id.clone()));
+    if draft {
+        // lettre wants someone to send to; a draft goes nowhere.
+        b = b.envelope(Envelope::new(Some(from.email.clone()), vec![from.email])?);
     }
-    for a in out.cc.iter().filter(|a| !a.trim().is_empty()) {
-        b = b.cc(mailbox(a)?);
+    for (name, list) in [("To", &out.to), ("Cc", &out.cc)] {
+        let list: Vec<&str> = list.iter().map(|a| a.trim()).filter(|a| !a.is_empty()).collect();
+        if draft && list.iter().any(|a| mailbox(a).is_err()) {
+            b = b.raw_header(HeaderValue::new(HeaderName::new_from_ascii_str(name), list.join(", ")));
+            continue;
+        }
+        for a in list {
+            b = if name == "To" { b.to(mailbox(a)?) } else { b.cc(mailbox(a)?) };
+        }
     }
     if let Some(r) = out.in_reply_to.as_deref().filter(|r| !r.trim().is_empty()) {
         b = b.in_reply_to(bracket(r));
@@ -117,6 +134,7 @@ pub enum SendState {
 /// A mail that lies on the server as a draft and can leave.
 pub struct Prepared {
     built: Built,
+    expects: bool,
     drafts: String,
     cancel: Arc<Notify>,
 }
@@ -156,7 +174,7 @@ impl Outbox {
         let drafts = store_draft(commands, account, out, &built).await?;
         let cancel = Arc::new(Notify::new());
         self.jobs.lock().await.insert(job.to_string(), cancel.clone());
-        Ok(Prepared { built, drafts, cancel })
+        Ok(Prepared { built, expects: out.expects, drafts, cancel })
     }
 
     /// Waits `wait` seconds (undoable), sends, files the copy and tidies the draft. True if the mail
@@ -178,12 +196,19 @@ impl Outbox {
         }
         progress(SendState::Sent);
         // From here on the mail is gone: problems with the housekeeping are not a failed send.
-        if let Err(e) = file_copy(commands, account, &mail.built, &mail.drafts).await {
+        if let Err(e) = file_copy(commands, account, mail).await {
             tracing::warn!("[{}] sent, but filing the copy failed: {e:#}", account.label);
             progress(SendState::Incomplete { error: format!("{e:#}") });
         }
         true
     }
+}
+
+/// Saves an unfinished mail as a draft, in place of the one it was written on. Returns its Message-ID.
+pub async fn save_draft(commands: &Commands, account: &AccountConfig, out: &Outgoing) -> Result<String> {
+    let built = compose(account, out, true)?;
+    store_draft(commands, account, out, &built).await?;
+    Ok(built.message_id)
 }
 
 /// Puts the message into the drafts folder and removes the draft it replaces. Returns the folder.
@@ -214,7 +239,8 @@ async fn deliver(account: &AccountConfig, built: &Built) -> Result<(), (String, 
 
 /// The copy in Sent (services that file it themselves, like Gmail, get no second one), then the
 /// draft goes away. Without a copy the draft stays: it is the only one.
-async fn file_copy(commands: &Commands, account: &AccountConfig, built: &Built, drafts: &str) -> Result<()> {
+async fn file_copy(commands: &Commands, account: &AccountConfig, mail: &Prepared) -> Result<()> {
+    let (built, expects) = (&mail.built, mail.expects);
     let sent = commands.role_folder(account, "sent").await?;
     let mut found = false;
     for attempt in 0..3 {
@@ -227,9 +253,11 @@ async fn file_copy(commands: &Commands, account: &AccountConfig, built: &Built, 
         }
     }
     if !found {
-        commands.append(account, &sent, "(\\Seen)", &built.raw).await?;
+        commands.append(account, &sent, if expects { "(\\Seen \\Flagged)" } else { "(\\Seen)" }, &built.raw).await?;
+    } else if expects {
+        commands.flag_message_id(account, &sent, &built.message_id, true).await?;
     }
-    commands.remove_message_id(account, drafts, &built.message_id).await.context("The draft could not be removed")
+    commands.remove_message_id(account, &mail.drafts, &built.message_id).await.context("The draft could not be removed")
 }
 
 #[cfg(test)]
@@ -254,6 +282,7 @@ mod tests {
             in_reply_to: Some("c@x".into()),
             references: vec!["<a@x>".into(), "<b@x>".into()],
             draft: None,
+            expects: false,
         };
         let b = build(&account(), &out).unwrap();
         let t = text(&b);
@@ -291,11 +320,25 @@ mod tests {
         assert!(build(&account(), &Outgoing { to: vec!["bob@example.com\r\nBcc: eve@example.com".into()], ..Default::default() }).is_err());
     }
 
+    #[test]
+    fn test_drafts_keep_what_is_unfinished() {
+        let out = Outgoing { to: vec!["bob@example.com".into(), "Car".into()], subject: "Halb".into(), body: "Eins\n\n\nzwei".into(), in_reply_to: Some("a@x".into()), ..Default::default() };
+        let d = crate::mail::parse::parse_draft(&compose(&account(), &out, true).unwrap().raw);
+        assert_eq!(d.to, ["bob@example.com", "Car"]);
+        assert_eq!((d.subject.as_str(), d.body.trim_end()), ("Halb", "Eins\n\n\nzwei"));
+        assert_eq!(d.in_reply_to.as_deref(), Some("a@x"));
+        assert!(!d.richer);
+        // Nothing but text yet.
+        assert!(compose(&account(), &Outgoing { body: "x".into(), ..Default::default() }, true).is_ok());
+        let html = b"To: a@b.de\r\nSubject: x\r\nContent-Type: text/html\r\n\r\n<b>fett</b>";
+        assert!(crate::mail::parse::parse_draft(html).richer);
+    }
+
     #[tokio::test]
     async fn test_a_cancelled_job_never_leaves() {
         // Undo wins even if the wait is over at the same moment: the job is gone, so nothing is sent.
         let outbox = Outbox::default();
-        let mail = Prepared { built: build(&local_account(), &Outgoing { to: vec!["a@b.de".into()], ..Default::default() }).unwrap(), drafts: "Drafts".into(), cancel: Default::default() };
+        let mail = Prepared { built: build(&local_account(), &Outgoing { to: vec!["a@b.de".into()], ..Default::default() }).unwrap(), expects: false, drafts: "Drafts".into(), cancel: Default::default() };
         outbox.jobs.lock().await.insert("j".into(), mail.cancel.clone());
         assert!(outbox.cancel("j").await);
         let states = std::sync::Mutex::new(vec![]);
@@ -368,7 +411,7 @@ mod tests {
 
         // Sent: SMTP got it, a copy is in Sent, the draft is gone.
         // Written on the cancelled draft, which it replaces.
-        let out = Outgoing { draft: Some(waiting.message_id().into()), ..out };
+        let out = Outgoing { draft: Some(waiting.message_id().into()), expects: true, ..out };
         let mail = outbox.prepare(&commands, &account, &out, "j2").await.unwrap();
         let id = mail.message_id().to_string();
         assert!(!commands.has_message_id(&account, &drafts, waiting.message_id()).await.unwrap(), "old draft replaced");
@@ -380,5 +423,20 @@ mod tests {
         let sent = commands.role_folder(&account, "sent").await.unwrap();
         assert!(commands.has_message_id(&account, &sent, &id).await.unwrap(), "copy in Sent");
         assert!(!commands.has_message_id(&account, &drafts, &id).await.unwrap(), "draft removed");
+        // The expected answer is the star on the copy, and ends with it.
+        let waits = || async { commands.flagged_mails(&account, &sent, 50).await.unwrap().iter().any(|m| m.subject == subject && m.in_reply_to.as_deref() == Some("orig@example.com")) };
+        assert!(waits().await, "copy has the star");
+        commands.flag_message_id(&account, &sent, &id, false).await.unwrap();
+        assert!(!waits().await);
+        // An unfinished draft without a recipient is saved and replaced by the next version.
+        let first = save_draft(&commands, &account, &Outgoing { body: "a".into(), ..Default::default() }).await.unwrap();
+        let second = save_draft(&commands, &account, &Outgoing { body: "b".into(), draft: Some(first.clone()), ..Default::default() }).await.unwrap();
+        assert!(!commands.has_message_id(&account, &drafts, &first).await.unwrap());
+        assert!(commands.has_message_id(&account, &drafts, &second).await.unwrap());
+        // It can be read again to write on, and discarded.
+        let raw = commands.content_by_message_id(&account, vec![drafts.clone()], &second).await.unwrap().raw;
+        assert_eq!(crate::mail::parse::parse_draft(&raw).body.trim_end(), "b");
+        commands.remove_message_id(&account, &drafts, &second).await.unwrap();
+        assert!(!commands.has_message_id(&account, &drafts, &second).await.unwrap());
     }
 }
