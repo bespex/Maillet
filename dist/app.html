@@ -2041,7 +2041,8 @@ function openCompose(c) {
   const finish = C.mode === 'reply' && C.from && !C.from.folder;
   el.innerHTML = `<div class="rd-top"><button class="ib" data-act="cpBack" title="${t('compose.back')}">${ic('back')}</button>
       <span class="cp-title">${t('compose.title_' + C.mode)}</span>
-      <button class="ib" data-act="cpMore" title="${t('card.more')}">${ic('more')}</button></div>
+      <button class="ab sm" data-act="cpDiscard" title="${t('compose.discard_tip')}">${ic('trash', 'sm')}${t('compose.discard')}</button>
+      <button class="ab sm" data-act="cpKeep" title="${t('compose.keep_tip')}">${ic('file', 'sm')}${t('compose.keep')}</button></div>
     <div class="cp-line"><label for="cpTo">${t('compose.to')}</label><input id="cpTo" spellcheck="false" autocomplete="off"><button class="link" id="cpCcBtn" data-act="cpCc">${t('compose.cc')}</button></div>
     <div class="cp-line" id="cpCcLine"><label for="cpCc">${t('compose.cc')}</label><input id="cpCc" spellcheck="false" autocomplete="off"></div>
     <div class="cp-line"><label for="cpSubject">${t('compose.subject')}</label><input id="cpSubject" autocomplete="off"></div>
@@ -2119,6 +2120,16 @@ async function leaveCompose() {
     toast(t('compose.not_saved', { e: String(e) }), true);
     return false;
   }
+}
+// „In Entwürfe merken“: wie Zurück, aber ausdrücklich. Auch eine noch unveränderte Antwort kommt zu den
+// Entwürfen; was schon unverändert dort liegt, wird nicht doppelt gesichert.
+async function keepCompose() {
+  if (!C || C.busy) return;
+  const c = collect();
+  if (!c.to.length && !c.cc.length && !c.subject.trim() && !c.body.trim()) { toast(t('compose.nothing'), true); $('#cpBody').focus(); return; }
+  const there = !C.dirty && (C.draft || C.richer);
+  if (!there) C.dirty = true;
+  if (await leaveCompose() && there) toast(t('compose.saved'));
 }
 async function discardCompose() {
   const c = C;
@@ -2207,7 +2218,8 @@ document.addEventListener('click', e => {
     case 'cpCc': showCc(true); $('#cpCc').focus(); break;
     case 'cpExpect': C.expects = !C.expects; composeChips(); break;
     case 'cpFrom': composeMenu(el, sendable().map(a => [a.id, `${esc(a.label)} <small>${esc(addrOf(a))}</small>`, a.id === C.acc]), v => { C.acc = v; C.dirty = true; composeChips(); }); break;
-    case 'cpMore': composeMenu(el, [['discard', `${ic('trash', 'sm')}${esc(t('compose.discard'))}`]], discardCompose); break;
+    case 'cpDiscard': discardCompose(); break;
+    case 'cpKeep': keepCompose(); break;
     case 'cpSend': sendCompose(false); break;
     case 'cpSendDone': sendCompose(true); break;
     case 'open': openMail(id); break;

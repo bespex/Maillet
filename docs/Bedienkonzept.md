@@ -151,7 +151,7 @@ Alle Bearbeitung läuft über dieselben Aktionen. Sie sind überall gleich benan
 | `R` | **Antworten** | Öffnet die Antwort; liegt schon ein Entwurf bereit, geht es dort weiter. |
 | `W` | **Weiterleiten** | Öffnet eine neue Mail mit dem zitierten Text (ohne Anhänge). |
 | `Strg+F` | **Suchen** | Öffnet und schließt die Suche. |
-| `Strg+N` | **Neue Mail** | Beim Schreiben: `Esc` sichert den Entwurf und führt zurück, `Strg+Enter` löst die Hauptaktion aus. |
+| `Strg+N` | **Neue Mail** | Beim Schreiben: `Esc` oder „In Entwürfe merken“ sichert den Entwurf und führt zurück, `Strg+Enter` löst die Hauptaktion aus. |
 | `Z` / `Strg+Z` | **Rückgängig** | Nimmt die letzte Aktion zurück, auch eine gesendete Mail, solange die Wartezeit läuft (Einstellungen → Actions). |
 
 Dazu: `Strg+1` bis `Strg+3` und `Strg+Tab` wechseln die Reiter, die Pfeiltasten bewegen den Fokus zwischen Karten, `Enter` öffnet, `Esc` schließt die oberste Ebene. Die Rücktaste drückt das sichtbare Zurück-Symbol (Mail-Ansicht, Ordner, Schreiben); ohne Symbol tut sie nichts, in Textfeldern löscht sie wie gewohnt.
