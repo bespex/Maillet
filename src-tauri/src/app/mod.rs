@@ -39,8 +39,6 @@ pub struct AppState {
     notifications: Arc<std::sync::atomic::AtomicBool>,
     /// Tray counts only mails from people.
     tray_people_only: Arc<std::sync::atomic::AtomicBool>,
-    /// Open tasks for the tray dot: 0 none, 1 open, 2 at least one in progress.
-    task_level: Arc<std::sync::atomic::AtomicU8>,
     /// The user's person/bulk corrections per sender.
     kinds: Arc<crate::mail::classify::SenderKinds>,
 }
@@ -60,8 +58,8 @@ fn err(e: anyhow::Error) -> String {
 
 #[tauri::command]
 fn list_mails(state: State<AppState>, statuses: State<status::StatusStore>) -> serde_json::Value {
-    let Snapshot { accounts, mails, pinned } = state.store.snapshot();
-    serde_json::json!({ "accounts": accounts, "mails": mails, "pinned": pinned, "status": statuses.all() })
+    let Snapshot { accounts, mails, kept } = state.store.snapshot();
+    serde_json::json!({ "accounts": accounts, "mails": mails, "kept": kept, "status": statuses.all() })
 }
 
 /// Account and UID of a mail id (`account:uidvalidity:uid`).
@@ -118,14 +116,10 @@ async fn account_by_id(state: &AppState, id: &str) -> Result<AccountConfig, Stri
     config::accounts_with_passwords_in(&state.config).await.map_err(err)?.into_iter().find(|a| a.id == id).ok_or_else(|| "Account not found".into())
 }
 
-/// The account's task folder; `create` makes it on first use.
-async fn task_folder(state: &AppState, account: &AccountConfig, create: bool) -> Result<String, String> {
-    state.commands.resolve_folder(account, TASK_FOLDER, create).await.map_err(err)?.ok_or_else(|| "No task folder on this account".into())
-}
-
 /// Task states and their folders: open = the task folder itself, the others
 /// are subfolders (custom IMAP keywords are not supported by every server).
-const STATES: [(&str, Option<&str>, usize); 3] = [("open", None, 200), ("progress", Some("In Progress"), 200), ("done", Some("Done"), 30)];
+/// Only open and in progress are shown (under "Kept"); the old "Done" folder is no longer read.
+const STATES: [(&str, Option<&str>, usize); 2] = [("open", None, 200), ("progress", Some("In Progress"), 200)];
 
 /// Folder of a task state; `None` if it does not exist and `create` is off.
 async fn state_folder(state: &AppState, account: &AccountConfig, status: &str, create: bool) -> Result<Option<String>, String> {
@@ -137,32 +131,14 @@ async fn state_folder(state: &AppState, account: &AccountConfig, status: &str, c
     }
 }
 
-/// Pins (star on the server) or unpins a mail.
+/// Keeps (star on the server, `\Flagged`) or unkeeps a mail. The mail stays in the inbox.
 #[tauri::command]
-async fn set_pinned(state: State<'_, AppState>, id: String, pinned: bool) -> Result<(), String> {
+async fn set_kept(state: State<'_, AppState>, id: String, kept: bool) -> Result<(), String> {
     let (account, uid) = locate(&state, &id).await?;
-    state.commands.set_flagged(&account, uid, pinned).await.map_err(err)?;
+    state.commands.set_flagged(&account, uid, kept).await.map_err(err)?;
+    state.store.set_kept(&account.id, uid, kept);
     state.check_now.notify_waiters();
     Ok(())
-}
-
-/// A task is a mail in the server's task folder, found again by Message-ID.
-#[derive(serde::Serialize)]
-struct TaskRef {
-    account_id: String,
-    message_id: Option<String>,
-}
-
-/// Moves a mail from the inbox into the task folder (state "open").
-#[tauri::command]
-async fn make_task(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<TaskRef, String> {
-    let message_id = state.store.find(&id).and_then(|m| m.message_id);
-    let (account, uid) = locate(&state, &id).await?;
-    let folder = task_folder(&state, &account, true).await?;
-    state.commands.move_to_folder(&account, uid, &folder).await.map_err(err)?;
-    state.store.remove(&account.id, uid);
-    let _ = app.emit("tasks-changed", ());
-    Ok(TaskRef { account_id: account.id, message_id })
 }
 
 fn categories(cfg: &config::AppConfig) -> Vec<config::Category> {
@@ -174,25 +150,28 @@ struct Filed {
     account_id: String,
     message_id: Option<String>,
     folder: String,
+    /// The mail was kept (starred): undo gives the star back.
+    kept: bool,
 }
 
 /// Files a mail in the folder of a category (created on first use).
 #[tauri::command]
 async fn file_mail(state: State<'_, AppState>, id: String, category: String) -> Result<Filed, String> {
     let cat = categories(&*state.config.lock().await).into_iter().find(|c| c.id == category).ok_or("Unknown category")?;
-    let message_id = state.store.find(&id).and_then(|m| m.message_id);
+    let found = state.store.find(&id);
+    let (message_id, kept) = (found.as_ref().and_then(|m| m.message_id.clone()), found.is_some_and(|m| m.flagged));
     let (account, uid) = locate(&state, &id).await?;
     let folder = state.commands.resolve_folder(&account, &cat.folder, true).await.map_err(err)?.ok_or("Folder could not be created")?;
     state.commands.move_to_folder(&account, uid, &folder).await.map_err(err)?;
     state.store.remove(&account.id, uid);
-    Ok(Filed { account_id: account.id, message_id, folder })
+    Ok(Filed { account_id: account.id, message_id, folder, kept })
 }
 
 /// Undo of [`file_mail`]: back to the inbox.
 #[tauri::command]
-async fn unfile_mail(state: State<'_, AppState>, account_id: String, message_id: String, folder: String) -> Result<(), String> {
+async fn unfile_mail(state: State<'_, AppState>, account_id: String, message_id: String, folder: String, kept: Option<bool>) -> Result<(), String> {
     let account = account_by_id(&state, &account_id).await?;
-    state.commands.move_found(&account, &[folder], &message_id, Some(&account.mailbox)).await.map_err(err)?;
+    state.commands.move_found(&account, &[folder], &message_id, Some(&account.mailbox), kept.unwrap_or(false)).await.map_err(err)?;
     state.check_now.notify_waiters();
     Ok(())
 }
@@ -235,12 +214,13 @@ async fn list_folders(state: State<'_, AppState>) -> Result<Vec<String>, String>
 /// Moves a mail to the trash (by its window id).
 #[tauri::command]
 async fn trash_mail(state: State<'_, AppState>, id: String) -> Result<Archived, String> {
-    let message_id = state.store.find(&id).and_then(|m| m.message_id);
+    let found = state.store.find(&id);
+    let (message_id, kept) = (found.as_ref().and_then(|m| m.message_id.clone()), found.is_some_and(|m| m.flagged));
     let (account, uid) = locate(&state, &id).await?;
     let folder = state.commands.delete(&account, uid).await.map_err(err)?;
     state.store.remove(&account.id, uid);
     // Undone like an archived mail: found in the trash by its Message-ID.
-    Ok(Archived { account_id: account.id, folder, message_id })
+    Ok(Archived { account_id: account.id, folder, message_id, kept })
 }
 
 #[tauri::command]
@@ -333,7 +313,7 @@ async fn move_task(app: AppHandle, state: State<'_, AppState>, account_id: Strin
     if !sources.contains(&account.mailbox) {
         sources.push(account.mailbox.clone());
     }
-    let moved = state.commands.move_found(&account, &sources, &message_id, target.as_deref()).await.map_err(err)?;
+    let moved = state.commands.move_found(&account, &sources, &message_id, target.as_deref(), false).await.map_err(err)?;
     if to == "inbox" {
         state.check_now.notify_waiters();
     }
@@ -458,7 +438,7 @@ fn get_app_status(app: AppHandle, state: State<AppState>, statuses: State<status
         "notifications": state.notifications.load(std::sync::atomic::Ordering::Relaxed),
         "tray_people_only": state.tray_people_only.load(std::sync::atomic::Ordering::Relaxed),
         "inbox_days": cfg.inbox_days.unwrap_or(INBOX_DAYS),
-        "actions": cfg.actions.clone().unwrap_or_else(|| config::DEFAULT_ACTIONS.map(String::from).to_vec()),
+        "actions": cfg.actions.clone().map(config::clean_actions).unwrap_or_else(|| config::DEFAULT_ACTIONS.map(String::from).to_vec()),
         "all_actions": config::ALL_ACTIONS,
         "categories": categories(&cfg),
         "mark_read_on_open": cfg.mark_read_on_open.unwrap_or(true),
@@ -566,6 +546,9 @@ struct Archived {
     account_id: String,
     folder: String,
     message_id: Option<String>,
+    /// The mail was kept (starred): undo gives the star back.
+    #[serde(default)]
+    kept: bool,
 }
 
 /// Archives several mails (e.g. all bulk mail). Returns what can be undone.
@@ -574,12 +557,13 @@ async fn archive_mails(state: State<'_, AppState>, ids: Vec<String>) -> Result<V
     let mut done = vec![];
     let mut first_error = None;
     for id in ids {
-        let message_id = state.store.find(&id).and_then(|m| m.message_id);
+        let found = state.store.find(&id);
+        let (message_id, kept) = (found.as_ref().and_then(|m| m.message_id.clone()), found.is_some_and(|m| m.flagged));
         let (account, uid) = locate(&state, &id).await?;
         match state.commands.archive(&account, uid).await {
             Ok(folder) => {
                 state.store.remove(&account.id, uid);
-                done.push(Archived { account_id: account.id, folder, message_id });
+                done.push(Archived { account_id: account.id, folder, message_id, kept });
             }
             Err(e) => first_error = first_error.or(Some(err(e))),
         }
@@ -594,16 +578,16 @@ async fn archive_mails(state: State<'_, AppState>, ids: Vec<String>) -> Result<V
 #[tauri::command]
 async fn unarchive_mails(state: State<'_, AppState>, items: Vec<Archived>) -> Result<usize, String> {
     let accounts = config::accounts_with_passwords_in(&state.config).await.map_err(err)?;
-    let mut groups: std::collections::BTreeMap<(String, String), Vec<String>> = Default::default();
+    let mut groups: std::collections::BTreeMap<(String, String, bool), Vec<String>> = Default::default();
     for item in items {
         if let Some(mid) = item.message_id {
-            groups.entry((item.account_id, item.folder)).or_default().push(mid);
+            groups.entry((item.account_id, item.folder, item.kept)).or_default().push(mid);
         }
     }
     let mut moved = 0;
-    for ((account_id, folder), ids) in groups {
+    for ((account_id, folder, kept), ids) in groups {
         let Some(account) = accounts.iter().find(|a| a.id == account_id) else { continue };
-        moved += state.commands.unarchive(account, &folder, &ids).await.map_err(err)?;
+        moved += state.commands.unarchive(account, &folder, &ids, kept).await.map_err(err)?;
     }
     state.check_now.notify_waiters();
     Ok(moved)
@@ -1066,58 +1050,10 @@ fn tray_tooltip(app: &AppHandle) -> String {
         let parts: Vec<String> = snap.accounts.iter().filter(|a| a.unread_total > 0).map(|a| format!("{} {}", a.account, a.unread_total)).collect();
         text += &format!(" ({})", parts.join(", "));
     }
-    match state.task_level.load(std::sync::atomic::Ordering::Relaxed) {
-        1 => text += &t("tip.tasks_open", &[]),
-        2 => text += &t("tip.tasks_progress", &[]),
-        _ => {}
-    }
     if errors > 0 {
         text += &t("tip.problems", &[("n", &errors.to_string())]);
     }
     text
-}
-
-/// 0 = no open tasks, 1 = open tasks, 2 = at least one in progress. Only asks
-/// the servers whether a task folder holds any mail, not how many.
-async fn task_level(app: &AppHandle) -> u8 {
-    let state = app.state::<AppState>();
-    let Ok(accounts) = config::accounts_with_passwords_in(&state.config).await else { return 0 };
-    let mut level = 0;
-    for account in accounts.into_iter().filter(|a| !a.server.is_empty() && !a.pass.is_empty()) {
-        for (status, rank) in [("progress", 2u8), ("open", 1)] {
-            if rank <= level {
-                continue;
-            }
-            let Ok(Some(folder)) = state_folder(&state, &account, status, false).await else { continue };
-            if state.commands.folder_mails(&account, &folder, 1).await.is_ok_and(|m| !m.is_empty()) {
-                level = rank;
-            }
-        }
-    }
-    level
-}
-
-/// Keeps the tray dot for open tasks up to date: after a short start delay, when
-/// the window moves or creates a task, and every few minutes for changes made
-/// in another mail client.
-fn spawn_task_listener(app: AppHandle, tray: Option<tray::TrayHandle>) {
-    use tauri::Listener;
-    let Some(tray) = tray else { return };
-    let changed = Arc::new(Notify::new());
-    let n = changed.clone();
-    app.listen("tasks-changed", move |_| n.notify_one());
-    async_runtime::spawn(async move {
-        tokio::time::sleep(Duration::from_secs(15)).await;
-        loop {
-            let level = task_level(&app).await;
-            app.state::<AppState>().task_level.store(level, std::sync::atomic::Ordering::Relaxed);
-            tray::update_tasks(&tray, level, tray_tooltip(&app)).await;
-            tokio::select! {
-                _ = changed.notified() => {}
-                _ = tokio::time::sleep(Duration::from_secs(300)) => {}
-            }
-        }
-    });
 }
 
 /// Keeps tray and window in step with the mail store.
@@ -1155,7 +1091,6 @@ pub fn run() {
     let (rules, _) = watch::channel(config.rules.clone());
     let notifications = Arc::new(std::sync::atomic::AtomicBool::new(config.notifications.unwrap_or(true)));
     let tray_people_only = Arc::new(std::sync::atomic::AtomicBool::new(config.tray_people_only.unwrap_or(false)));
-    let task_level = Arc::new(std::sync::atomic::AtomicU8::new(0));
     let kinds = Arc::new(crate::mail::classify::SenderKinds::new(config::sender_kinds(&config)));
     let state = AppState {
         config: Arc::new(Mutex::new(config)),
@@ -1167,7 +1102,6 @@ pub fn run() {
         pipeline: OnceLock::new(),
         notifications,
         tray_people_only,
-        task_level,
         kinds,
     };
 
@@ -1186,7 +1120,7 @@ pub fn run() {
         .manage(windows::MainWindowState::default())
         .manage(attachments::AttachmentCache::default())
         .invoke_handler(tauri::generate_handler![
-            list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, set_tray_people_only, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_pinned, make_task, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, list_account_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
+            list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, set_tray_people_only, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, list_account_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
             get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, restart_imap,
             get_status, get_log, clear_log,
             get_rules, save_rule, delete_rule, move_rule, export_rules, preview_import, apply_import, test_rule, suggest_code_rule, test_rule_on_mail,
@@ -1222,7 +1156,6 @@ pub fn run() {
                 if tray.is_none() {
                     tray::no_tray_fallback(&handle);
                 }
-                spawn_task_listener(handle.clone(), tray.clone());
                 spawn_store_listener(handle.clone(), tray);
                 spawn_watchers(&handle, accounts).await;
                 wait_for_keyring(handle).await;

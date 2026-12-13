@@ -545,23 +545,29 @@ pub fn set_inbox_days(config: &SharedConfig, days: u32) -> Result<()> {
 }
 
 /// Every action a mail can offer. Exits (the mail leaves the inbox):
-/// archive, task, file, delete. Marks (it stays): pin, read, noise.
-pub const ALL_ACTIONS: [&str; 7] = ["archive", "task", "file", "delete", "pin", "read", "noise"];
-/// Offered when nothing is configured: all but delete.
+/// archive, file, delete. Marks (it stays): keep, read, noise.
+pub const ALL_ACTIONS: [&str; 6] = ["archive", "keep", "file", "delete", "read", "noise"];
+/// Offered when nothing is configured: all but delete and read.
 /// No "read" by default: the inbox is a transit station, a mail leaves it instead of being
 /// marked read ("read" can still be switched on in the settings).
-pub const DEFAULT_ACTIONS: [&str; 5] = ["archive", "task", "file", "pin", "noise"];
+pub const DEFAULT_ACTIONS: [&str; 4] = ["archive", "keep", "file", "noise"];
 
-/// Keeps the user's order, drops unknown names and duplicates.
-pub fn set_actions(config: &SharedConfig, actions: Vec<String>) -> Result<()> {
-    let mut cfg = config.blocking_lock();
+/// Keeps the user's order, drops unknown names and duplicates. Older settings are carried over:
+/// "task" (made a task) is now "keep", "pin" is gone (keeping replaces it).
+pub fn clean_actions(actions: Vec<String>) -> Vec<String> {
     let mut clean: Vec<String> = vec![];
     for a in actions {
+        let a = if a == "task" { "keep".to_string() } else { a };
         if ALL_ACTIONS.contains(&a.as_str()) && !clean.contains(&a) {
             clean.push(a);
         }
     }
-    cfg.actions = Some(clean);
+    clean
+}
+
+pub fn set_actions(config: &SharedConfig, actions: Vec<String>) -> Result<()> {
+    let mut cfg = config.blocking_lock();
+    cfg.actions = Some(clean_actions(actions));
     save_config(&cfg)
 }
 
@@ -716,6 +722,13 @@ pub fn with_stored_password(mut account: AccountConfig) -> Result<AccountConfig>
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn test_old_actions_are_carried_over() {
+        let old = ["archive", "task", "file", "pin", "noise", "read"].map(String::from).to_vec();
+        assert_eq!(clean_actions(old), ["archive", "keep", "file", "noise", "read"]);
+        assert_eq!(clean_actions(vec!["keep".into(), "task".into(), "x".into()]), ["keep"]);
+    }
+
     use super::*;
 
     fn temp_dir(name: &str) -> std::path::PathBuf {

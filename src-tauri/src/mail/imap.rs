@@ -30,8 +30,8 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 /// Unread mails shown per account; the count still covers all of them.
 const LIST_LIMIT: usize = 200;
-/// Pinned (flagged) mails shown per account.
-const PIN_LIMIT: usize = 50;
+/// Kept (flagged) mails shown per account.
+const KEPT_LIMIT: usize = 50;
 /// Bytes of the body fetched for the preview.
 const PREVIEW_BYTES: u32 = 8192;
 /// UIDs per FETCH command.
@@ -216,7 +216,7 @@ async fn sync(session: &mut Session, w: &Watch, uid_validity: u32) -> Result<()>
     let mut flagged: Vec<u32> = with_timeout(session.uid_search("FLAGGED NOT DELETED")).await.context("SEARCH FLAGGED failed")?.into_iter().collect();
     flagged.sort_unstable();
     let flagged_set: HashSet<u32> = flagged.iter().copied().collect();
-    let pinned: Vec<u32> = flagged.iter().rev().take(PIN_LIMIT).copied().collect();
+    let kept: Vec<u32> = flagged.iter().rev().take(KEPT_LIMIT).copied().collect();
 
     // New since the last check, read or not: another client may already
     // have marked a code mail as read.
@@ -231,7 +231,7 @@ async fn sync(session: &mut Session, w: &Watch, uid_validity: u32) -> Result<()>
     fresh.sort_unstable();
 
     let known = w.store.known(&account.id);
-    let to_fetch: Vec<u32> = shown.iter().chain(fresh.iter()).chain(pinned.iter()).copied().filter(|uid| !known.contains_key(uid)).collect::<HashSet<_>>().into_iter().collect();
+    let to_fetch: Vec<u32> = shown.iter().chain(fresh.iter()).chain(kept.iter()).copied().filter(|uid| !known.contains_key(uid)).collect::<HashSet<_>>().into_iter().collect();
     let mut fetched = fetch_summaries(session, &to_fetch, &origin).await?;
     for mail in fetched.values_mut() {
         if let Some(bulk) = mail.from_addr.as_deref().and_then(|a| w.kinds.get(a)) {
@@ -246,7 +246,7 @@ async fn sync(session: &mut Session, w: &Watch, uid_validity: u32) -> Result<()>
         w.last_uid.store(*uid, Ordering::Relaxed);
     }
 
-    // Known mails keep their findings, but read and pinned may have changed elsewhere.
+    // Known mails keep their findings, but read and kept may have changed elsewhere.
     let pick = |uid: &u32| {
         known.get(uid).or_else(|| fetched.get(uid)).cloned().map(|mut m| {
             m.seen = !unseen.contains(uid);
@@ -255,8 +255,8 @@ async fn sync(session: &mut Session, w: &Watch, uid_validity: u32) -> Result<()>
         })
     };
     let mails: Vec<MailSummary> = shown.iter().filter_map(pick).collect();
-    let pinned_mails: Vec<MailSummary> = pinned.iter().filter_map(pick).collect();
-    w.store.set_account(&account.id, &account.label, total, inbox_total, mails, pinned_mails);
+    let kept_mails: Vec<MailSummary> = kept.iter().filter_map(pick).collect();
+    w.store.set_account(&account.id, &account.label, total, inbox_total, mails, kept_mails);
 
     let message = crate::base::i18n::t("acc.connected", &[("n", &inbox_total.to_string()), ("u", &total.to_string())]);
     status::set(&w.app, &account.id, "ok", message);
@@ -370,12 +370,13 @@ impl Commands {
     /// Marks the mail as read and moves it to the archive folder. Returns the folder.
     pub async fn archive(&self, account: &AccountConfig, uid: u32) -> Result<String> {
         if account.is_graph() {
+            let _ = super::graph::shared().set_flagged(account, uid, false).await;
             return super::graph::shared().archive(account, uid).await;
         }
         self.run(account, Archive(uid, account.mailbox.clone(), account.archive_folder.clone())).await
     }
 
-    /// Pins (`\Flagged`, the star in most mail clients) or unpins a mail.
+    /// Keeps (`\Flagged`, the star in most mail clients) or unkeeps a mail.
     pub async fn set_flagged(&self, account: &AccountConfig, uid: u32, flagged: bool) -> Result<()> {
         if account.is_graph() {
             return super::graph::shared().set_flagged(account, uid, flagged).await;
@@ -436,6 +437,7 @@ impl Commands {
     /// Moves a mail of the watched mailbox to `folder`, creating the folder if needed.
     pub async fn move_to_folder(&self, account: &AccountConfig, uid: u32, folder: &str) -> Result<()> {
         if account.is_graph() {
+            let _ = super::graph::shared().set_flagged(account, uid, false).await;
             return super::graph::shared().move_to_folder(account, uid, folder).await;
         }
         self.run(account, MoveUid { uid, folder: folder.to_string() }).await
@@ -461,17 +463,17 @@ impl Commands {
     /// Returns the target folder.
     #[cfg_attr(not(test), allow(dead_code))]
     pub async fn move_by_message_id(&self, account: &AccountConfig, from: &str, message_id: &str, to: Option<&str>) -> Result<String> {
-        self.move_found(account, &[from.to_string()], message_id, to).await
+        self.move_found(account, &[from.to_string()], message_id, to, false).await
     }
 
     /// Like [`Self::move_by_message_id`], but looks for the mail in several
     /// folders in order – a server may report a move with delay, so the mail
     /// may not be where the window last saw it. Already in the target: done.
-    pub async fn move_found(&self, account: &AccountConfig, from: &[String], message_id: &str, to: Option<&str>) -> Result<String> {
+    pub async fn move_found(&self, account: &AccountConfig, from: &[String], message_id: &str, to: Option<&str>, keep: bool) -> Result<String> {
         if account.is_graph() {
             return super::graph::shared().move_found(account, message_id, to).await;
         }
-        self.run(account, MoveById { from: from.to_vec(), message_id: message_id.to_string(), to: to.map(str::to_string), mailbox: account.mailbox.clone(), archive_folder: account.archive_folder.clone() }).await
+        self.run(account, MoveById { from: from.to_vec(), message_id: message_id.to_string(), to: to.map(str::to_string), mailbox: account.mailbox.clone(), archive_folder: account.archive_folder.clone(), keep }).await
     }
 
     /// Opens the command connection ahead of time, or keeps it alive with a
@@ -485,17 +487,18 @@ impl Commands {
 
     /// Moves archived mails (found by Message-ID) back to the watched mailbox
     /// as unread. Returns how many were found and moved.
-    pub async fn unarchive(&self, account: &AccountConfig, folder: &str, message_ids: &[String]) -> Result<usize> {
+    pub async fn unarchive(&self, account: &AccountConfig, folder: &str, message_ids: &[String], keep: bool) -> Result<usize> {
         if account.is_graph() {
             return super::graph::shared().unarchive(account, message_ids).await;
         }
-        self.run(account, Unarchive { folder: folder.to_string(), message_ids: message_ids.to_vec(), mailbox: account.mailbox.clone() }).await
+        self.run(account, Unarchive { folder: folder.to_string(), message_ids: message_ids.to_vec(), mailbox: account.mailbox.clone(), keep }).await
     }
 
     /// Moves the mail to the trash (created as `Trash` if the server has none). Returns the folder,
     /// so the move can be undone.
     pub async fn delete(&self, account: &AccountConfig, uid: u32) -> Result<String> {
         if account.is_graph() {
+            let _ = super::graph::shared().set_flagged(account, uid, false).await;
             return super::graph::shared().delete(account, uid).await;
         }
         self.run(account, Delete(uid, account.mailbox.clone())).await
@@ -581,6 +584,8 @@ impl AsyncOp<String> for Archive {
     async fn call(&self, s: &mut Session) -> Result<String> {
         let folder = archive_folder(s, &self.1, &self.2).await?;
         SetSeen(self.0, true).call(s).await?;
+        // Dealt with: the star ("kept") ends.
+        SetFlag(self.0, "\\Flagged", false).call(s).await?;
         move_to(s, self.0, &folder).await?;
         Ok(folder)
     }
@@ -607,6 +612,7 @@ impl AsyncOp<()> for MoveUid {
     async fn call(&self, s: &mut Session) -> Result<()> {
         // A mail that leaves the inbox has been dealt with: read.
         SetSeen(self.uid, true).call(s).await?;
+        SetFlag(self.uid, "\\Flagged", false).call(s).await?;
         move_to(s, self.uid, &self.folder).await
     }
 }
@@ -765,6 +771,8 @@ struct MoveById {
     to: Option<String>,
     mailbox: String,
     archive_folder: String,
+    /// Back in the inbox as a kept mail (undo of "done" for a kept mail).
+    keep: bool,
 }
 impl AsyncOp<String> for MoveById {
     async fn call(&self, s: &mut Session) -> Result<String> {
@@ -787,6 +795,8 @@ impl AsyncOp<String> for MoveById {
                 }
                 // Out of the inbox it has been dealt with: read. Back in the inbox it is open again: unread.
                 SetSeen(uid, target != self.mailbox).call(s).await?;
+                // Leaving the inbox ends the star; coming back, an undone "kept" gets it again.
+                SetFlag(uid, "\\Flagged", target == self.mailbox && self.keep).call(s).await?;
                 return move_to(s, uid, &target).await;
             }
             // Not in any source: maybe it already reached the target.
@@ -843,6 +853,8 @@ struct Unarchive {
     folder: String,
     message_ids: Vec<String>,
     mailbox: String,
+    /// The mails were kept before: they get the star back.
+    keep: bool,
 }
 impl AsyncOp<usize> for Unarchive {
     async fn call(&self, s: &mut Session) -> Result<usize> {
@@ -854,6 +866,9 @@ impl AsyncOp<usize> for Unarchive {
                 let uids = with_timeout(s.uid_search(format!("HEADER Message-ID \"{id}\""))).await?;
                 for uid in uids {
                     SetSeen(uid, false).call(s).await?;
+                    if self.keep {
+                        SetFlag(uid, "\\Flagged", true).call(s).await?;
+                    }
                     move_to(s, uid, &self.mailbox).await?;
                     moved += 1;
                 }
@@ -880,6 +895,7 @@ impl AsyncOp<String> for Delete {
         };
         // Deleted mails count as dealt with: read.
         SetSeen(self.0, true).call(s).await?;
+        SetFlag(self.0, "\\Flagged", false).call(s).await?;
         move_to(s, self.0, &trash).await?;
         Ok(trash)
     }
@@ -949,7 +965,7 @@ mod tests {
 
         // Undo: found again by Message-ID, back in the inbox and unread.
         let mid = jana.message_id.clone().expect("seed mail has a Message-ID");
-        assert_eq!(cmds.unarchive(&account, "Archive", &[mid]).await.unwrap(), 1);
+        assert_eq!(cmds.unarchive(&account, "Archive", &[mid], false).await.unwrap(), 1);
         s.noop().await.unwrap();
         let unseen_now = s.uid_search("UNSEEN").await.unwrap();
         let jana_back = s.uid_search("FROM \"jana.wolff@firma.example\"").await.unwrap();
@@ -967,7 +983,7 @@ mod tests {
         assert!(s.uid_search("UNSEEN").await.unwrap().is_empty(), "deleted mails are read");
         // Deleting can be undone like archiving.
         let tom_mid = tom.message_id.clone().expect("seed mail has a Message-ID");
-        assert_eq!(cmds.unarchive(&account, "Trash", &[tom_mid]).await.unwrap(), 1);
+        assert_eq!(cmds.unarchive(&account, "Trash", &[tom_mid], false).await.unwrap(), 1);
         s.noop().await.unwrap();
         assert!(s.uid_search("ALL").await.unwrap().is_empty());
         s.logout().await.ok();
@@ -1026,10 +1042,10 @@ mod tests {
         assert!(cmds.folder_mails(&account, &folder, 100).await.unwrap().is_empty(), "subfolder mails are not listed with the parent");
         assert_eq!(cmds.folder_mails(&account, &progress, 100).await.unwrap().len(), 1);
         // Stale view: the window thinks the mail is still open (base folder) – found anyway.
-        cmds.move_found(&account, &[folder.clone(), progress.clone()], &mid, Some(&folder)).await.unwrap();
+        cmds.move_found(&account, &[folder.clone(), progress.clone()], &mid, Some(&folder), false).await.unwrap();
         assert_eq!(cmds.folder_mails(&account, &folder, 100).await.unwrap().len(), 1);
         // Already in the target: success without moving.
-        cmds.move_found(&account, std::slice::from_ref(&progress), &mid, Some(&folder)).await.unwrap();
+        cmds.move_found(&account, std::slice::from_ref(&progress), &mid, Some(&folder), false).await.unwrap();
         let text = cmds.content_by_message_id(&account, vec!["Tasks".into(), "INBOX".into()], &mid).await.unwrap().text;
         assert!(text.contains("drei Rückfragen"));
 
@@ -1049,6 +1065,18 @@ mod tests {
         assert!(cmds.folder_mails(&account, &progress, 100).await.unwrap()[0].seen, "moved out of the inbox: read");
         // A missing folder lists as empty, not as error.
         assert!(cmds.folder_mails(&account, "GibtEsNicht", 10).await.unwrap().is_empty());
+
+        // Keeping: the star ends when the mail leaves the inbox and comes back with undo.
+        cmds.move_by_message_id(&account, &progress, &mid, Some("INBOX")).await.unwrap();
+        s.noop().await.unwrap();
+        let back = s.uid_search(&mid_search).await.unwrap().into_iter().next().unwrap();
+        cmds.set_flagged(&account, back, true).await.unwrap();
+        let archive = cmds.move_by_message_id(&account, "INBOX", &mid, None).await.unwrap();
+        s.select(&archive).await.unwrap();
+        assert!(s.uid_search(format!("FLAGGED {mid_search}")).await.unwrap().is_empty(), "archived: no star");
+        cmds.move_found(&account, std::slice::from_ref(&archive), &mid, Some("INBOX"), true).await.unwrap();
+        s.select("INBOX").await.unwrap();
+        assert_eq!(s.uid_search(format!("FLAGGED {mid_search}")).await.unwrap().len(), 1, "undone: star back");
         s.logout().await.ok();
     }
 

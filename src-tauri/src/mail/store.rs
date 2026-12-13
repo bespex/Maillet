@@ -20,8 +20,8 @@ pub struct AccountMails {
     pub inbox_total: usize,
     /// The newest mails in the inbox, read or not, newest first.
     pub mails: Vec<MailSummary>,
-    /// Pinned (flagged) mails, read or not, newest first.
-    pub pinned: Vec<MailSummary>,
+    /// Kept (flagged) mails, read or not, newest first.
+    pub kept: Vec<MailSummary>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -37,7 +37,7 @@ pub struct AccountInfo {
 pub struct Snapshot {
     pub accounts: Vec<AccountInfo>,
     pub mails: Vec<MailSummary>,
-    pub pinned: Vec<MailSummary>,
+    pub kept: Vec<MailSummary>,
 }
 
 pub struct MailStore {
@@ -63,10 +63,10 @@ impl MailStore {
 
     /// Replaces the inbox list of an account after a mailbox check. Tells tray and window only if
     /// something changed: most checks (IDLE timeout every few minutes) find the same mails.
-    pub fn set_account(&self, account_id: &str, account: &str, unread_total: usize, inbox_total: usize, mut mails: Vec<MailSummary>, mut pinned: Vec<MailSummary>) {
+    pub fn set_account(&self, account_id: &str, account: &str, unread_total: usize, inbox_total: usize, mut mails: Vec<MailSummary>, mut kept: Vec<MailSummary>) {
         mails.sort_by_key(|m| std::cmp::Reverse(m.uid));
-        pinned.sort_by_key(|m| std::cmp::Reverse(m.uid));
-        let entry = AccountMails { account_id: account_id.into(), account: account.into(), unread_total, inbox_total, mails, pinned };
+        kept.sort_by_key(|m| std::cmp::Reverse(m.uid));
+        let entry = AccountMails { account_id: account_id.into(), account: account.into(), unread_total, inbox_total, mails, kept };
         let before = self.accounts.lock().unwrap().insert(account_id.into(), entry.clone());
         if before.as_ref() != Some(&entry) {
             self.changed();
@@ -79,22 +79,40 @@ impl MailStore {
             .lock()
             .unwrap()
             .get(account_id)
-            .map(|a| a.mails.iter().chain(a.pinned.iter()).map(|m| (m.uid, m.clone())).collect())
+            .map(|a| a.mails.iter().chain(a.kept.iter()).map(|m| (m.uid, m.clone())).collect())
             .unwrap_or_default()
     }
 
     /// Removes a mail that left the inbox (archived, task, filed, deleted) right away – the next
-    /// check confirms it. Also from the pinned ones: they live in the inbox too.
+    /// check confirms it. Also from the kept ones: they live in the inbox too.
     pub fn remove(&self, account_id: &str, uid: u32) {
         let mut accounts = self.accounts.lock().unwrap();
         let Some(acc) = accounts.get_mut(account_id) else { return };
-        let listed = acc.mails.iter().chain(acc.pinned.iter()).find(|m| m.uid == uid).map(|m| m.seen);
+        let listed = acc.mails.iter().chain(acc.kept.iter()).find(|m| m.uid == uid).map(|m| m.seen);
         let Some(seen) = listed else { return };
         acc.mails.retain(|m| m.uid != uid);
-        acc.pinned.retain(|m| m.uid != uid);
+        acc.kept.retain(|m| m.uid != uid);
         acc.inbox_total = acc.inbox_total.saturating_sub(1);
         if !seen {
             acc.unread_total = acc.unread_total.saturating_sub(1);
+        }
+        drop(accounts);
+        self.changed();
+    }
+
+    /// Keeps or unkeeps a mail right away (the star); the next check confirms it.
+    pub fn set_kept(&self, account_id: &str, uid: u32, kept: bool) {
+        let mut accounts = self.accounts.lock().unwrap();
+        let Some(acc) = accounts.get_mut(account_id) else { return };
+        let Some(mut mail) = acc.mails.iter().chain(acc.kept.iter()).find(|m| m.uid == uid).cloned() else { return };
+        mail.flagged = kept;
+        for m in acc.mails.iter_mut().filter(|m| m.uid == uid) {
+            m.flagged = kept;
+        }
+        acc.kept.retain(|m| m.uid != uid);
+        if kept {
+            acc.kept.push(mail);
+            acc.kept.sort_by_key(|m| std::cmp::Reverse(m.uid));
         }
         drop(accounts);
         self.changed();
@@ -104,9 +122,9 @@ impl MailStore {
     pub fn set_seen(&self, account_id: &str, uid: u32, seen: bool) {
         let mut accounts = self.accounts.lock().unwrap();
         let Some(acc) = accounts.get_mut(account_id) else { return };
-        // A pinned mail may be listed twice; it counts once.
+        // A kept mail may be listed twice; it counts once.
         let mut changed = false;
-        for m in acc.mails.iter_mut().chain(acc.pinned.iter_mut()).filter(|m| m.uid == uid && m.seen != seen) {
+        for m in acc.mails.iter_mut().chain(acc.kept.iter_mut()).filter(|m| m.uid == uid && m.seen != seen) {
             m.seen = seen;
             changed = true;
         }
@@ -123,7 +141,7 @@ impl MailStore {
     pub fn reclassify(&self, addr: &str, bulk: bool) {
         let mut accounts = self.accounts.lock().unwrap();
         let mut changed = false;
-        for m in accounts.values_mut().flat_map(|a| a.mails.iter_mut().chain(a.pinned.iter_mut())) {
+        for m in accounts.values_mut().flat_map(|a| a.mails.iter_mut().chain(a.kept.iter_mut())) {
             if m.from_addr.as_deref().is_some_and(|a| a.eq_ignore_ascii_case(addr)) && m.bulk != bulk {
                 m.bulk = bulk;
                 changed = true;
@@ -151,7 +169,7 @@ impl MailStore {
     }
 
     pub fn find(&self, id: &str) -> Option<MailSummary> {
-        self.accounts.lock().unwrap().values().flat_map(|a| a.mails.iter().chain(a.pinned.iter())).find(|m| m.id == id).cloned()
+        self.accounts.lock().unwrap().values().flat_map(|a| a.mails.iter().chain(a.kept.iter())).find(|m| m.id == id).cloned()
     }
 
     pub fn unread_total(&self) -> usize {
@@ -178,9 +196,9 @@ impl MailStore {
         infos.sort_by(|a, b| a.account.cmp(&b.account));
         let mut mails: Vec<MailSummary> = accounts.values().flat_map(|a| a.mails.iter().cloned()).collect();
         mails.sort_by_key(|m| std::cmp::Reverse(m.date.unwrap_or(0)));
-        let mut pinned: Vec<MailSummary> = accounts.values().flat_map(|a| a.pinned.iter().cloned()).collect();
-        pinned.sort_by_key(|m| std::cmp::Reverse(m.date.unwrap_or(0)));
-        Snapshot { accounts: infos, mails, pinned }
+        let mut kept: Vec<MailSummary> = accounts.values().flat_map(|a| a.kept.iter().cloned()).collect();
+        kept.sort_by_key(|m| std::cmp::Reverse(m.date.unwrap_or(0)));
+        Snapshot { accounts: infos, mails, kept }
     }
 }
 
@@ -219,7 +237,7 @@ mod tests {
         store.set_account("a", "Arbeit", 5, 8, vec![mail("a", 1, 100), mail("a", 3, 300)], vec![]);
         assert!(!rx.has_changed().unwrap());
         store.set_account("p", "Privat", 1, 2, vec![mail("p", 9, 200)], vec![mail("p", 4, 50)]);
-        assert_eq!(store.snapshot().pinned.len(), 1);
+        assert_eq!(store.snapshot().kept.len(), 1);
         assert!(store.find("p:1:4").is_some());
         assert!(rx.has_changed().unwrap());
         rx.mark_unchanged();
@@ -242,9 +260,9 @@ mod tests {
         assert!(!rx.has_changed().unwrap());
         assert_eq!(store.known("a").len(), 1);
 
-        // A pinned mail that leaves the inbox leaves the pinned list too.
+        // A kept mail that leaves the inbox leaves the kept list too.
         store.remove("p", 4);
-        assert!(store.snapshot().pinned.is_empty());
+        assert!(store.snapshot().kept.is_empty());
     }
 
     #[test]

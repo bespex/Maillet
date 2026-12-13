@@ -562,7 +562,7 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
   <div class="card">
     <h3 class="card-title" data-t="set.actions.reading">Reading</h3>
     <label class="check"><input type="checkbox" id="mark-read-open" onchange="setMarkReadOnOpen(this.checked)"> <span data-t="set.actions.opening_a_mail_marks">Opening a mail marks it as read</span></label>
-    <div class="hint" style="margin-left:24px" data-t="set.actions.off_a_mail_stays">Off: a mail stays unread – and in the overview – until you mark it as read with the eye or move it on (Done, File, Task).</div>
+    <div class="hint" style="margin-left:24px" data-t="set.actions.off_a_mail_stays">Off: a mail stays unread – and in the overview – until you mark it as read with the eye or move it on (Done, File, Keep).</div>
   </div>
   <div class="card">
     <h3 class="card-title" data-t="set.actions.categories">Categories</h3>
@@ -1803,20 +1803,18 @@ async function pickLanguage(code) {
 // ---- Actions: Schnellaktionen und Kategorien ----
 const ACTION_INFO = {
   get archive() { return [t('set.js.a_done'), t('set.js.a_done_hint'), 'E'] },
-  get task() { return [t('set.js.a_task'), t('set.js.a_task_hint'), 'T'] },
+  get keep() { return [t('set.js.a_keep'), t('set.js.a_keep_hint'), 'K'] },
   get file() { return [t('set.js.a_file'), t('set.js.a_file_hint'), 'F'] },
   get delete() { return [t('set.js.delete'), t('set.js.a_delete_hint'), t('set.js.key_del')] },
-  get pin() { return [t('set.js.a_pin'), t('set.js.a_pin_hint'), 'P'] },
   get read() { return [t('set.js.a_read'), t('set.js.a_read_hint'), 'U'] },
   get noise() { return [t('set.js.a_noise'), t('set.js.a_noise_hint'), 'N'] },
 }
-const EXIT_ACTIONS = ['archive', 'task', 'file', 'delete'], MARK_ACTIONS = ['pin', 'read', 'noise']
+const EXIT_ACTIONS = ['archive', 'file', 'delete'], MARK_ACTIONS = ['keep', 'read', 'noise']
 const ICON = {
   archive: '<path d="m5 12 5 5L20 7"/>',
-  task: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/>',
   file: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   delete: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>',
-  pin: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
+  keep: '<path d="M6 3h12v18l-6-4.5L6 21z"/>',
   read: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   noise: '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>',
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',

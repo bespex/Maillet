@@ -63,7 +63,7 @@
   let mid = 0
   const m = (minutesAgo, account_id, from_name, from_addr, subject, preview, o = {}) => ({
     id: `${account_id}:1:${++mid}`, account_id, account: accName(account_id), uid: mid, from_name, from_addr, subject, preview,
-    date: sec(minutesAgo), has_attachments: !!o.att, seen: !!o.seen, flagged: !!o.pinned, message_id: `<demo-${mid}@example>`,
+    date: sec(minutesAgo), has_attachments: !!o.att, seen: !!o.seen, flagged: !!o.kept, message_id: `<demo-${mid}@example>`,
     bulk: !!o.bulk, findings: o.code ? [{ feature: 'otp', kind: 'code', value: o.code }] : [] })
   const inbox = [
     m(14, 'acc-work', 'Mira Hansen', 'mira.hansen@example-corp.com', 'Offer for the spring campaign – your feedback?', 'Hi Alex, attached is the revised offer. Could you look at the two open points before Friday?', { att: true }),
@@ -73,24 +73,24 @@
     m(190, 'acc-work', 'Product Weekly', 'digest@productweekly.example', 'Five ideas for better onboarding', '', { bulk: true, seen: true }),
     m(260, 'acc-gmail', 'Parcel Service', 'noreply@parcel.example', 'Your parcel arrives tomorrow between 10 and 12', '', { bulk: true }),
   ]
-  const pinned = [m(1500, 'acc-gmail', 'Lena Brandt', 'lena.brandt@example.org', 'Travel booking: Hamburg, 18–20 Nov', '', { pinned: true, seen: true })]
+  const kept = [m(1500, 'acc-gmail', 'Lena Brandt', 'lena.brandt@example.org', 'Travel booking: Hamburg, 18–20 Nov', 'Hotel and train are booked; the invoice follows next week.', { kept: true, seen: true })]
+  inbox.push(kept[0])
   const task = (status, minutesAgo, account_id, name, addr, subject, preview) => ({ status, mail: m(minutesAgo, account_id, name, addr, subject, preview, { seen: true }) })
   const tasks = [
     task('open', 300, 'acc-work', 'Mira Hansen', 'mira.hansen@example-corp.com', 'Contract draft: comments by Friday', 'Please check clauses 4 and 7, legal has added two notes.'),
     task('open', 1500, 'acc-work', 'Facility Team', 'facility@example-corp.com', 'New access card – pick up at reception', 'Your card is ready. Bring your ID.'),
     task('progress', 1600, 'acc-work', 'Sam Okafor', 'sam.okafor@example-corp.com', 'Budget sheet Q1 – numbers for marketing', 'I need the campaign figures to finish the sheet.'),
     task('progress', 4400, 'acc-gmail', 'Lena Brandt', 'lena.brandt@example.org', 'Workshop agenda, second draft', 'Changed the order of the sessions as discussed.'),
-    task('done', 5800, 'acc-gmail', 'Jonas Weber', 'jonas.weber@example.org', 'Train tickets for the Harz weekend', ''),
   ]
   const unread = id => inbox.filter(x => x.account_id === id && !x.seen).length
   const mailData = {
     accounts: accounts.map(a => ({ account_id: a.id, account: a.label, unread_total: unread(a.id), inbox_total: inbox.filter(x => x.account_id === a.id).length })),
-    mails: inbox, pinned, status: statuses.map(s => ({ account_id: s.account_id, state: s.state })),
+    mails: inbox, kept, status: statuses.map(s => ({ account_id: s.account_id, state: s.state })),
   }
   const appStatus = {
     version: '0.7.1', accounts: accounts.map(a => ({ account_id: a.id, account: a.label, state: 'ok', unread: unread(a.id), timestamp: sec(1) })),
     api: { state: 'off', message: '' }, shortcut: { keys: 'Ctrl+Alt+M', error: null },
-    actions: ['archive', 'task', 'file', 'pin', 'noise'], categories: [], window_form: 'popup', inbox_days: 7, mark_read_on_open: true,
+    actions: ['archive', 'keep', 'file', 'noise'], categories: [], window_form: 'popup', inbox_days: 7, mark_read_on_open: true,
   }
 
   const commands = {
@@ -150,7 +150,8 @@
       await openRulePane()
     },
     home: () => {},
-    tasks: () => document.getElementById('navTasks').click(),
+    kept: () => document.getElementById('navKept').click(),
+    tasks: () => document.getElementById('navKept').click(),
     log: async () => {
       go('log')
       await new Promise(r => setTimeout(r, 200))

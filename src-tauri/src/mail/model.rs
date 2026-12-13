@@ -39,7 +39,7 @@ pub struct MailSummary {
     pub has_attachments: bool,
     /// Read (`\Seen`) on the server.
     pub seen: bool,
-    /// Pinned (`\Flagged`) on the server.
+    /// Kept (`\Flagged`) on the server.
     pub flagged: bool,
     /// `Message-ID` header, used to find the mail again after moving it.
     pub message_id: Option<String>,

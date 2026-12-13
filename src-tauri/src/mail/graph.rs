@@ -30,7 +30,7 @@ pub const SCOPES: &str = "offline_access User.Read Mail.ReadWrite";
 /// How often the inbox is checked; "Check now" checks at once.
 const POLL_INTERVAL: Duration = Duration::from_secs(60);
 const LIST_LIMIT: usize = 200;
-const PIN_LIMIT: usize = 50;
+const KEPT_LIMIT: usize = 50;
 /// Newest inbox mails looked at for new arrivals on every check.
 const FRESH_WINDOW: usize = 25;
 const SELECT: &str = "id,subject,from,receivedDateTime,bodyPreview,hasAttachments,isRead,flag,internetMessageId,internetMessageHeaders,parentFolderId";
@@ -522,14 +522,14 @@ impl Graph {
         // Everything in the inbox is listed until it leaves it; read or not only changes the look.
         let inbox = self.list(account, &format!("/me/mailFolders/inbox/messages?$select={SELECT}&$orderby=receivedDateTime desc&$top=100"), LIST_LIMIT).await?;
         let mut mails = self.summaries(account, &inbox).await;
-        let flagged = self.list(account, &format!("/me/mailFolders/inbox/messages?$select={SELECT}&$filter=flag/flagStatus eq 'flagged'&$top={PIN_LIMIT}"), PIN_LIMIT).await?;
-        let mut pinned = self.summaries(account, &flagged).await;
+        let flagged = self.list(account, &format!("/me/mailFolders/inbox/messages?$select={SELECT}&$filter=flag/flagStatus eq 'flagged'&$top={KEPT_LIMIT}"), KEPT_LIMIT).await?;
+        let mut kept = self.summaries(account, &flagged).await;
         let counts = self.get(account, "/me/mailFolders/inbox?$select=unreadItemCount,totalItemCount").await?;
         let count = |key: &str, or: usize| counts.get(key).and_then(Value::as_u64).map_or(or, |n| n as usize);
         let total = count("unreadItemCount", mails.iter().filter(|m| !m.seen).count());
         let inbox_total = count("totalItemCount", mails.len());
 
-        for m in mails.iter_mut().chain(pinned.iter_mut()) {
+        for m in mails.iter_mut().chain(kept.iter_mut()) {
             if let Some(bulk) = m.from_addr.as_deref().and_then(|a| w.kinds.get(a)) {
                 m.bulk = bulk;
             }
@@ -559,8 +559,8 @@ impl Graph {
         }
 
         let known: HashSet<u32> = mails.iter().map(|m| m.uid).collect();
-        pinned.retain(|p| !known.contains(&p.uid) || p.flagged);
-        w.store.set_account(&account.id, &account.label, total, inbox_total, mails, pinned);
+        kept.retain(|p| !known.contains(&p.uid) || p.flagged);
+        w.store.set_account(&account.id, &account.label, total, inbox_total, mails, kept);
         status::set(&w.app, &account.id, "ok", crate::base::i18n::t("acc.connected", &[("n", &inbox_total.to_string()), ("u", &total.to_string())]));
         tracing::debug!("[{}] Graph check in {} ms", account.label, started.elapsed().as_millis());
         Ok(())
