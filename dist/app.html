@@ -921,6 +921,7 @@ const hhmm = ts => ts ? new Date(ts * 1000).toLocaleTimeString(LOCALE(), { hour:
 function accountLine(a) {
   if (a.state === 'ok') return `<small>${t('status.connected', { n: a.unread ?? 0 })}${a.timestamp ? t('status.checked', { t: hhmm(a.timestamp) }) : ''}</small>`;
   if (a.state === 'connecting') return `<small>${t('status.connecting_short')}</small>`;
+  if (a.state === 'off') return `<small>${t('set.js.st_disabled')}</small>`;
   return `<small class="msg error">${esc(a.message)}</small>${a.timestamp ? `<small>${t('status.since', { t: hhmm(a.timestamp) })}</small>` : ''}`;
 }
 function renderStatusPop() {

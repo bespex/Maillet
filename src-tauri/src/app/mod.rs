@@ -493,13 +493,14 @@ fn get_app_status(app: AppHandle, state: State<AppState>, statuses: State<status
         .accounts
         .iter()
         .map(|a| {
-            let st = all.iter().find(|s| s.account_id == a.id);
+            // An account switched off has no watcher; what is stored is from before.
+            let st = all.iter().find(|s| s.account_id == a.id && !a.disabled);
             serde_json::json!({
                 "id": a.id,
                 "label": a.label,
                 "server": format!("{}:{}", a.server, a.port),
                 "mailbox": a.mailbox,
-                "state": st.map_or("connecting", |s| s.state),
+                "state": if a.disabled { "off" } else { st.map_or("connecting", |s| s.state) },
                 "message": st.map(|s| s.message.clone()).unwrap_or_default(),
                 "timestamp": st.map(|s| s.timestamp),
                 "unread": unread.iter().find(|u| u.account_id == a.id).map(|u| u.unread_total),
@@ -1069,7 +1070,7 @@ async fn wait_for_keyring(app: AppHandle) {
         return;
     }
     let accounts = app.state::<AppState>().config.lock().await.accounts.clone();
-    for account in &accounts {
+    for account in accounts.iter().filter(|a| !a.disabled) {
         status::set(&app, &account.id, "connecting", crate::base::i18n::t("acc.keyring_wait", &[]));
     }
     tracing::info!("Keyring is locked – waiting for it to be unlocked");
