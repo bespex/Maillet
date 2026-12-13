@@ -102,13 +102,15 @@ Jede tiefere Ebene ist einen Klick entfernt, und `Esc` führt immer eine Ebene z
 |---|---|---|
 | **Im Blick** | Was braucht mich jetzt? | Fokus-Karte, „Danach“ als Zeilen, Rauschen eingeklappt. |
 | **Gemerkt** | Was ist noch zu erledigen, worauf warte ich? | Zeilen, „Wartet auf Antwort“ leiser darunter. |
-| **Postfächer** | Was ist in meinen Konten los? | Überblick aus Karten, siehe unten. |
+| **Postfächer** | Was ist in meinen Konten los? | Überblick aus Abschnitten, siehe unten. |
 
 **Kopf und Fuß** sind gebaut wie in Tasqlet (dort D52, D54): links das Logo der Handy-App, es öffnet und schließt die Suche (`Strg+F`); in der Mitte die Ansichten als ein Umschalter, die offene als abgesetzte Kachel; rechts Neue Mail, Einstellungen und ganz außen Anheften. Beide Leisten schweben mit Schatten über dem Inhalt, ohne Trennlinie.
 
+**Mails in Listen** gibt es in drei Stufen, umzuschalten rechts in der Kopfzeile der Liste: *Kompakt* (eine Zeile), *Normal* (zwei, Vorgabe) und *Ausführlich* (Betreff für sich, bis zu zwei Zeilen Vorschau). Die Wahl gilt für „Danach“, Gemerkt und die Suche zugleich. Rauschen bleibt kompakt, „Wartet auf Antwort“ geht höchstens bis Normal.
+
 **Suche:** Feld oben, Treffer darunter, `Esc` zurück. Sie beginnt in der offenen Ansicht, „Überall“ nimmt alle geladenen Mails dazu. Eingrenzen mit `von:`, `konto:`, `hat:anhang`, `vor:`. Auf dem Server sucht sie noch nicht.
 
-**Postfächer als Überblick:** Der Eingang ist die große Karte (ungelesen, insgesamt, älteste Mail, eingetroffene Antworten, die drei neuesten). Entwürfe, Gesendet, Spam, Papierkorb und Archiv zeigen Anzahl, die neuesten Mails und die Zugänge der letzten 7 Tage, Gesendet dazu „wartet auf Antwort“. Der Kopf einer Karte öffnet den Ordner, eine Zeile die Mail (ein Entwurf öffnet sich zum Weiterschreiben). Bei mehreren Konten fasst „Alle“ sie zusammen; die Zeile mit den Konten führt in den Ordner eines einzelnen. Am Handy bleiben es Kacheln ohne diese Zahlen.
+**Postfächer als Überblick:** Schlichte Abschnitte mit Haarlinien; erst beim Überfahren ein Hauch der Akzentfarbe, für alle Bereiche derselbe (eigene Farben je Bereich sähen nach Bedeutung aus). Der Name des Bereichs ist die Überschrift. Der Eingang steht groß oben (ungelesen, insgesamt, älteste Mail, eingetroffene Antworten, die drei neuesten). Entwürfe, Gesendet, Spam, Papierkorb und Archiv zeigen Anzahl, die neuesten Mails und die Zugänge der letzten 7 Tage, Gesendet dazu „wartet auf Antwort“. Der Kopf eines Abschnitts öffnet den Ordner, eine Zeile die Mail (ein Entwurf öffnet sich zum Weiterschreiben). Bei mehreren Konten fasst „Alle“ sie zusammen; die Zeile mit den Konten führt in den Ordner eines einzelnen. Am Handy bleiben es Kacheln ohne diese Zahlen.
 
 Listen gibt es nur, wo gesucht wird. Überall sonst zeigt Maillet Karten, weil Karten zum Entscheiden einladen und Listen zum Scrollen.
 

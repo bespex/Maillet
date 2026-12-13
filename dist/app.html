@@ -38,45 +38,52 @@ svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 .inbox-head{display:flex;align-items:flex-start;gap:10px}
 .inbox-head .hero{flex:1;min-width:0}
 .folder-menu{max-height:60vh;overflow-y:auto}
-/* Postfächer als Überblick: je Bereich eine Karte mit dem, was darin los ist. Der Kopf öffnet den Ordner,
-   eine Zeile die Mail, ein Konto darunter nur dessen Ordner. */
-.dash{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 4px}
-.dc{display:flex;flex-direction:column;gap:8px;min-width:0;padding:14px 16px 12px;border-radius:calc(var(--sx-radius-l) + 4px);background:var(--sx-surface);border:1px solid color-mix(in srgb,var(--sx-line) 65%,transparent);
-  box-shadow:0 1px 2px color-mix(in srgb,var(--sx-shadow) 60%,transparent),0 10px 22px -18px var(--sx-shadow);cursor:pointer;transition:box-shadow .18s,border-color .18s}
-.dc:hover,.dc:focus-within{border-color:color-mix(in srgb,var(--sx-accent) 40%,var(--sx-line));box-shadow:0 2px 4px color-mix(in srgb,var(--sx-shadow) 60%,transparent),0 16px 28px -18px var(--sx-shadow)}
-.dash>.dc:last-child:nth-child(odd){grid-column:1/-1}
-.dc-head{display:flex;align-items:center;gap:10px;width:100%;padding:0;text-align:left;border-radius:var(--sx-radius-m)}
-.dc-head>.i{color:var(--sx-ink-3)}
-.dc-head .nm{flex:1;min-width:0;font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dc-head .num{font-size:22px;line-height:1;font-weight:300;letter-spacing:-.4px;color:var(--sx-ink-2);font-variant-numeric:tabular-nums}
+/* Postfächer als Überblick: schlichte Abschnitte mit Haarlinien, Farbe erst beim Überfahren. Links, was und wie
+   viel, rechts die neuesten Mails. Der Name des Bereichs ist die Überschrift; die Absender treten dahinter zurück.
+   Der Kopf öffnet den Ordner, eine Zeile die Mail, ein Konto darunter nur dessen Ordner. */
+.dash{display:grid;gap:1px;margin:1px 0 4px}
+.dc{position:relative;display:grid;grid-template-columns:248px minmax(0,1fr);grid-template-areas:"head lines" "meta lines" "meta accs";grid-template-rows:auto 1fr auto;gap:4px 20px;min-width:0;padding:16px 14px;border-radius:calc(var(--sx-radius-l) + 4px);cursor:pointer;transition:background .22s}
+.dc:hover,.dc:focus-within{background:color-mix(in srgb,var(--sx-accent) 7%,transparent)}
+.dash>.dc::before{content:"";position:absolute;left:14px;right:14px;top:-1px;height:1px;background:var(--sx-line);transition:opacity .22s}
+.dc:hover::before,.dc:hover+.dc::before,.dc.inbox:hover+.dash>.dc:first-child::before{opacity:0}
+.dc-head{grid-area:head;align-self:start;display:flex;align-items:center;gap:11px;width:100%;padding:0;text-align:left;border-radius:var(--sx-radius-m)}
+.dc-head>.i{width:21px;height:21px;color:var(--sx-ink-2);transition:color .22s}
+.dc-head .nm{flex:1;min-width:0;font-weight:650;font-size:17px;line-height:1.3;letter-spacing:-.2px;color:var(--sx-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dc-head .num{font-size:20px;line-height:1;font-weight:300;letter-spacing:-.3px;color:var(--sx-ink-2);font-variant-numeric:tabular-nums;transition:color .22s}
 .dc-head .num.live{color:var(--sx-accent-ink);font-weight:400}
-.dc-lines{display:flex;flex-direction:column;margin:0 -8px;min-height:24px}
-.dc-line{display:flex;align-items:baseline;gap:8px;width:100%;padding:3px 8px;border-radius:var(--sx-radius-m);text-align:left;font-size:12.5px;color:var(--sx-ink-2)}
-.dc-line:hover{background:var(--sx-hover)}
+.dc:hover .dc-head>.i,.dc:focus-within .dc-head>.i,.dc:hover .num{color:var(--sx-accent-ink)}
+.dc-lines{grid-area:lines;display:flex;flex-direction:column;min-height:24px;min-width:0}
+.dc-line{display:flex;align-items:baseline;gap:8px;width:100%;padding:3px 8px;border-radius:var(--sx-radius-m);text-align:left;font-size:12.5px;color:var(--sx-ink-2);transition:background .15s}
+.dc-line:hover{background:color-mix(in srgb,var(--sx-accent) 10%,transparent)}
 .dc-line .grow{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dc-line b{font-weight:600;color:var(--sx-ink)}
+.dc-line b{font-weight:500;color:var(--sx-ink)}
 .dc-line .when{font-size:11.5px;color:var(--sx-ink-3);white-space:nowrap}
-.dc-meta{margin-top:auto;font-size:11.5px;color:var(--sx-ink-2)}
-.dc-meta .hot{color:var(--sx-accent-ink);font-weight:600}
-.dc-accs{display:flex;flex-wrap:wrap;gap:4px 14px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--sx-line) 65%,transparent);font-size:12px}
+.dc-meta{font-size:11.5px;color:var(--sx-ink-2)}
+.dc>.dc-meta{grid-area:meta;padding-left:32px}
+.dc-meta .hot{color:var(--sx-accent-ink);font-weight:600;white-space:nowrap}
+.dc-accs{grid-area:accs;display:flex;flex-wrap:wrap;gap:4px 14px;padding-left:8px;font-size:12px}
 .dc-acc{padding:0;color:var(--sx-ink-2)}
 .dc-acc:hover{color:var(--sx-accent-ink);text-decoration:underline}
 .dc-acc b{font-weight:600;color:var(--sx-ink);font-variant-numeric:tabular-nums;margin-left:3px}
-/* Der Eingang: links die Zahl, um die es geht, rechts die neuesten Mails. */
-.dc.inbox{display:grid;grid-template-columns:minmax(150px,auto) minmax(0,1fr);gap:8px 24px;padding:18px 20px 14px;border-left:3px solid var(--sx-accent)}
-.dc.inbox .big{display:flex;align-items:baseline;gap:8px;margin:10px 0 4px}
-.dc.inbox .big span:first-child{font-size:46px;line-height:1;font-weight:250;letter-spacing:-1.5px;color:var(--sx-accent-ink);font-variant-numeric:tabular-nums}
+/* Der Eingang: die Zahl, um die es geht, groß unter dem Namen. */
+.dc.inbox{grid-template-areas:"head lines" "head accs";grid-template-rows:1fr auto;padding-bottom:18px}
+.dc-in{grid-area:head}
+.dc.inbox .big{display:flex;align-items:baseline;gap:8px;margin:8px 0 4px 32px}
+.dc.inbox .big span:first-child{font-size:52px;line-height:1;font-weight:250;letter-spacing:-1.5px;color:var(--sx-accent-ink);font-variant-numeric:tabular-nums}
 .dc.inbox .big.calm span:first-child{color:var(--sx-ink-3)}
 .dc.inbox .big span:last-child{color:var(--sx-ink-2);font-size:13px}
-.dc.inbox .dc-lines{align-self:center;gap:2px}
-.dc.inbox .dc-accs{grid-column:1/-1}
-@container win (max-width:519px){.dash{grid-template-columns:1fr}.dc.inbox{grid-template-columns:1fr}}
+.dc-in .dc-meta{margin-left:32px}
+.dc.inbox .dc-lines{gap:2px}
+@container win (max-width:519px){
+  .dc,.dc.inbox{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "lines" "meta" "accs";grid-template-rows:none}
+  .dc-lines{margin:0 -8px}.dc-accs,.dc>.dc-meta{padding-left:0}
+}
 .fcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.fcard{display:flex;align-items:center;gap:9px;min-width:0;padding:10px 14px;border-radius:calc(var(--sx-radius-l) + 2px);background:var(--sx-surface);border:1px solid color-mix(in srgb,var(--sx-line) 65%,transparent);text-align:left;cursor:pointer;font-size:13px;font-weight:600}
-.fcard:hover,.fcard:focus-visible{border-color:color-mix(in srgb,var(--sx-accent) 50%,var(--sx-line));outline:none}
+.fcard{display:flex;align-items:center;gap:11px;min-width:0;padding:9px 14px;border-radius:calc(var(--sx-radius-l) + 2px);background:none;border:1px solid transparent;text-align:left;cursor:pointer;font-size:13px;font-weight:600;transition:background .22s}
+.fcard:hover,.fcard:focus-visible,.fcard:focus-within{background:color-mix(in srgb,var(--sx-accent) 7%,transparent);outline:none}
 .fcard .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fcard .chev{color:var(--sx-ink-3);font-size:16px}
-.fcard.new{border-style:dashed;color:var(--sx-ink-2);background:transparent}
+.fcard.new{color:var(--sx-ink-2)}
 .fcard input{flex:1;min-width:0;font:inherit;background:transparent;border:0;outline:0;color:var(--sx-ink)}
 .fsearch{width:100%;margin:0 0 8px;padding:8px 12px;border-radius:var(--sx-radius-l);border:1px solid var(--sx-line);background:var(--sx-surface);color:var(--sx-ink);font:inherit;font-size:13px}
 .crumb{display:flex;align-items:center;gap:6px;margin:6px 0 8px;font-size:12.5px;color:var(--sx-ink-2)}
@@ -388,6 +395,27 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .focus-tag{align-self:flex-start;font-size:10.5px;font-weight:800;letter-spacing:.09em;color:var(--sx-accent-ink);background:color-mix(in srgb,var(--sx-accent) 13%,transparent);padding:2px 8px;border-radius:20px}
 .focus-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
 .focus-acts .grow{flex:1}
+/* Mailzeilen in drei Stufen: kompakt (eine Zeile), normal (zwei), ausführlich (Betreff und Vorschau für sich). */
+.nrow.d2,.nrow.d3{position:relative;align-items:flex-start;padding:9px 8px}
+.nrow .rb{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.nrow .l1{display:flex;align-items:center;gap:8px;min-width:0}
+.nrow .l1 b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nrow .l1 .acc{flex:1;min-width:0;font-size:12px;color:var(--sx-ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nrow .l1 .tag{flex:none}
+.nrow .l2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nrow.d2 .l2 .sj,.nrow.d3 .l2{color:var(--sx-ink)}
+.nrow.read .l2 .sj,.nrow.d3.read .l2{color:var(--sx-ink-2)}
+.nrow.d3{padding:12px 8px;gap:12px}
+.nrow.d3 .l2{white-space:normal;font-size:13.5px}
+.nrow .l3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:12.5px;color:var(--sx-ink-2)}
+/* Die Aktionen liegen über der Zeile, damit sie beim Überfahren nicht springt. */
+.nrow.d2 .nacts{top:50%;transform:translateY(-50%)}
+.nrow.d3 .nacts{top:4px}
+.nrow.d2 .nacts,.nrow.d3 .nacts{position:absolute;right:6px;padding:1px 3px;border-radius:var(--sx-radius-l);background:var(--sx-bg);box-shadow:0 0 0 1px var(--sx-line),0 2px 8px -2px var(--sx-shadow)}
+.dens{display:inline-flex;gap:1px;margin-left:6px;text-transform:none;letter-spacing:0}
+.dens button{display:grid;place-items:center;width:24px;height:22px;padding:0;border-radius:var(--sx-radius-m);color:var(--sx-ink-3)}
+.dens button:hover{background:var(--sx-hover);color:var(--sx-ink)}
+.dens button.on{color:var(--sx-accent-ink);background:var(--sx-accent-soft)}
 .nrow.then{min-height:44px;color:var(--sx-ink-2)}
 .nrow.then b{font-weight:650}
 .nrow.then .sub{color:var(--sx-ink-3)}
@@ -480,6 +508,9 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
     <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></symbol>
     <symbol id="i-focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></symbol>
+    <symbol id="i-dens1" viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></symbol>
+    <symbol id="i-dens2" viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 15h16M4 19h10"/></symbol>
+    <symbol id="i-dens3" viewBox="0 0 24 24"><rect x="4" y="5" width="5" height="5" rx="1"/><path d="M13 6h7M13 10h7M4 15h16M4 19h11"/></symbol>
     <symbol id="i-view" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/></symbol>
     <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
     <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 17 4 12l5-5"/><path d="M4 12h10a6 6 0 0 1 6 6v1"/></symbol>
@@ -659,7 +690,7 @@ function home(d, total) {
   return `${achips}
     <div class="cards"><div id="codes"></div></div>
     ${focus ? `<div class="focus-wrap">${focusCard(focus)}</div>` : ''}
-    ${rest.length ? `<div class="zone">${t('home.then')}<span class="grow"></span><span class="faint">${rest.length}</span></div><div class="nlist">${rest.map(thenRow).join('')}</div>` : ''}
+    ${rest.length ? `<div class="zone">${t('home.then')}<span class="grow"></span><span class="faint">${rest.length}</span>${densitySwitch()}</div><div class="nlist">${rest.map(thenRow).join('')}</div>` : ''}
     ${quiet ? (S.loading ? skeleton() : greetEmpty(t('home.empty'), summary)) : ''}
     ${noise.length ? `${noiseHead}${S.noiseOpen ? `<div class="nlist">${noise.map(noiseRow).join('')}</div>` : ''}` : ''}
     ${shown > listed ? `<div class="more">${t('home.more', { shown: listed, total: shown })}</div>` : ''}
@@ -693,11 +724,26 @@ const noiseRow = m => `<div class="nrow ${m.seen ? 'read' : ''}" data-act="open"
     <span class="faint when">${esc(when(m.date))}</span>
     <span class="nacts">${rowActs(m, false)}</span>
   </div>`;
-const thenRow = m => `<div class="nrow then ${m.seen ? 'read' : ''}" data-act="open" data-id="${esc(m.id)}" tabindex="0">
-    ${stateTags(m)}<span class="grow"><b>${esc(sender(m))}</b> · ${esc(m.subject || t('mail.no_subject'))}${m.preview ? ` <span class="sub">– ${esc(m.preview)}</span>` : ''}</span>
-    <span class="faint when">${esc(when(m.date))}</span>
-    <span class="nacts">${rowActs(m, true)}</span>
-  </div>`;
+/* Wie ausführlich Mails in Listen stehen: eine Wahl für „Danach“, Gemerkt und die Suche. Rauschen bleibt kompakt. */
+const DENSITY = ['compact', 'normal', 'full'], DENSITY_KEY = 'maillet.density';
+let density = (() => { try { const d = localStorage.getItem(DENSITY_KEY); return DENSITY.includes(d) ? d : 'normal'; } catch (e) { return 'normal'; } })();
+function setDensity(d) { density = d; try { localStorage.setItem(DENSITY_KEY, d); } catch (e) { /* gilt bis zum Neustart */ } render(); }
+const densitySwitch = () => `<span class="dens" role="group" aria-label="${t('density.label')}">${DENSITY.map((d, i) => `<button class="${density === d ? 'on' : ''}" data-act="density" data-v="${d}" aria-pressed="${density === d}" title="${t('density.' + d)}">${ic('dens' + (i + 1), 'sm')}</button>`).join('')}</span>`;
+/** Eine Mail als Zeile. attrs: was ein Klick öffnet; name: fertiges HTML; tags davor, note hinter dem Betreff; max: höchste Stufe. */
+function mailRow(m, { attrs, name = esc(sender(m)), tags = '', note = '', acts = '', cls = '', max }) {
+  const d = max && DENSITY.indexOf(max) < DENSITY.indexOf(density) ? max : density;
+  const subj = esc(m.subject || t('mail.no_subject')), prev = m.preview ? esc(m.preview) : '';
+  const time = `<span class="faint when">${esc(when(m.date))}</span>`, nacts = acts ? `<span class="nacts">${acts}</span>` : '';
+  const open = k => `<div class="nrow then ${k} ${cls}" ${attrs} tabindex="0">`;
+  if (d === 'compact') return `${open('')}${tags}<span class="grow"><b>${name}</b> · ${subj}${note}${prev ? ` <span class="sub">– ${prev}</span>` : ''}</span>${time}${nacts}</div>`;
+  const acc = (S.accounts || []).filter(a => !a.disabled).length > 1 ? esc(m.account) : '';
+  const clip = m.has_attachments ? ic('clip', 'sm') : '';
+  if (d === 'normal') return `${open('d2')}<div class="rb"><div class="l1"><b>${name}</b>${tags}${note}<span class="acc">${acc}</span>${clip}${time}</div><div class="l2"><span class="sj">${subj}</span>${prev ? ` <span class="sub">– ${prev}</span>` : ''}</div></div>${nacts}</div>`;
+  return `${open('d3')}${avatar(m)}<div class="rb"><div class="l1"><b>${name}</b>${tags}${note}<span class="acc">${acc}</span>${clip}${time}</div><div class="l2">${subj}</div>${prev ? `<div class="l3">${prev}</div>` : ''}</div>${nacts}</div>`;
+}
+const openAttrs = m => `data-act="open" data-id="${esc(m.id)}"`, outAttrs = m => `data-act="openOut" data-key="${esc(outKey(m))}"`;
+const toName = m => t('mail.to', { a: esc((m.to || []).join(', ')) });
+const thenRow = m => mailRow(m, { attrs: openAttrs(m), cls: m.seen ? 'read' : '', tags: stateTags(m), acts: rowActs(m, true) });
 // Besondere Zustände einer Mail als kleines Abzeichen am Absender-Symbol (rechts unten),
 // sichtbar ohne Überfahren. Weitere Zustände können hier dazukommen.
 function statusAvatar(m, cls = '') {
@@ -718,11 +764,8 @@ function answerTo(m) {
 }
 const draftFor = m => m && m.message_id && !m.folder ? (outOf(m.account_id).drafts || []).find(d => d.message_id && d.in_reply_to === m.message_id) : undefined;
 const stateTags = m => (answerTo(m) ? `<span class="tag answer">${t('tag.answer')}</span>` : '') + (draftFor(m) ? `<span class="tag draft">${t('tag.draft')}</span>` : '');
-const waitRow = m => `<div class="nrow then wait" data-act="openOut" data-key="${esc(outKey(m))}" tabindex="0">
-    <span class="grow"><b>${t('mail.to', { a: esc((m.to || []).join(', ')) })}</b> · ${esc(m.subject || t('mail.no_subject'))}</span>
-    <span class="faint when">${esc(when(m.date))}</span>
-    <span class="nacts"><button class="ib sm" data-act="expect" data-key="${esc(outKey(m))}" data-on="0" title="${t('wait.end')}">${ic('x', 'sm')}</button></span>
-  </div>`;
+const waitRow = m => mailRow(m, { attrs: outAttrs(m), cls: 'wait', name: toName(m), max: 'normal',
+  acts: `<button class="ib sm" data-act="expect" data-key="${esc(outKey(m))}" data-on="0" title="${t('wait.end')}">${ic('x', 'sm')}</button>` });
 let outSeq = 0;
 async function refreshOut() {
   const seq = ++outSeq;
@@ -762,16 +805,13 @@ function keptView(d) {
   const waiting = allWaiting().filter(m => (S.filter === 'all' || m.account_id === S.filter) && !answered.has(m.message_id)).sort(byDate(1));
   const loading = !S.tasks && !mails.length;
   return `<div class="hero"><h1>${t('app.kept')}</h1><p>${t('kept.summary', { n: items.length })}</p></div>
-    <div class="zone">${ic('bookmark', 'sm')}${t('kept.todo')}<span class="grow"></span><span class="faint">${items.length}</span></div>
+    <div class="zone">${ic('bookmark', 'sm')}${t('kept.todo')}<span class="grow"></span><span class="faint">${items.length}</span>${densitySwitch()}</div>
     ${items.length ? `<div class="nlist">${items.map(i => i.html).join('')}</div>` : loading ? skeleton() : empty(t('kept.empty'))}
     ${waiting.length ? `<div class="zone">${ic('clock', 'sm')}${t('kept.waiting')}<span class="grow"></span><span class="faint">${waiting.length}</span></div><div class="nlist">${waiting.map(waitRow).join('')}</div>` : ''}`;
 }
 // Altbestand: eine Mail im Ordner „Tasks“. Erledigt archiviert sie, „In den Fokus nehmen“ holt sie in den Eingang.
-const legacyRow = it => { const m = it.mail, key = esc(taskKey(it)); return `<div class="nrow then" data-act="openTask" data-key="${key}" tabindex="0">
-    <span class="grow"><b>${esc(sender(m))}</b> · ${esc(m.subject || t('mail.no_subject'))}<span class="tag" title="${t('kept.legacy_tip')}">${t('kept.legacy')}</span></span>
-    <span class="faint when">${esc(when(m.date))}</span>
-    <span class="nacts">${writeButtons(m, key)}<button class="ib sm" data-act="taskMove" data-key="${key}" data-to="inbox" title="${keyTip(t('card.focus'), 'focus')}">${ic('focus', 'sm')}</button><button class="ib sm main" data-act="taskMove" data-key="${key}" data-to="archive" title="${keyTip(t('card.archive'), 'archive')}">${ic('check', 'sm')}</button></span>
-  </div>`; };
+const legacyRow = it => { const m = it.mail, key = esc(taskKey(it)); return mailRow(m, { attrs: `data-act="openTask" data-key="${key}"`, note: `<span class="tag" title="${t('kept.legacy_tip')}">${t('kept.legacy')}</span>`,
+  acts: `${writeButtons(m, key)}<button class="ib sm" data-act="taskMove" data-key="${key}" data-to="inbox" title="${keyTip(t('card.focus'), 'focus')}">${ic('focus', 'sm')}</button><button class="ib sm main" data-act="taskMove" data-key="${key}" data-to="archive" title="${keyTip(t('card.archive'), 'archive')}">${ic('check', 'sm')}</button>` }); };
 /* ---- Postfächer: Kacheln je Konto, Ordnernamen nach ihrer Rolle (Data: folder-roles) ---- */
 const ROLE_ICON = { inbox: 'inbox', sent: 'send', drafts: 'file', archive: 'box', junk: 'ban', trash: 'trash' };
 const CARD_ROLES = ['drafts', 'sent', 'junk', 'trash', 'archive'];
@@ -809,7 +849,7 @@ function inboxCard(d, boxes, all) {
   // Die älteste ist nur bekannt, wenn der ganze Eingang geladen ist.
   const oldest = mails.length && mails.length >= total ? mails[mails.length - 1] : null;
   return `<div class="dc inbox" data-act="boxOpen" data-acc="${esc(acc)}" data-folder="">
-    <div><button class="dc-head" data-act="boxOpen" data-acc="${esc(acc)}" data-folder="">${ic('inbox')}<span class="nm">${t(all ? 'boxes.all_inboxes' : 'box.inbox')}</span></button>
+    <div class="dc-in"><button class="dc-head" data-act="boxOpen" data-acc="${esc(acc)}" data-folder="">${ic('inbox')}<span class="nm">${t(all ? 'boxes.all_inboxes' : 'box.inbox')}</span></button>
       <div class="big ${unread ? '' : 'calm'}"><span>${unreadNum(unread)}</span><span>${t('dash.unread')}</span></div>
       <div class="dc-meta">${t('dash.in_inbox', { n: total })}${oldest ? ` · ${t('dash.oldest', { t: esc(when(oldest.date)) })}` : ''}${answers ? `<br><span class="hot">${t(answers > 1 ? 'dash.answers' : 'dash.answer', { n: answers })}</span>` : ''}</div></div>
     <div class="dc-lines">${people.slice(0, 3).map(m => glanceLine(m, 'inbox')).join('') || `<span class="dc-meta" style="padding:0 8px">${t(total ? 'dash.only_noise' : 'home.none')}</span>`}</div>
@@ -1846,15 +1886,9 @@ async function setKind(addr, bulk) {
    Wörter müssen alle vorkommen (Absender, Empfänger, Betreff, Vorschau), dazu von:, konto:, hat:anhang, vor:. */
 let Q = null; // { text, scope: 'home' | 'kept' | 'folder' | 'all', from }
 const MAX_HITS = 100;
-const draftRow = m => `<div class="nrow then" data-act="openOut" data-key="${esc(outKey(m))}" tabindex="0">
-    <span class="grow"><b>${t('mail.to', { a: esc((m.to || []).join(', ')) })}</b> · ${esc(m.subject || t('mail.no_subject'))}<span class="tag">${t('compose.title_draft')}</span></span>
-    <span class="faint when">${esc(when(m.date))}</span>
-  </div>`;
+const draftRow = m => mailRow(m, { attrs: outAttrs(m), name: toName(m), note: `<span class="tag">${t('compose.title_draft')}</span>` });
 // Eine Mail aus einem anderen Ordner: lesen, antworten; entschieden wird nur im Eingang.
-const folderRow = m => `<div class="nrow then ${m.seen ? 'read' : ''}" data-act="open" data-id="${esc(m.id)}" tabindex="0">
-    <span class="grow"><b>${esc(sender(m))}</b> · ${esc(m.subject || t('mail.no_subject'))}</span>
-    <span class="faint when">${esc(when(m.date))}</span><span class="nacts">${writeButtons(m)}</span>
-  </div>`;
+const folderRow = m => mailRow(m, { attrs: openAttrs(m), cls: m.seen ? 'read' : '', name: esc(who(m)), acts: writeButtons(m) });
 function searchPool(scope) {
   const d = S.data || { mails: [], kept: [] }, kept = d.kept || [], keptIds = new Set(kept.map(m => m.id));
   const rows = (list, row) => list.map(m => ({ m, row }));
@@ -1908,7 +1942,7 @@ function renderHits() {
   const hits = tests.length ? searchPool(Q.scope).filter(({ m }) => tests.every(f => f(m))).sort((a, b) => (b.m.date || 0) - (a.m.date || 0)) : [];
   const hint = `<div class="more">${esc(note || t('search.loaded'))}</div>`;
   el.innerHTML = !tests.length ? `<div class="empty">${esc(note || t('search.start'))}<p class="faint">${esc(t('search.filters'))}</p></div>`
-    : `${hits.length ? `<div class="zone">${t('search.hits')}<span class="grow"></span><span class="faint">${hits.length}</span></div><div class="nlist">${hits.slice(0, MAX_HITS).map(({ m, row }) => row(m)).join('')}</div>` : `<div class="empty">${esc(t('search.none'))}</div>`}${hits.length > MAX_HITS ? `<div class="more">${esc(t('search.many', { n: MAX_HITS }))}</div>` : ''}${hint}`;
+    : `${hits.length ? `<div class="zone">${t('search.hits')}<span class="grow"></span><span class="faint">${hits.length}</span>${densitySwitch()}</div><div class="nlist">${hits.slice(0, MAX_HITS).map(({ m, row }) => row(m)).join('')}</div>` : `<div class="empty">${esc(t('search.none'))}</div>`}${hits.length > MAX_HITS ? `<div class="more">${esc(t('search.many', { n: MAX_HITS }))}</div>` : ''}${hint}`;
   if (sel) (el.querySelector(`${sel}[tabindex]`) || $('#sq')).focus({ preventScroll: true });
 }
 function openSearch() {
@@ -2158,6 +2192,7 @@ document.addEventListener('click', e => {
   if (['home', 'kept', 'boxes'].includes(el.dataset.act)) closeSearch();
   switch (el.dataset.act) {
     case 'search': toggleSearch(); break;
+    case 'density': setDensity(el.dataset.v); break;
     case 'searchScope': Q.scope = el.dataset.v; renderHits(); $('#sq').focus(); break;
     case 'compose': newMail(); break;
     case 'reply': answer(mailFor(id, el.dataset.key)); break;

@@ -616,5 +616,9 @@
  "dash.empty": "Leer",
  "dash.no_preview": "Keine Vorschau",
  "dash.no_recipient": "Ohne Empfänger",
- "inbox.summary_all": "{n} Mails · {u} ungelesen"
+ "inbox.summary_all": "{n} Mails · {u} ungelesen",
+ "density.label": "Anzeige der Mails",
+ "density.compact": "Kompakt: eine Zeile",
+ "density.normal": "Normal: zwei Zeilen",
+ "density.full": "Ausführlich: Betreff und Vorschau"
 }

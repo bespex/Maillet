@@ -616,5 +616,9 @@
  "dash.empty": "Empty",
  "dash.no_preview": "No preview",
  "dash.no_recipient": "No recipient",
- "inbox.summary_all": "{n} mails · {u} unread"
+ "inbox.summary_all": "{n} mails · {u} unread",
+ "density.label": "Mail display",
+ "density.compact": "Compact: one line",
+ "density.normal": "Normal: two lines",
+ "density.full": "Detailed: subject and preview"
 }
