@@ -37,6 +37,24 @@ pub enum AccountKind {
     Graph,
 }
 
+/// Outgoing mail of an account. The password is the account's (keyring); never unencrypted.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct SmtpConfig {
+    pub server: String,
+    pub port: u16,
+    #[serde(default)]
+    pub security: Security,
+    /// Login name when it differs from the account's; empty = the same.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub user: String,
+}
+
+impl SmtpConfig {
+    pub fn is_set(&self) -> bool {
+        !self.server.trim().is_empty() && self.port != 0
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AccountConfig {
     pub id: String,
@@ -67,12 +85,26 @@ pub struct AccountConfig {
     /// Graph only: `organizations`, `common`, `consumers` or a tenant ID.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub tenant: String,
+    /// Outgoing server; not set for Graph accounts (they only read and decide).
+    #[serde(default, skip_serializing_if = "is_unset")]
+    pub smtp: SmtpConfig,
     /// Fixed on creation, kept on rename; assigns rules to this account.
     #[serde(default)]
     pub tag: String,
     /// Rules of versions up to 0.2.0, only read to move them to `rules.json`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<DetectionRule>,
+}
+
+fn is_unset(s: &SmtpConfig) -> bool {
+    !s.is_set()
+}
+
+impl AccountConfig {
+    /// The login name for SMTP.
+    pub fn smtp_login(&self) -> &str {
+        if self.smtp.user.trim().is_empty() { &self.user } else { &self.smtp.user }
+    }
 }
 
 impl Default for AccountConfig {
@@ -92,6 +124,7 @@ impl Default for AccountConfig {
             kind: AccountKind::Imap,
             client_id: String::new(),
             tenant: String::new(),
+            smtp: SmtpConfig::default(),
             tag: String::new(),
             rules: vec![],
         }
@@ -431,6 +464,7 @@ pub fn update_account(
         existing.mailbox = std::mem::take(&mut account.mailbox);
         existing.disabled = account.disabled;
         existing.archive_folder = account.archive_folder.trim().to_string();
+        existing.smtp = account.smtp.clone();
     }
     save_config(&cfg)?;
     Ok(cfg.accounts.clone())

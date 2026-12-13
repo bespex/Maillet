@@ -706,7 +706,23 @@ fn rename_tag(state: State<AppState>, account_id: String, tag: String) -> Result
 #[tauri::command]
 async fn test_connection(account: AccountConfig) -> Result<String, String> {
     let account = config::off_thread(move || config::with_stored_password(account)).await.map_err(err)?;
-    imap::test_connection(&account).await.map_err(err)
+    let mut msg = imap::test_connection(&account).await.map_err(err)?;
+    if !account.is_graph() && account.smtp.is_set() {
+        msg = format!("{msg} · {}", crate::mail::smtp::test_connection(&account).await.map_err(err)?);
+    }
+    Ok(msg)
+}
+
+/// The service behind an address, for filling in the account form. Searched locally.
+#[tauri::command]
+fn find_provider(address: String) -> Option<crate::mail::providers::Provider> {
+    crate::mail::providers::current().find(&address).cloned()
+}
+
+/// All services of the list, for the choice at the start of "Add account".
+#[tauri::command]
+fn list_providers() -> Vec<crate::mail::providers::Provider> {
+    crate::mail::providers::current().providers.clone()
 }
 
 /// A Microsoft sign-in in progress: client ID, tenant and the device code.
@@ -1185,7 +1201,7 @@ pub fn run() {
         .manage(attachments::AttachmentCache::default())
         .invoke_handler(tauri::generate_handler![
             list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, set_tray_people_only, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
-            get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, restart_imap,
+            get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, find_provider, list_providers, restart_imap,
             get_status, get_log, clear_log,
             get_rules, save_rule, delete_rule, move_rule, export_rules, preview_import, apply_import, test_rule, suggest_code_rule, test_rule_on_mail,
             get_default_rules, get_catalog, get_api_settings, set_api_settings, regenerate_api_token,
@@ -1216,6 +1232,7 @@ pub fn run() {
 
             async_runtime::spawn(api::restart(handle.clone()));
             async_runtime::spawn(roles::refresh());
+            async_runtime::spawn(crate::mail::providers::refresh());
             async_runtime::spawn(async move {
                 let tray = tray::spawn(handle.clone()).await;
                 if tray.is_none() {

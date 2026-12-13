@@ -291,6 +291,11 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
     <button class="back" onclick="closeAccount()" data-t="set.accounts.accounts">← Accounts</button>
     <div class="page-head"><h1 id="acc-title" data-t="set.accounts.add_account_2">Add account</h1></div>
     <div class="card">
+      <div class="form-group" id="prov-group">
+        <label data-t="set.accounts.service">Mail service</label>
+        <select id="f-provider" onchange="onProviderPick()"></select>
+        <div class="hint" id="prov-note" style="display:none;margin-top:8px"></div>
+      </div>
       <div class="grid-2">
         <div class="form-group">
           <label data-t="set.accounts.account_type">Account type</label>
@@ -330,6 +335,10 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
         </div>
       </div>
       <div id="imap-fields">
+      <div class="form-group">
+        <label data-t="set.accounts.username">Username</label>
+        <input id="f-user" placeholder="user@example.com" autocomplete="off" data-t-ph="set.accounts.user_example_com" oninput="onUserInput()" onchange="applyLoginRule()">
+      </div>
       <div class="grid-port">
         <div class="form-group">
           <label data-t="set.accounts.imap_server">IMAP server</label>
@@ -354,14 +363,32 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
         </div>
       </div>
       <div class="hint" style="margin:-6px 0 12px" data-t-html="set.accounts.proton_mail_bridge_server">Proton Mail Bridge: server <code>127.0.0.1</code>, port <code>1143</code>, STARTTLS, accept self-signed certificate, and the bridge password shown in the Bridge app. Codes arrive up to ~40&nbsp;s late – the Bridge polls Proton only every 20–40&nbsp;s.</div>
-      <div class="grid-2">
+      <div class="form-group">
+        <label data-t-html="set.accounts.password_system_keyring">Password <small>(system keyring)</small></label>
+        <input id="f-pass" type="password" autocomplete="new-password">
+      </div>
+      <div class="hint" style="margin:0 0 6px" id="smtp-head"></div>
+      <div class="grid-port">
         <div class="form-group">
-          <label data-t="set.accounts.username">Username</label>
-          <input id="f-user" placeholder="user@example.com" autocomplete="off" data-t-ph="set.accounts.user_example_com">
+          <label data-t="set.accounts.smtp_server">SMTP server (sending)</label>
+          <input id="f-smtp-server" placeholder="smtp.example.com" autocomplete="off">
         </div>
         <div class="form-group">
-          <label data-t-html="set.accounts.password_system_keyring">Password <small>(system keyring)</small></label>
-          <input id="f-pass" type="password" autocomplete="new-password">
+          <label data-t="set.accounts.port">Port</label>
+          <input id="f-smtp-port" type="number" value="465">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label data-t="set.accounts.encryption">Encryption</label>
+          <select id="f-smtp-security" onchange="onSmtpSecurityChange()">
+            <option value="ssl" data-t="set.accounts.ssl_tls_port_465">SSL/TLS (port 465)</option>
+            <option value="starttls" data-t="set.accounts.starttls_port_587">STARTTLS (port 587)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label data-t="set.accounts.smtp_user">SMTP username</label>
+          <input id="f-smtp-user" placeholder="" data-t-ph="set.accounts.smtp_user_same" autocomplete="off">
         </div>
       </div>
       <div class="grid-2">
@@ -722,6 +749,107 @@ function tagChips(tags) {
 
 // ================= Accounts =================
 let editAccountId = null
+let providers = []        // the list from Data (mail-providers), loaded once
+let provPicked = null     // the provider applied to the form, if any
+let provAuto = true       // the pick follows the typed address until the user chooses
+const lang2 = () => document.documentElement.lang === 'de' ? 'de' : 'en'
+
+async function loadProviders() {
+  if (!providers.length) providers = await invoke('list_providers').catch(() => [])
+  const sel = document.getElementById('f-provider')
+  sel.innerHTML = `<option value="">${t('set.accounts.service_other')}</option>` +
+    providers.filter(p => p.auth.method !== 'oauth2').map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') +
+    `<option value="graph">${t('set.accounts.microsoft_365_outlook_com')}</option>`
+}
+
+function providerNote(p) {
+  const bits = []
+  if (p.note) bits.push(esc(p.note[lang2()]))
+  if (p.auth.method === 'app-password' && p.links.app_password) bits.push(`<button class="link" onclick="invoke('open_link', { url: '${esc(p.links.app_password)}' })">${t('set.accounts.make_app_password')}</button>`)
+  else if (p.links.docs) bits.push(`<button class="link" onclick="invoke('open_link', { url: '${esc(p.links.docs)}' })">${t('set.accounts.provider_docs')}</button>`)
+  return bits.join(' ')
+}
+
+function showNote(html) {
+  const n = document.getElementById('prov-note')
+  n.innerHTML = html || ''
+  n.style.display = html ? '' : 'none'
+}
+
+// Fill server, ports, encryption and archive folder from the list entry.
+function applyProvider(p) {
+  provPicked = p
+  document.getElementById('f-server').value = p.imap.host
+  document.getElementById('f-port').value = p.imap.port
+  document.getElementById('f-security').value = p.imap.security
+  document.getElementById('f-smtp-server').value = p.smtp.host
+  document.getElementById('f-smtp-port').value = p.smtp.port
+  document.getElementById('f-smtp-security').value = p.smtp.security
+  document.getElementById('f-smtp-user').value = ''
+  if (p.archive_folder) document.getElementById('f-archive').value = p.archive_folder
+  const lab = document.getElementById('f-label')
+  if (!lab.value) lab.value = p.name
+  applyLoginRule()
+  smtpHead()
+  showNote(providerNote(p))
+}
+
+// The login name follows the provider's rule (whole address or the part before @).
+function applyLoginRule() {
+  if (!provPicked || editAccountId) return
+  const u = document.getElementById('f-user')
+  if (!u.value.includes('@')) return
+  u.value = provPicked.auth.username === 'local-part' ? u.value.trim().split('@')[0] : u.value.trim()
+}
+
+function onProviderPick() {
+  const v = document.getElementById('f-provider').value
+  provAuto = false
+  const kind = document.getElementById('f-kind')
+  if (v === 'graph') { kind.value = 'graph'; provPicked = null; showNote(''); onKindChange(); return }
+  kind.value = 'imap'; onKindChange()
+  const p = providers.find(x => x.id === v)
+  if (p) applyProvider(p)
+  else { provPicked = null; showNote('') }
+}
+
+// Typing the address finds the service by its domain; the search runs here, nothing is sent.
+async function onUserInput() {
+  if (editAccountId || !provAuto) return
+  const v = document.getElementById('f-user').value
+  if (!v.includes('@')) return
+  const p = await invoke('find_provider', { address: v }).catch(() => null)
+  const sel = document.getElementById('f-provider')
+  if (p && p.auth.method === 'oauth2') {
+    sel.value = 'graph'; document.getElementById('f-kind').value = 'graph'; provPicked = null
+    showNote(`${esc(p.note[lang2()])} ${t('set.accounts.outlook_no_sending')}`)
+    onKindChange(); return
+  }
+  if (p && (!provPicked || provPicked.id !== p.id)) { sel.value = p.id; applyProvider(p) }
+  else if (!p && provPicked) { sel.value = ''; provPicked = null; showNote('') }
+}
+
+function smtpHead(text) {
+  document.getElementById('smtp-head').textContent = text || t('set.accounts.smtp_hint')
+}
+
+function onSmtpSecurityChange() {
+  const port = document.getElementById('f-smtp-port'), sec = document.getElementById('f-smtp-security').value
+  if (sec === 'starttls' && port.value === '465') port.value = '587'
+  if (sec === 'ssl' && port.value === '587') port.value = '465'
+}
+
+// An account set up before sending existed: suggest the server from the list, or leave it empty.
+async function suggestSmtp(a) {
+  const smtpSet = a.smtp && a.smtp.server
+  if (smtpSet || a.kind === 'graph') return smtpHead(smtpSet ? '' : '')
+  const p = await invoke('find_provider', { address: a.user }).catch(() => null)
+  if (!p || p.auth.method === 'oauth2') return smtpHead(t('set.accounts.smtp_missing'))
+  document.getElementById('f-smtp-server').value = p.smtp.host
+  document.getElementById('f-smtp-port').value = p.smtp.port
+  document.getElementById('f-smtp-security').value = p.smtp.security
+  smtpHead(t('set.accounts.smtp_suggested', { name: p.name }))
+}
 
 function renderStatus(id) {
   if (accounts.find(a => a.id === id)?.disabled) return `<div class="status"><span class="dot"></span><span class="msg dim">${t('set.js.st_disabled')}</span></div>`
@@ -775,9 +903,21 @@ function showAccountView(detail) {
   document.querySelector('.content').scrollTop = 0
 }
 
-function openAccount(id) {
+async function openAccount(id) {
   const a = accounts.find(x => x.id === id) || { port: 993, security: 'ssl', mailbox: 'INBOX' }
   editAccountId = id
+  provPicked = null; provAuto = true
+  await loadProviders()
+  document.getElementById('prov-group').style.display = id ? 'none' : ''
+  document.getElementById('f-provider').value = ''
+  showNote('')
+  const sm = a.smtp || {}
+  document.getElementById('f-smtp-server').value = sm.server || ''
+  document.getElementById('f-smtp-port').value = sm.port || 465
+  document.getElementById('f-smtp-security').value = sm.security || 'ssl'
+  document.getElementById('f-smtp-user').value = sm.user || ''
+  smtpHead(id ? '' : undefined)
+  if (id) suggestSmtp(a)
   document.getElementById('acc-title').textContent = id ? (a.label || t('set.js.edit_account')) : t('set.accounts.add_account_2')
   document.getElementById('f-pass').placeholder = id ? t('set.js.keep_password') : t('set.js.required')
   document.getElementById('f-label').value = a.label || ''
@@ -831,6 +971,7 @@ function onKindChange() {
   const graph = document.getElementById('f-kind').value === 'graph'
   document.getElementById('graph-fields').style.display = graph ? '' : 'none'
   document.getElementById('imap-fields').style.display = graph ? 'none' : ''
+  if (graph && !editAccountId && document.getElementById('f-provider').value !== 'graph') document.getElementById('f-provider').value = 'graph'
   document.getElementById('f-label').placeholder = graph ? t('set.js.eg_work') : t('set.accounts.e_g_gmail')
   // A new Microsoft account is created by signing in; there is nothing to save before.
   const newGraph = graph && !editAccountId
@@ -882,6 +1023,7 @@ function accountForm() {
     pass: document.getElementById('f-pass').value,
     mailbox: document.getElementById('f-mailbox').value || 'INBOX',
     archive_folder: document.getElementById('f-archive').value.trim(),
+    smtp: { server: document.getElementById('f-smtp-server').value.trim(), port: parseInt(document.getElementById('f-smtp-port').value) || 465, security: document.getElementById('f-smtp-security').value, user: document.getElementById('f-smtp-user').value.trim() },
     disabled: document.getElementById('f-disabled').checked,
   }
 }

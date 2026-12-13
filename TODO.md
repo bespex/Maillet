@@ -12,14 +12,6 @@
 
 ## Geplante Aufgaben & Anpassungen
 <!-- Konkrete Features, Refactorings und umsetzbare Arbeitspakete -->
-- [ ] T10 Anbieterliste aus `../Data/mail-providers/v1/` (Android-T15)
-  - Warum: Die Liste gilt für beide Apps; sie füllt IMAP und SMTP, Anmeldeart, Hinweis und Archiv-Ordner.
-  - Fertig, wenn: Lader aus T7 liest sie; Suche nach der Domain läuft lokal, die Adresse wird nicht gesendet; ein kaputtes bekanntes Feld verwirft die Datei, unbekannte Felder werden übersprungen; Tests mit und ohne Netz, kaputter Datei, bekannter und unbekannter Domain.
-  - Siehe: ../Data/mail-providers/README.md
-- [ ] T11 „Konto hinzufügen“ beginnt mit der Wahl des Mail-Dienstes
-  - Fertig, wenn: Auswahl der Dienste der Liste (mit „Anderer Anbieter“ für Eingabe von Hand), die Wahl füllt Server, Ports, Verschlüsselung, Benutzername-Regel und Archiv-Ordner; bei `app-password` Hinweis und Link zum App-Passwort; bei `password` nur das Passwort; Eintippen der Adresse erkennt den Dienst an der Domain; Outlook (`oauth2`) wird erkannt und erklärt: Lesen und Entscheiden über die vorhandene Graph-Anmeldung, **Senden gibt es dort nicht**; `docs/accounts.md` verweist auf die Liste statt eigener Anbietertabelle.
-- [ ] T12 SMTP-Einstellungen je Konto
-  - Fertig, wenn: Server, Port, Verschlüsselung (ssl/starttls, nie unverschlüsselt) und Benutzer stehen in der Konfiguration, vorbelegt aus der Liste; das Passwort bleibt im Schlüsselbund und gilt auch für SMTP; „Verbindung prüfen“ prüft IMAP und SMTP; bestehende Konten bekommen den Vorschlag aus der Liste, sonst fragt die App beim ersten Schreiben; Outlook-Konten haben keine SMTP-Felder.
 - [ ] T13 SMTP-Versand im Mail-Kern
   - Warum: Der Desktop kann bisher nur lesen.
   - Fertig, wenn: eine SMTP-Bibliothek (z. B. `lettre`, mit rustls) sendet eine Text-Mail mit Kopfzeilen `In-Reply-To`/`References` bei Antworten; selbst signierte Zertifikate nur nach der vorhandenen Kontoeinstellung; Fehler kommen verständlich zurück.

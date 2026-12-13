@@ -74,15 +74,15 @@ Voraussetzung: P4
 Prüfung: Dieselben Konten zeigen am Desktop und in Android dieselben Namen (Gmail, IONOS, Fastmail, Proton Bridge geprüft).
 
 ## P6: Mail-Dienste aus der Anbieterliste
-Status: offen
+Status: in Arbeit
 
 Ziel: Konten werden über die Liste der Mail-Dienste eingerichtet, mit IMAP und SMTP; Outlook bleibt lesen und entscheiden.
 
 Voraussetzung: P5 (Lader T7)
 
-- [ ] T10 Anbieterliste aus `../Data/mail-providers/v1/`
-- [ ] T11 „Konto hinzufügen“ beginnt mit der Wahl des Mail-Dienstes
-- [ ] T12 SMTP-Einstellungen je Konto
+- [x] T10 Anbieterliste aus `../Data/mail-providers/v1/`
+- [x] T11 „Konto hinzufügen“ beginnt mit der Wahl des Mail-Dienstes
+- [x] T12 SMTP-Einstellungen je Konto
 
 Prüfung: Je ein Konto bei einem Dienst mit `password` und einem mit `app-password` ist ohne Handeingabe von Servern eingerichtet; IMAP und SMTP werden geprüft.
 

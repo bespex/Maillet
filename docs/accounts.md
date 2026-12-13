@@ -9,7 +9,9 @@ Maillet reads your mail over **IMAP**, the standard protocol nearly every mail p
 
 ## Adding an Account
 
-Open **Settings → Accounts → + Add account**:
+Open **Settings → Accounts → + Add account**. Pick your **mail service** or just type your address: Maillet finds the service by its domain (the search runs on your computer, the address is not sent anywhere) and fills in servers, ports, encryption, the login-name rule and the archive folder. For services that need an app password it shows the note and a link to create one. Choose *Other provider* to enter everything by hand. The list of services is shared with Maillet Android and kept in the [Data repository](https://github.com/bespex/Data/tree/main/mail-providers); Maillet ships a copy and fetches the newest one at start.
+
+The fields:
 
 | Field | What to enter |
 |---|---|
@@ -19,9 +21,10 @@ Open **Settings → Accounts → + Add account**:
 | **Encryption** | *SSL/TLS* (port 993) for almost every provider. *STARTTLS* (port 143) is mainly needed for the Proton Mail Bridge. |
 | **Accept self-signed certificate** | Only for local servers such as the Proton Mail Bridge. Leave it off otherwise. |
 | **Username** | Usually your full email address. |
+| **SMTP server**, **Port**, **Encryption**, **SMTP username** | For sending mail. Filled from the list; always encrypted (SSL/TLS or STARTTLS). The username is only needed if it differs from the one above; the password is the same. Accounts set up earlier get the server suggested from the list when you open them. |
 | **Password** | Your mail password or an *app password* (see below). It's stored in the system keyring. |
 
-**Test connection** logs in and opens the mailbox before you save, and reports how many mails it contains. After saving, the account card shows the connection status.
+**Test connection** logs in and opens the mailbox before you save, reports how many mails it contains and, if an SMTP server is set, signs in there too. After saving, the account card shows the connection status.
 
 ### Tag
 
@@ -33,21 +36,11 @@ An account watches exactly one folder. If your provider or a server-side filter 
 
 ## Common Providers
 
-Many providers don't allow IMAP with your normal password. They require an **app password**: a separate password you create in the provider's security settings, usually only after turning on two-factor authentication.
+The list of services (Gmail, iCloud, Yahoo, GMX, WEB.DE, T-Online, IONOS, Strato, Posteo, mailbox.org, Fastmail and more) is in the [Data repository](https://github.com/bespex/Data/tree/main/mail-providers) and is what *Add account* uses. Many providers don't allow IMAP with your normal password. They require an **app password**: a separate password you create in the provider's security settings, usually only after turning on two-factor authentication. Maillet shows the note and the link for each service.
 
-| Provider | Server | Port / encryption | Password |
-|---|---|---|---|
-| Gmail / Google Workspace | `imap.gmail.com` | 993 SSL/TLS | [App password](https://myaccount.google.com/apppasswords) |
-| iCloud Mail | `imap.mail.me.com` | 993 SSL/TLS | [App-specific password](https://support.apple.com/en-us/102654); username without `@icloud.com` |
-| Yahoo Mail | `imap.mail.yahoo.com` | 993 SSL/TLS | App password |
-| GMX | `imap.gmx.net` | 993 SSL/TLS | Normal password; first enable *POP3/IMAP access* in the GMX settings |
-| WEB.DE | `imap.web.de` | 993 SSL/TLS | Normal password; first enable *POP3/IMAP access* in the WEB.DE settings |
-| Posteo | `posteo.de` | 993 SSL/TLS | Normal password |
-| mailbox.org | `imap.mailbox.org` | 993 SSL/TLS | Normal password |
-| Proton Mail | `127.0.0.1` | 1143 STARTTLS | Bridge password, see [below](#proton-mail) |
-| Outlook.com, Microsoft 365 | – | – | Not via IMAP; see the [workarounds below](#microsoft-outlookcom-microsoft-365) |
+Two cases are not in the list because they need special settings: the [Proton Mail Bridge](#proton-mail) (local server, STARTTLS, self-signed certificate) and [Outlook.com / Microsoft 365](#microsoft-outlookcom-microsoft-365), which Microsoft only opens through its own sign-in. Maillet reads and sorts those accounts, but it does not send mail from them.
 
-Providers change their settings now and then. If a connection fails, check your provider's help page for the current IMAP settings.
+Providers change their settings now and then. If a connection fails, check your provider's help page for the current settings.
 
 ### Proton Mail
 

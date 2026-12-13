@@ -14,3 +14,4 @@ get() { # <path in Data> <target file>
 local="${1:-}"
 mkdir -p "$root/src-tauri/data"
 get folder-roles/v1/roles.json folder-roles-v1.json
+get mail-providers/v1/providers.json mail-providers-v1.json
