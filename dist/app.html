@@ -387,7 +387,7 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .toast button:hover{background:rgba(127,127,127,.25)}
 #view>.zone:first-child{margin-top:0}
 .noise-head{margin-top:18px}
-/* Rauschen als einzeilige Liste unter dem Raster; Werkzeuge nur beim Überfahren oder bei Fokus */
+/* Nebenbei als einzeilige Liste unter dem Raster; Werkzeuge nur beim Überfahren oder bei Fokus */
 .nlist{display:flex;flex-direction:column}
 .nrow{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 8px;border-bottom:1px solid var(--sx-line);border-radius:var(--sx-radius-m);cursor:pointer;font-size:13px;color:var(--sx-ink-2)}
 .nrow:hover,.nrow:focus-visible{background:var(--sx-hover);outline:none}
@@ -399,7 +399,7 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .nrow:hover .nacts,.nrow:focus-within .nacts{display:flex}
 .nrow:hover .when,.nrow:focus-within .when{display:none}
 .nrow .ib.main{color:var(--sx-accent-ink)}
-/* Im Blick: die Karte „Im Fokus“, darunter „Danach“ als Zeilen, das Rauschen eingeklappt am Fuß */
+/* Im Blick: die Karte „Im Fokus“, darunter „Danach“ als Zeilen, das Nebenbei eingeklappt am Fuß */
 .mcard.focus{padding:16px 18px 14px;gap:8px;--bar:var(--sx-accent);box-shadow:inset 4px 0 0 var(--bar),0 6px 22px color-mix(in srgb,var(--sx-accent) 14%,transparent)}
 .mcard.focus.read{opacity:1}
 .mcard.focus .mc-subj{font-size:16px}
@@ -459,6 +459,25 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
   .cards{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
   #view{padding:20px 22px 40px}
 }
+/* Alter und Warten: ein Zustand, nie nach Alter gefärbt */
+.wtag{font-size:12px;color:var(--sx-ink-2);white-space:nowrap}
+.wdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--sx-warn);margin-right:5px;vertical-align:1px}
+.age{white-space:nowrap}
+.decided{font-size:12px;text-align:right;padding:2px 4px}
+/* Belohnung: die Karte gleitet weg, die Zahl rollt, der leere Eingang bekommt seinen Haken */
+.fly{animation:flyr .2s ease-in forwards;z-index:30}
+.fly-l{animation-name:flyl}
+@keyframes flyr{to{transform:translateX(70%);opacity:0}}
+@keyframes flyl{to{transform:translateX(-70%);opacity:0}}
+.tab .n.tick{animation:roll .2s ease}
+@keyframes roll{from{transform:translateY(-70%);opacity:0}to{transform:none;opacity:1}}
+.empty.done .serif{font:600 26px/1.3 Georgia,"Noto Serif",serif;color:var(--sx-ink);margin:10px 0 4px}
+.big-check{width:72px;height:72px;color:var(--sx-accent-ink)}
+.big-check circle{fill:none;stroke:currentColor;stroke-width:2;opacity:.25}
+.big-check path{fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:50;stroke-dashoffset:0}
+.big-check.draw path{stroke-dashoffset:50;animation:drawcheck .4s .05s ease-out forwards}
+@keyframes drawcheck{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.fly{display:none}.tab .n.tick{animation:none}.big-check.draw path{animation:none;stroke-dashoffset:0}.empty.done.draw{animation:pop .3s ease}}
 @keyframes pop{from{opacity:0;transform:scale(.98) translateY(3px)}to{opacity:1;transform:none}}
 @keyframes up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -626,11 +645,16 @@ async function refresh() {
 
 function render() {
   const d = S.data || { accounts: [], mails: [], status: [] };
-  // Gezählt wird, was „Im Blick“ zeigt, gelesen oder nicht: ohne Gemerktes und ohne Rauschen.
+  // Gezählt wird, was „Im Blick“ zeigt, gelesen oder nicht: ohne Gemerktes und ohne Nebenbei.
   const total = blickCount(d, 'all');
   reportBlick(d);
   const badge = $('#navBadge');
-  badge.hidden = !total; badge.textContent = total > 99 ? '99+' : total;
+  const shown = total > 99 ? '99+' : String(total);
+  if (badge.textContent !== shown && !badge.hidden) { badge.classList.remove('tick'); void badge.offsetWidth; badge.classList.add('tick'); }
+  badge.hidden = !total; badge.textContent = shown;
+  // Mit der letzten Entscheidung wird der Eingang leer: dann gibt es den großen Moment (nur einmal, nicht beim Laden).
+  if (S.data && S.prevBlick > 0 && total === 0 && Date.now() - (S.decidedAt || 0) < 3000) S.momentAt = Date.now();
+  if (S.data) S.prevBlick = total;
   const kb = $('#keptBadge'), nKept = keptCount();
   kb.hidden = !nKept; kb.textContent = nKept;
   TABS.forEach(([id, view, key]) => {
@@ -674,7 +698,7 @@ function onboarding() {
 
 // „Im Blick“ zeigt alles, was im Eingang liegt und keinen Stern hat, gelesen oder nicht: die älteste
 // Mail als Karte „Im Fokus“ (oder die, die man selbst in den Fokus genommen hat), den Rest als „Danach“,
-// Rauschen eingeklappt am Fuß. Gemerkte Mails (Stern) stehen unter „Gemerkt“.
+// „Nebenbei“ eingeklappt am Fuß. Gemerkte Mails (Stern) stehen unter „Gemerkt“.
 const FOCUS_KEY = 'maillet.focus';
 const mailKey = m => m.message_id || m.id;
 const getFocusKey = () => { try { return localStorage.getItem(FOCUS_KEY); } catch (e) { return null; } };
@@ -687,7 +711,7 @@ const isOld = m => { const c = oldCutoff(m.account_id); return c != null && !m.f
 function blickLists(d, acc = S.filter) {
   const keptIds = new Set((d.kept || []).map(m => m.id));
   const listed = d.mails.filter(m => (acc === 'all' || m.account_id === acc) && !keptIds.has(m.id) && !m.flagged && !isOld(m));
-  // Was man selbst in den Fokus nimmt, steht dort, auch wenn es als Rauschen gilt.
+  // Was man selbst in den Fokus nimmt, steht dort, auch wenn es künftig nebenbei kommt.
   const want = getFocusKey(), quiet = m => m.bulk && mailKey(m) !== want && !answerTo(m);
   const people = listed.filter(m => !quiet(m)).sort(byDate(1)), noise = listed.filter(quiet).sort(byDate(-1));
   const i = want ? people.findIndex(m => mailKey(m) === want) : -1;
@@ -741,11 +765,14 @@ function home(d) {
   const quiet = !focus && !S.codes.length;
   const noiseHead = `<div class="zone noise-head ${S.noiseOpen ? 'open' : ''}" data-act="noiseToggle" role="button" tabindex="0" aria-expanded="${S.noiseOpen}"><span class="twist">▸</span>${ic('mute', 'sm')}${t('home.noise')}<span class="faint">${noise.length}</span><span class="grow"></span>${S.noiseOpen ? `<button class="link" data-act="archiveNoise" title="${t('home.noise_all_tip')}">${t('home.noise_all')}</button>` : ''}</div>`;
   return `${achips}
+    ${!quiet && decidedToday() ? `<div class="decided faint">${t(decidedToday() > 1 ? 'home.decided' : 'home.decided_one', { n: decidedToday() })}</div>` : ''}
     <div class="cards"><div id="codes"></div></div>
     ${focus ? `<div class="focus-wrap">${focusCard(focus)}</div>` : ''}
     ${rest.length ? `<div class="zone">${t('home.then')}<span class="grow"></span><span class="faint">${rest.length}</span>${densitySwitch()}</div><div class="nlist">${rest.map(thenRow).join('')}</div>` : ''}
-    ${quiet ? (S.loading ? skeleton() : greetEmpty(checking ? t('home.checking') : olderText || t(inInbox ? 'home.empty' : 'home.none'),
-    kept.length ? `<button class="link" data-act="kept">${t(kept.length > 1 ? 'home.kept' : 'home.kept_one', { n: kept.length })}</button>` : '')) : ''}
+    ${quiet ? (S.loading ? skeleton() : (() => {
+      const note = kept.length ? `<button class="link" data-act="kept">${t(kept.length > 1 ? 'home.kept' : 'home.kept_one', { n: kept.length })}</button>` : '';
+      return !checking && !olderText && (inInbox || decidedToday()) ? doneEmpty(note) : greetEmpty(checking ? t('home.checking') : olderText || t('home.none'), note);
+    })()) : ''}
     ${noise.length ? `${noiseHead}${S.noiseOpen ? `<div class="nlist">${noise.map(noiseRow).join('')}</div>` : ''}` : ''}
     ${olderText && !quiet ? `<div class="more">${olderText}</div>` : ''}
     ${oldHidden ? `<div class="more">${t(oldHidden > 1 ? 'home.old' : 'home.old_one', { n: oldHidden })}</div>` : ''}
@@ -753,6 +780,9 @@ function home(d) {
 }
 // Leerzustand der Übersicht: Begrüßung, Stand und (als Link) was noch unter Gemerkt liegt.
 const greetEmpty = (text, note) => `<div class="empty"><div class="big">🌿</div><b>${greet()}.</b><p>${esc(text)}</p>${note ? `<p>${note}</p>` : ''}</div>`;
+const decidedLine = () => { const n = decidedToday(); return n ? `<p class="faint">${t(n > 1 ? 'home.decided' : 'home.decided_one', { n })}</p>` : ''; };
+// Der leere Eingang nach getaner Arbeit: ein ruhiger, großer Haken und der Satz in der Serife.
+const doneEmpty = note => `<div class="empty done ${S.momentAt && Date.now() - S.momentAt < 1500 ? 'draw' : ''}"><svg class="big-check ${S.momentAt && Date.now() - S.momentAt < 1500 ? 'draw' : ''}" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l8 8 15-17"/></svg><p class="serif">${t('home.empty')}</p>${decidedLine()}${note ? `<p>${note}</p>` : ''}</div>`;
 // Die große Karte: mit der Marke „IM FOKUS“ und beschrifteten Knöpfen.
 function focusCard(m) {
   const codes = (m.findings || []).filter(f => f.feature === 'otp');
@@ -779,25 +809,59 @@ const noiseRow = m => `<div class="nrow ${m.seen ? 'read' : ''}" data-act="open"
     <span class="faint when">${esc(when(m.date))}</span>
     <span class="nacts">${rowActs(m, false)}</span>
   </div>`;
-/* Wie ausführlich Mails in Listen stehen: eine Wahl für „Danach“, Gemerkt und die Suche. Rauschen bleibt kompakt. */
+/* Wie ausführlich Mails in Listen stehen: eine Wahl für „Danach“, Gemerkt und die Suche. Nebenbei bleibt kompakt. */
 const DENSITY = ['compact', 'normal', 'full'], DENSITY_KEY = 'maillet.density';
 let density = (() => { try { const d = localStorage.getItem(DENSITY_KEY); return DENSITY.includes(d) ? d : 'normal'; } catch (e) { return 'normal'; } })();
 function setDensity(d) { density = d; try { localStorage.setItem(DENSITY_KEY, d); } catch (e) { /* gilt bis zum Neustart */ } render(); }
 const densitySwitch = () => `<span class="dens" role="group" aria-label="${t('density.label')}">${DENSITY.map((d, i) => `<button class="${density === d ? 'on' : ''}" data-act="density" data-v="${d}" aria-pressed="${density === d}" title="${t('density.' + d)}">${ic('dens' + (i + 1), 'sm')}</button>`).join('')}</span>`;
 /** Eine Mail als Zeile. attrs: was ein Klick öffnet; name: fertiges HTML; tags davor, note hinter dem Betreff; max: höchste Stufe. */
-function mailRow(m, { attrs, name = esc(sender(m)), tags = '', note = '', acts = '', cls = '', max }) {
+function mailRow(m, { attrs, name = esc(sender(m)), tags = '', note = '', acts = '', cls = '', max, lead = '' }) {
   const d = max && DENSITY.indexOf(max) < DENSITY.indexOf(density) ? max : density;
   const subj = esc(m.subject || t('mail.no_subject')), prev = m.preview ? esc(m.preview) : '';
   const time = `<span class="faint when">${esc(when(m.date))}</span>`, nacts = acts ? `<span class="nacts">${acts}</span>` : '';
   const open = k => `<div class="nrow then ${k} ${cls}" ${attrs} tabindex="0">`;
-  if (d === 'compact') return `${open('')}${tags}<span class="grow"><b>${name}</b> · ${subj}${note}${prev ? ` <span class="sub">– ${prev}</span>` : ''}</span>${time}${nacts}</div>`;
+  const lh = lead ? `<span class="faint age">${esc(lead)} · </span>` : '';
+  if (d === 'compact') return `${open('')}${tags}<span class="grow">${lh}<b>${name}</b> · ${subj}${note}${prev ? ` <span class="sub">– ${prev}</span>` : ''}</span>${time}${nacts}</div>`;
   const acc = (S.accounts || []).filter(a => !a.disabled).length > 1 ? esc(m.account) : '';
   const clip = m.has_attachments ? ic('clip', 'sm') : '';
-  if (d === 'normal') return `${open('d2')}<div class="rb"><div class="l1"><b>${name}</b>${tags}${note}<span class="acc">${acc}</span>${clip}${time}</div><div class="l2"><span class="sj">${subj}</span>${prev ? ` <span class="sub">– ${prev}</span>` : ''}</div></div>${nacts}</div>`;
-  return `${open('d3')}${avatar(m)}<div class="rb"><div class="l1"><b>${name}</b>${tags}${note}<span class="acc">${acc}</span>${clip}${time}</div><div class="l2">${subj}</div>${prev ? `<div class="l3">${prev}</div>` : ''}</div>${nacts}</div>`;
+  if (d === 'normal') return `${open('d2')}<div class="rb"><div class="l1">${lh}<b>${name}</b>${tags}${note}<span class="acc">${acc}</span>${clip}${time}</div><div class="l2"><span class="sj">${subj}</span>${prev ? ` <span class="sub">– ${prev}</span>` : ''}</div></div>${nacts}</div>`;
+  return `${open('d3')}${avatar(m)}<div class="rb"><div class="l1">${lh}<b>${name}</b>${tags}${note}<span class="acc">${acc}</span>${clip}${time}</div><div class="l2">${subj}</div>${prev ? `<div class="l3">${prev}</div>` : ''}</div>${nacts}</div>`;
 }
 const openAttrs = m => `data-act="open" data-id="${esc(m.id)}"`, outAttrs = m => `data-act="openOut" data-key="${esc(outKey(m))}"`;
+// „Heute entschieden“: lokal je Gerät, ab Mitternacht neu. Bestätigung, kein Ziel. Gezählt wird, was „Im Blick“
+// endgültig verlässt (Erledigt, Ablegen, Löschen, Senden & erledigt); Merken und Massenaktionen zählen nicht.
+const DECIDED_KEY = 'maillet.decided';
+const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+function decidedToday() { try { const v = JSON.parse(localStorage.getItem(DECIDED_KEY) || '{}'); return v.day === dayKey() ? v.n || 0 : 0; } catch (e) { return 0; } }
+function bumpDecided(by) {
+  try { localStorage.setItem(DECIDED_KEY, JSON.stringify({ day: dayKey(), n: Math.max(0, decidedToday() + by) })); } catch (e) { /* ohne Speicher keine Zahl */ }
+  if (by > 0) S.decidedAt = Date.now();
+  render();
+}
+const inBlick = m => !!(m && !m.folder && !m.task && S.data && blickLists(S.data, 'all').people.some(x => x.id === m.id));
+// Merkt sich vor der Handlung, ob die Mail in „Im Blick“ stand; zählt erst nach dem Erfolg, und Rückgängig zählt zurück.
+const willDecide = m => { const was = inBlick(m); return { count: () => { if (was) bumpDecided(1); }, back: () => { if (was) bumpDecided(-1); } }; };
+// Die Karte gleitet weg (nach rechts: voran, nach links: gemerkt); die nächste steht sofort da.
+function flyOut(el, dir) {
+  if (!el || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  const r = el.getBoundingClientRect(), g = el.cloneNode(true);
+  ['data-act', 'data-id', 'id'].forEach(a => g.removeAttribute(a));
+  g.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;pointer-events:none`;
+  g.className += ` fly ${dir === 'l' ? 'fly-l' : ''}`;
+  $('#toasts').parentNode.appendChild(g);
+  setTimeout(() => g.remove(), 260);
+}
+// Alter in Tagen (nach Kalendertagen), als Text: „seit heute“, „seit 9 Tagen“, ab acht Wochen „seit n Wochen“.
+const ageDays = ts => Math.max(0, Math.floor((new Date(new Date().toDateString()) - new Date(new Date(ts * 1000).toDateString())) / 86400000));
+function ageText(ts) {
+  const d = ageDays(ts);
+  return d === 0 ? t('age.today') : d === 1 ? t('age.yesterday') : d >= 56 ? t('age.weeks', { n: Math.floor(d / 7) }) : t('age.days', { n: d });
+}
+// Meldungen nennen die Sache, nicht den Ort; Betreffs auf etwa 40 Zeichen gekürzt.
+const short = (x, n = 40) => { x = (x || '').trim(); return x.length > n ? x.slice(0, n - 1).trimEnd() + '…' : x; };
+const said = (key, m) => m && m.subject ? t(key, { s: short(m.subject) }) : t(key + '_plain');
 const toName = m => t('mail.to', { a: esc((m.to || []).join(', ')) });
+const keptRow = m => mailRow(m, { attrs: openAttrs(m), cls: m.seen ? 'read' : '', tags: stateTags(m), acts: rowActs(m, true), lead: ageText(m.date) });
 const thenRow = m => mailRow(m, { attrs: openAttrs(m), cls: m.seen ? 'read' : '', tags: stateTags(m), acts: rowActs(m, true) });
 // Besondere Zustände einer Mail als kleines Abzeichen am Absender-Symbol (rechts unten),
 // sichtbar ohne Überfahren. Weitere Zustände können hier dazukommen.
@@ -819,8 +883,10 @@ function answerTo(m) {
 }
 const draftFor = m => m && m.message_id && !m.folder ? (outOf(m.account_id).drafts || []).find(d => d.message_id && d.in_reply_to === m.message_id) : undefined;
 const stateTags = m => (answerTo(m) ? `<span class="tag answer">${t('tag.answer')}</span>` : '') + (draftFor(m) ? `<span class="tag draft">${t('tag.draft')}</span>` : '');
-const waitRow = m => mailRow(m, { attrs: outAttrs(m), cls: 'wait', name: toName(m), max: 'normal',
-  acts: `<button class="ib sm" data-act="expect" data-key="${esc(outKey(m))}" data-on="0" title="${t('wait.end')}">${ic('x', 'sm')}</button>` });
+const followed = m => (outOf(m.account_id).followups || []).includes(m.message_id);
+const waitTag = m => `<span class="wtag"><i class="wdot"></i>${esc(t('wait.state', { a: ageText(m.date) }))}${followed(m) ? ` · ${t('wait.followed')}` : ''}</span>`;
+const waitRow = m => mailRow(m, { attrs: outAttrs(m), cls: 'wait', name: toName(m), max: 'normal', tags: waitTag(m),
+  acts: `${canWrite(m.account_id) ? `<button class="ib sm" data-act="chase" data-key="${esc(outKey(m))}" title="${t('wait.chase_tip')}">${ic('reply', 'sm')}</button>` : ''}<button class="ib sm" data-act="expect" data-key="${esc(outKey(m))}" data-on="0" title="${t('wait.end')}">${ic('x', 'sm')}</button>` });
 let outSeq = 0;
 async function refreshOut() {
   const seq = ++outSeq;
@@ -837,7 +903,7 @@ async function setExpected(m, on, quiet) {
   render(); if (S.open) renderReader();
   try {
     await invoke('set_expected', { accountId: m.account_id, messageId: m.message_id, on });
-    if (!quiet) toast(t(on ? 'toast.expected' : 'toast.not_expected'), false, { label: t('toast.undo'), run: () => setExpected(m, !on, true) });
+    if (!quiet) toast(on ? t('toast.expected') : t('toast.not_expected', { r: short((m.to || []).join(', ')) }), false, { label: t('toast.undo'), run: () => setExpected(m, !on, true) });
   } catch (e) { if (before) o.waiting = before; render(); toast(String(e), true); }
 }
 // Ist die Antwort entschieden (erledigt, abgelegt, gelöscht), endet das Warten; „Rückgängig“ stellt es wieder her.
@@ -854,18 +920,18 @@ const keptCount = () => ((S.data && S.data.kept) || []).length + (S.tasks || [])
 function keptView(d) {
   const mails = (d.kept || []).filter(m => S.filter === 'all' || m.account_id === S.filter);
   const old = (S.tasks || []).filter(it => S.filter === 'all' || it.mail.account_id === S.filter);
-  const items = [...mails.map(m => ({ date: m.date || 0, html: thenRow(m) })), ...old.map(it => ({ date: it.mail.date || 0, html: legacyRow(it) }))].sort((a, b) => a.date - b.date);
+  const items = [...mails.map(m => ({ date: m.date || 0, html: keptRow(m) })), ...old.map(it => ({ date: it.mail.date || 0, html: legacyRow(it) }))].sort((a, b) => a.date - b.date);
   // Ist die Antwort schon da, steht sie in „Im Blick“.
   const answered = new Set(d.mails.map(answerTo).filter(Boolean).map(w => w.message_id));
   const waiting = allWaiting().filter(m => (S.filter === 'all' || m.account_id === S.filter) && !answered.has(m.message_id)).sort(byDate(1));
   const loading = !S.tasks && !mails.length;
   return `<div class="hero"><h1>${t('app.kept')}</h1><p>${t('kept.summary', { n: items.length })}</p></div>
-    <div class="zone">${ic('bookmark', 'sm')}${t('kept.todo')}<span class="grow"></span><span class="faint">${items.length}</span>${densitySwitch()}</div>
+    <div class="zone">${ic('bookmark', 'sm')}${t('kept.todo')}<span class="grow"></span><span class="faint">${items.length}${items.length && ageDays(items[0].date) >= 1 ? ` · ${t('kept.oldest', { a: ageText(items[0].date) })}` : ''}</span>${densitySwitch()}</div>
     ${items.length ? `<div class="nlist">${items.map(i => i.html).join('')}</div>` : loading ? skeleton() : empty(t('kept.empty'))}
     ${waiting.length ? `<div class="zone">${ic('clock', 'sm')}${t('kept.waiting')}<span class="grow"></span><span class="faint">${waiting.length}</span></div><div class="nlist">${waiting.map(waitRow).join('')}</div>` : ''}`;
 }
 // Altbestand: eine Mail im Ordner „Tasks“. Erledigt archiviert sie, „In den Fokus nehmen“ holt sie in den Eingang.
-const legacyRow = it => { const m = it.mail, key = esc(taskKey(it)); return mailRow(m, { attrs: `data-act="openTask" data-key="${key}"`, note: `<span class="tag" title="${t('kept.legacy_tip')}">${t('kept.legacy')}</span>`,
+const legacyRow = it => { const m = it.mail, key = esc(taskKey(it)); return mailRow(m, { lead: ageText(m.date), attrs: `data-act="openTask" data-key="${key}"`, note: `<span class="tag" title="${t('kept.legacy_tip')}">${t('kept.legacy')}</span>`,
   acts: `${writeButtons(m, key)}<button class="ib sm" data-act="taskMove" data-key="${key}" data-to="inbox" title="${keyTip(t('card.focus'), 'focus')}">${ic('focus', 'sm')}</button><button class="ib sm main" data-act="taskMove" data-key="${key}" data-to="archive" title="${keyTip(t('card.archive'), 'archive')}">${ic('check', 'sm')}</button>` }); };
 /* ---- Postfächer: Kacheln je Konto, Ordnernamen nach ihrer Rolle (Data: folder-roles) ---- */
 const ROLE_ICON = { inbox: 'inbox', sent: 'send', drafts: 'file', archive: 'box', junk: 'ban', trash: 'trash' };
@@ -919,11 +985,12 @@ function roleCard(role, boxes, all) {
   const latest = known.flatMap(x => x.g.latest.map(m => ({ m, path: x.f.path }))).sort((a, b) => (b.m.date || 0) - (a.m.date || 0)).slice(0, 2);
   const merged = all && parts.length > 1, acc = merged ? '*' : parts[0].b.account_id, folder = merged ? `role:${role}` : parts[0].f.path;
   const waiting = role === 'sent' ? parts.reduce((a, x) => a + (outOf(x.b.account_id).waiting || []).length, 0) : 0;
+  const oldestWait = role === 'sent' ? Math.min(...parts.flatMap(x => (outOf(x.b.account_id).waiting || []).map(w => w.date || Infinity))) : Infinity;
   const recent = known.filter(x => x.g.recent != null).length ? sum('recent') : null;
   const meta = [
     role === 'junk' && sum('unread') ? t('dash.unread_n', { n: sum('unread') }) : '',
     recent != null && sum('count') && role !== 'drafts' ? t('dash.recent', { n: recent }) : '',
-    waiting ? `<span class="hot">${t(waiting > 1 ? 'dash.waiting' : 'dash.waiting_one', { n: waiting })}</span>` : '',
+    waiting ? `<span class="hot">${t(waiting > 1 ? 'dash.waiting' : 'dash.waiting_one', { n: waiting })}${Number.isFinite(oldestWait) && ageDays(oldestWait) >= 1 ? ` · ${t('dash.oldest_wait', { a: ageText(oldestWait) })}` : ''}</span>` : '',
   ].filter(Boolean).join(' · ');
   const count = sum('count'), name = parts[0].f.name;
   return `<div class="dc" data-act="boxOpen" data-acc="${esc(acc)}" data-folder="${esc(folder)}">
@@ -1248,7 +1315,7 @@ function readerActs(m) {
   if (m.folder) {
     if (m.folder === o.drafts_folder) return `<button class="ab main" data-act="writeOn">${ic('pen', 'sm')}${t('reader.write_on')}</button>`;
     const waits = (o.waiting || []).some(w => w.message_id === m.message_id);
-    const expect = m.folder === o.sent && m.message_id ? `<button class="ab ${waits ? 'on' : ''}" data-act="expect" data-on="${waits ? 0 : 1}">${ic('clock', 'sm')}${t(waits ? 'wait.end' : 'wait.start')}</button>` : '';
+    const expect = m.folder === o.sent && m.message_id ? `<button class="ab ${waits ? 'on' : ''}" data-act="expect" data-on="${waits ? 0 : 1}">${ic('clock', 'sm')}${t(waits ? 'wait.end' : 'wait.start')}</button>${waits && canWrite(m.account_id) ? `<button class="ab" data-act="chase" title="${t('wait.chase_tip')}">${ic('reply', 'sm')}${t('wait.chase')}</button>` : ''}` : '';
     return `${reply}${expect}<span class="grow"></span>${forward}<span class="muted" style="font-size:12.5px;align-self:center">${esc(m.folder)}</span>`;
   }
   if (can('archive')) out.push(`<button class="ab main" data-act="archive" data-id="${id}" title="${keyTip(t('card.archive'), 'archive')}">${ic('check', 'sm')}${t('reader.done')}</button>`);
@@ -1382,14 +1449,15 @@ function inboxDrop(id) { if (S.inbox) { S.inbox = S.inbox.filter(m => m.id !== i
 function inboxSeen(id, seen) { (S.inbox || []).forEach(m => { if (m.id === id) m.seen = seen; }); if (S.view === 'inbox') render(); }
 async function archive(id) {
   const card = document.querySelector(`.mcard[data-id="${CSS.escape(id)}"]`);
-  const m = findMail(id), kept = isKept(id), waited = answerTo(m);
+  const m = findMail(id), kept = isKept(id), waited = answerTo(m), dec = willDecide(m);
   if (card) card.style.opacity = .4;
   try {
     const folder = await invoke('archive_mail', { id });
-    const rewait = endWaiting(waited);
+    const rewait0 = endWaiting(waited), rewait = () => { rewait0(); dec.back(); };
+    flyOut(card, 'r'); dec.count();
     inboxDrop(id);
     if (S.open && S.open.id === id) closeReader();
-    toast(t('toast.archived', { f: folder }), false, m && undoBack({ account_id: m.account_id, folder, message_id: m.message_id, kept }, rewait));
+    toast(said('toast.archived', m), false, m && undoBack({ account_id: m.account_id, folder, message_id: m.message_id, kept }, rewait));
   } catch (e) {
     if (card) card.style.opacity = 1;
     toast(String(e), true);
@@ -1454,6 +1522,7 @@ function toast(text, error, action, ms) {
 }
 async function toggleKeep(id) {
   const kept = isKept(id);
+  if (!kept) flyOut(document.querySelector(`.mcard[data-id="${CSS.escape(id)}"]`), 'l');
   // Sofort zeigen; die Synchronisation mit dem Server bestätigt es kurz danach.
   const before = S.data.kept || [];
   const mail = S.data.mails.find(m => m.id === id) || before.find(m => m.id === id) || (S.inbox || []).find(m => m.id === id);
@@ -1461,7 +1530,7 @@ async function toggleKeep(id) {
   render(); if (S.open && S.open.id === id) renderReader();
   try {
     await invoke('set_kept', { id, kept: !kept });
-    toast(kept ? t('toast.unkept') : t('toast.kept'), false, { label: t('toast.undo'), run: () => toggleKeep(id) });
+    toast(kept ? t('toast.unkept') : said('toast.kept', mail), false, { label: t('toast.undo'), run: () => toggleKeep(id) });
   } catch (e) {
     S.data.kept = before; render();
     toast(String(e), true);
@@ -1510,12 +1579,13 @@ const mailById = id => (S.data && S.data.mails.find(m => m.id === id)) || (S.dat
 async function fileMail(id, catId) {
   const cat = cats().find(c => c.id === catId);
   if (!cat || (mailById(id) || {}).folder) return;
-  const mid = (mailById(id) || {}).message_id, waited = answerTo(mailById(id));
+  const mid = (mailById(id) || {}).message_id, waited = answerTo(mailById(id)), dec = willDecide(mailById(id));
   const card = document.querySelector(`.mcard[data-id="${CSS.escape(id)}"]`);
   if (card) card.style.opacity = .4;
   try {
     const r = await invoke('file_mail', { id, category: catId });
-    const messageId = r.message_id || mid, rewait = endWaiting(waited);
+    const messageId = r.message_id || mid, rewait0 = endWaiting(waited), rewait = () => { rewait0(); dec.back(); };
+    flyOut(card, 'r'); dec.count();
     inboxDrop(id);
     if (S.open && S.open.id === id) closeReader();
     render();
@@ -1881,12 +1951,13 @@ function runAction(a, id, anchor) {
 }
 async function trashMail(id) {
   try {
-    const waited = answerTo(mailById(id));
+    const was = mailById(id), waited = answerTo(was), dec = willDecide(was);
     const gone = await invoke('trash_mail', { id });
-    const rewait = endWaiting(waited);
+    const rewait0 = endWaiting(waited), rewait = () => { rewait0(); dec.back(); };
+    dec.count();
     inboxDrop(id);
     if (S.open && S.open.id === id) closeReader();
-    toast(t('toast.trashed'), false, undoBack(gone, rewait));
+    toast(said('toast.trashed', was), false, undoBack(gone, rewait));
   } catch (e) { toast(String(e), true); }
 }
 // Altbestand aus dem Ordner „Tasks“: erledigen (Archiv) oder in den Eingang zurückholen (dann im Fokus).
@@ -1908,7 +1979,7 @@ async function taskMove(key, to) {
       S.tasks = [...S.tasks.filter(x => x.mail.message_id !== it.mail.message_id), { ...it, status: from }]; render();
       return invoke('move_task', { ...args, from: 'open', to: from, fromFolder: folder }).then(refreshTasks).catch(e => toast(String(e), true));
     };
-    toast(t('toast.task_archived'), false, { label: t('toast.undo'), run: undo });
+    toast(said('toast.archived', it.mail), false, { label: t('toast.undo'), run: undo });
   } catch (e) {
     pendingMoves.delete(it.mail.message_id);
     S.tasks = before; render();
@@ -2128,7 +2199,7 @@ function mailFor(id, key) {
   return id ? mailById(id) : S.open;
 }
 let starting = false;
-async function answer(m, forward) {
+async function answer(m, forward, chase) {
   if (!m || C || starting) return;
   if (!canWrite(m.account_id)) { toast(t('send.graph'), true); return; }
   if (!sendable().some(a => a.id === m.account_id)) { offerSetup(); return; }
@@ -2139,7 +2210,7 @@ async function answer(m, forward) {
     const c = await loadContent(m), own = m.folder && m.folder === outOf(m.account_id).sent;
     const start = await invoke('start_answer', { subject: m.subject || '', who: sender(m), date: when(m.date, true), text: c.text || '', forward });
     const to = forward ? [] : own ? m.to || [] : c.reply_to && c.reply_to.length ? c.reply_to : [m.from_addr].filter(Boolean);
-    openCompose({ mode: forward ? 'forward' : 'reply', acc: m.account_id, to, subject: start.subject, body: start.body,
+    openCompose({ mode: forward ? 'forward' : 'reply', acc: m.account_id, to, subject: start.subject, body: start.body, expects: !!chase, chase: chase ? m : null,
       in_reply_to: forward ? null : m.message_id, references: forward ? [] : [...(m.references || [])],
       from: m, note: forward && (c.attachments || []).length ? t('compose.no_attachments') : '' });
   } catch (e) { toast(String(e), true); }
@@ -2301,7 +2372,9 @@ listen('send-state', ev => {
   if (j.toast && st.state !== 'cancelled') j.toast.remove();
   if (st.state === 'sent') {
     toast(t(j.done ? 'send.sent_done' : 'send.sent'));
+    if (j.c.chase) setExpected(j.c.chase, false, true);
     if (j.done) {
+      if (inBlick(j.done)) bumpDecided(1);
       endWaiting(answerTo(j.done));
       if (j.done.task) taskMove(j.done.key, 'archive'); else inboxDrop(j.done.id);
     }
@@ -2342,6 +2415,7 @@ document.addEventListener('click', e => {
     case 'forward': answer(mailFor(id, el.dataset.key), true); break;
     case 'writeOn': writeOn(S.open); break;
     case 'openOut': { const w = [...allWaiting(), ...allDrafts()].find(m => outKey(m) === el.dataset.key); if (w) showMail(w); break; }
+    case 'chase': { const m = el.dataset.key ? allWaiting().find(w => outKey(w) === el.dataset.key) : S.open; if (m) answer(m, false, true); break; }
     case 'expect': { const m = el.dataset.key ? allWaiting().find(w => outKey(w) === el.dataset.key) : S.open; if (m) setExpected(m, el.dataset.on === '1'); break; }
     case 'cpBack': leaveCompose(); break;
     case 'cpCc': showCc(true); $('#cpCc').focus(); break;

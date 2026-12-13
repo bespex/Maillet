@@ -8,7 +8,7 @@ Konzept für eine flexible Werkzeugleiste pro Mail. Ergänzt das [Bedienkonzept]
 
 ## 1. Ausgangslage
 
-Die Zahl der Aktionen wächst: Erledigt, Merken, Ablegen, Gelesen, Rauschen, Löschen, Antworten, Weiterleiten. Die Werkzeugleiste der Karte hat aber nur wenige Plätze, und Nutzer arbeiten verschieden:
+Die Zahl der Aktionen wächst: Erledigt, Merken, Ablegen, Gelesen, Nebenbei, Löschen, Antworten, Weiterleiten. Die Werkzeugleiste der Karte hat aber nur wenige Plätze, und Nutzer arbeiten verschieden:
 
 - **Durchgangsstation:** Jede Mail verlässt den Eingang (archivieren, ablegen, löschen). „Gelesen“ braucht hier niemand.
 - **Lager:** Mails bleiben im Eingang, gelesen oder ungelesen. Ablegen ist selten.
@@ -24,7 +24,7 @@ Aktionen unterscheiden sich darin, **was mit der Mail passiert**. Das ordnet die
 | Art | Wirkung | Aktionen |
 |---|---|---|
 | **Ausgänge** | Die Mail verlässt den Eingang. | Erledigt, Ablegen (in eine Kategorie), Löschen |
-| **Markierungen** | Die Mail bleibt, ihr Zustand ändert sich. | Merken (Stern), In den Fokus nehmen, Gelesen/Ungelesen, Rauschen/Mensch |
+| **Markierungen** | Die Mail bleibt, ihr Zustand ändert sich. | Merken (Stern), In den Fokus nehmen, Gelesen/Ungelesen, Nebenbei/Im Blick |
 | **Werkzeuge** | Etwas Neues entsteht, die Mail bleibt. | Antworten, Weiterleiten |
 
 Die L-Form der Karte bekommt damit eine Bedeutung:
@@ -127,7 +127,7 @@ Englische Buchstaben, weil die Oberfläche englisch ist. Sie wirken auf die geö
 | `1`–`9` | direkt in Kategorie 1–9 ablegen |
 | `I` | In den Fokus nehmen |
 | `U` | Read / Unread |
-| `N` | Noise / Person |
+| `N` | Nebenbei / Im Blick |
 | `Del` | Delete |
 | `R` / `W` | Reply / Forward |
 | `Z` | Undo |

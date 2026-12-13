@@ -102,7 +102,7 @@
     get_i18n: () => ({ strings: window.__DEMO_I18N__ || {}, language: 'en', languages: [{ code: 'en', name: 'English' }] }),
     list_mails: () => mailData,
     list_tasks: () => tasks,
-    list_outgoing: () => accounts.map(a => ({ account_id: a.id, sent: 'Sent', drafts_folder: 'Drafts', drafts: drafts.filter(d => d.account_id === a.id), waiting: waiting.filter(w => w.account_id === a.id) })),
+    list_outgoing: () => accounts.map(a => ({ account_id: a.id, sent: 'Sent', drafts_folder: 'Drafts', drafts: drafts.filter(d => d.account_id === a.id), waiting: waiting.filter(w => w.account_id === a.id), followups: [waiting[0].message_id] })),
     get_mail: ({ id }) => ({ key: 'demo', text: `${inbox.find(x => x.id === id).preview}\n\nThanks!`, html: null, attachments: [], reply_to: [], remote_images: 0 }),
     get_folder_mail: () => ({ key: 'demo', text: 'Hi, could you tell me whether this is final?', html: null, attachments: [], reply_to: [], remote_images: 0 }),
     start_answer: ({ subject, who, date, text, forward }) => ({ subject: `${forward ? 'Fwd' : 'Re'}: ${subject}`, body: `\n\nOn ${date}, ${who} wrote:\n${text.split('\n').map(l => `> ${l}`).join('\n')}\n` }),
@@ -199,6 +199,8 @@
     // The question about the old inbox, and the inbox after "Leave and hide".
     tidy: () => openTidy('acc-work'),
     'tidy-busy': async () => { await openTidy('acc-work'); document.querySelector('[data-act=tidyDo][data-v=archive]').click() },
+    // Everything decided today: the big check and the sentence.
+    done: () => { S.prevBlick = 0; S.data = { ...S.data, mails: [], kept: [], accounts: S.data.accounts.map(a => ({ ...a, inbox_total: 0 })) }; bumpDecided(14) },
     'old-hidden': () => { S.accounts = S.accounts.map(a => ({ ...a, old_before: Math.floor(now / 86400000) + 1 })); render() },
     compose: async () => { document.querySelector('.mcard.focus [data-act=reply]').click() },
     kept: () => document.getElementById('navKept').click(),

@@ -41,7 +41,7 @@ Maillet ist bewusst **kein vollständiger Mail-Client mit allem**. Es ist schlan
             ┌───────────────────────────────────────────────┐
             │                  IM BLICK                      │
             │  die älteste Mail ist IM FOKUS, die anderen    │
-            │  stehen unter DANACH; Rauschen eingeklappt am  │
+            │  stehen unter DANACH; Nebenbei eingeklappt am   │
             │  Fuß, Codes als betonte Karte                  │
             └───────────────────────┬───────────────────────┘
                                     │  sichten
@@ -68,13 +68,13 @@ Der Zustand liegt auf dem Server: Der Stern ist das IMAP-Kennzeichen `\Flagged`,
 | **Im Blick** | Die Startseite: die Mails im Eingang ohne Stern. |
 | **Im Fokus** | Die oberste Karte auf „Im Blick“, genau eine. Ohne Zutun die älteste Mail; „In den Fokus nehmen“ wählt eine andere. |
 | **Danach** | Die übrigen Mails der Startseite, als Zeilen. |
-| **Gemerkt** | Mails mit Stern, in zwei Abschnitten: „Zu erledigen“ (Eingang) und „Wartet auf Antwort“ (Gesendet). |
+| **Gemerkt** | Mails mit Stern, in zwei Abschnitten: „Zu erledigen“ (Eingang) und „Wartet auf Antwort“ (Gesendet). Jede Zeile führt mit ihrem Alter („seit 12 Tagen“, gerechnet ab Eingang der Mail), die älteste steht oben und im Kopf des Abschnitts; nichts wird nach Alter eingefärbt oder gemeldet. |
 | **Merken** | Setzt den Stern. Die Mail bleibt im Eingang und steht unter Gemerkt statt in „Im Blick“. |
 | **Erledigt** | Archiviert die Mail auf dem Server. |
 | **Ablegen** | Verschiebt die Mail in einen Ordner auf dem Server (eine Kategorie). |
-| **Wartet auf Antwort** | Eine gesendete Mail mit Stern. Kommt die Antwort, steht sie als „Antwort da“ ganz oben in „Im Blick“. |
-| **Gruppe** | Automatische Grobeinteilung jeder Mail: *Menschen* oder *Rauschen*. Steuert Aufmerksamkeit. |
-| **Rauschen** | Newsletter und Massenmails. Sie stehen eingeklappt am Fuß von „Im Blick“ und zählen nirgends. |
+| **Wartet auf Antwort** | Eine gesendete Mail mit Stern. Kommt die Antwort, steht sie als „Antwort da“ ganz oben in „Im Blick“. Die Zeile zeigt, wie lange sie schon wartet („● wartet seit 9 Tagen“; der Punkt nennt nur den Zustand und wird nie nach Alter gefärbt), die älteste steht oben. Zwei Ausgänge: *Nachhaken* (Antwort auf die eigene Mail an dieselben Empfänger mit „Antwort erwartet“; der Stern wandert auf die neue Mail, die Zeile zeigt dann „nachgehakt“) und *Nicht mehr erwarten* (beendet den Stern). „Antwort da“ erkennt nur echte Antworten (`In-Reply-To`, `References`); schreibt jemand neu oder von einer anderen Adresse, bleibt die Mail wartend, bis man sie beendet. |
+| **Gruppe** | Automatische Grobeinteilung jeder Mail: *Menschen* oder *Nebenbei*. Steuert Aufmerksamkeit. |
+| **Nebenbei** | Newsletter und Massenmails; sie werden bei Gelegenheit angesehen, nicht jetzt entschieden. Sie stehen eingeklappt am Fuß von „Im Blick“ und zählen nirgends. |
 | **Regel** | Erkennt Codes und Login-Links. Entsteht aus dem Katalog oder aus einer geöffneten Mail. |
 | **Fluss** | Alles, was erscheint, um abgearbeitet zu werden und wieder zu verschwinden. |
 | **Bestand** | Alles, was dauerhaft da ist. |
@@ -86,9 +86,9 @@ Altbestand: Mails im Ordner `Tasks` aus der Zeit der Aufgaben bleiben unter Geme
 | | **Fluss** | **Bestand** |
 |---|---|---|
 | Zweck | erscheint, um abgearbeitet zu werden | bleibt, um nachzuschlagen |
-| Beispiele | Im Blick, Gemerkt, Rauschen, Codes | Postfächer mit ihren Ordnern, Konten |
+| Beispiele | Im Blick, Gemerkt, Nebenbei, Codes | Postfächer mit ihren Ordnern, Konten |
 | Zielzustand | **leer** | **stabil** |
-| Zähler | Im Blick: ja, Ziel ist 0. Gemerkt: eine leise Zahl. Rauschen: zählt nicht | nein: erzeugt keinen Druck |
+| Zähler | Im Blick: ja, Ziel ist 0. Gemerkt: eine leise Zahl. Nebenbei: zählt nicht | nein: erzeugt keinen Druck |
 
 Was dauerhaft gebraucht wird, steht nicht zwischen dem, was abgearbeitet werden soll. Gemerktes gehört zum Fluss: Es ist aufgehoben, nicht abgelegt, und soll wieder verschwinden.
 
@@ -111,13 +111,13 @@ Jede tiefere Ebene ist einen Klick entfernt, und `Esc` führt immer eine Ebene z
 
 | Reiter | Frage, die er beantwortet | Darstellung |
 |---|---|---|
-| **Im Blick** | Was braucht mich jetzt? | Fokus-Karte, „Danach“ als Zeilen, Rauschen eingeklappt. |
+| **Im Blick** | Was braucht mich jetzt? | Fokus-Karte, „Danach“ als Zeilen, Nebenbei eingeklappt. |
 | **Gemerkt** | Was ist noch zu erledigen, worauf warte ich? | Zeilen, „Wartet auf Antwort“ leiser darunter. |
 | **Postfächer** | Was ist in meinen Konten los? | Überblick aus Abschnitten, siehe unten. |
 
 **Kopf und Fuß** sind gebaut wie in Tasqlet (dort D52, D54): links das Logo der Handy-App, es öffnet und schließt die Suche (`Strg+F`); in der Mitte die Ansichten als ein Umschalter, die offene als abgesetzte Kachel; rechts Neue Mail, Einstellungen und ganz außen Anheften. Beide Leisten schweben mit Schatten über dem Inhalt, ohne Trennlinie.
 
-**Mails in Listen** gibt es in drei Stufen, umzuschalten rechts in der Kopfzeile der Liste: *Kompakt* (eine Zeile), *Normal* (zwei, Vorgabe) und *Ausführlich* (Betreff für sich, bis zu zwei Zeilen Vorschau). Die Wahl gilt für „Danach“, Gemerkt und die Suche zugleich. Rauschen bleibt kompakt, „Wartet auf Antwort“ geht höchstens bis Normal.
+**Mails in Listen** gibt es in drei Stufen, umzuschalten rechts in der Kopfzeile der Liste: *Kompakt* (eine Zeile), *Normal* (zwei, Vorgabe) und *Ausführlich* (Betreff für sich, bis zu zwei Zeilen Vorschau). Die Wahl gilt für „Danach“, Gemerkt und die Suche zugleich. Nebenbei bleibt kompakt, „Wartet auf Antwort“ geht höchstens bis Normal.
 
 **Suche:** Feld oben, Treffer darunter, `Esc` zurück. Sie beginnt in der offenen Ansicht, „Überall“ nimmt alle geladenen Mails dazu. Eingrenzen mit `von:`, `konto:`, `hat:anhang`, `vor:`. Auf dem Server sucht sie noch nicht.
 
@@ -146,7 +146,7 @@ Alle Bearbeitung läuft über dieselben Aktionen. Sie sind überall gleich benan
 | `F` | **Ablegen** | Ordnerwahl; `1`–`9` wählen ein Ziel direkt (Einstellungen → Actions). |
 | `I` | **In den Fokus nehmen** | Macht die Mail zur obersten Karte von „Im Blick“; ein Stern fällt dabei weg. |
 | `U` | **Gelesen / ungelesen** | Umschalten. |
-| `N` | **Rauschen / Mensch** | Schaltet den Absender zwischen Rauschen und Mensch um. |
+| `N` | **Nebenbei / Im Blick** | Schaltet den Absender zwischen „künftig nebenbei“ und „künftig im Blick“ um. |
 | `Entf` | **Löschen** | Löscht die Mail. |
 | `R` | **Antworten** | Öffnet die Antwort; liegt schon ein Entwurf bereit, geht es dort weiter. |
 | `W` | **Weiterleiten** | Öffnet eine neue Mail mit dem zitierten Text (ohne Anhänge). |
@@ -187,7 +187,7 @@ Animationen sind kurz und zeigen, **wohin** etwas gegangen ist. Wer reduzierte B
 |---|---|---|
 | **Laut** | Menschen, Codes (OTP) | Desktop-Benachrichtigung, Zahl am Tray-Icon |
 | **Leise** | Maschinen (Systeme, Bestellungen, Tickets) | Keine Benachrichtigung, zählt im Popup |
-| **Stumm** | Rauschen (Newsletter, Werbung) | Gedämpft dargestellt, zählt nirgends mit |
+| **Stumm** | Nebenbei (Newsletter, Werbung) | Gedämpft dargestellt, zählt nirgends mit |
 
 ### 6.2 Tray-Icon
 
@@ -246,4 +246,4 @@ Das ist ein Kernversprechen, nicht Beiwerk. Die Punkte sind Vorgaben für jede F
 - **Keine KI als Voraussetzung.** Die Grundfunktionen laufen über Regeln und Muster.
 - **Kein Mischen von Fluss und Bestand.**
 - **Kein Ersatz für Kalender oder Projektmanagement.** Maillet übergibt an solche Werkzeuge, statt sie nachzubauen.
-- **Keine Punkte, Ranglisten oder Streaks.** Maillet soll entlasten, nicht antreiben.
+- **Keine Punkte, Ranglisten oder Streaks.** Maillet soll entlasten, nicht antreiben. Die Zahl der heute entschiedenen Mails ist Bestätigung, kein Ziel: Sie steht leise im Kopf von „Im Blick“ und im leeren Eingang, zählt nur, was „Im Blick“ endgültig verlässt (Erledigt, Ablegen, Löschen, „Senden & erledigt“; nicht Merken, nicht „Alles erledigen“), lebt lokal je Gerät und beginnt um Mitternacht neu. Kein Vergleich, keine Serie, nichts davon im Tray.

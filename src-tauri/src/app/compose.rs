@@ -138,6 +138,8 @@ pub struct Outgoings {
     drafts: Vec<MailSummary>,
     /// Sent mails with a star: an answer is expected.
     waiting: Vec<MailSummary>,
+    /// Message-IDs of waiting mails that answer an earlier mail of one's own (a nudge).
+    followups: Vec<String>,
 }
 
 /// Drafts and waiting mails of all accounts that can send. An account that does not answer is left out.
@@ -156,7 +158,16 @@ pub async fn list_outgoing(state: State<'_, AppState>) -> Result<Vec<Outgoings>,
                 Some(f) => commands.folder_mails(a, f, LIMIT).await?,
                 None => vec![],
             };
-            anyhow::Ok(Outgoings { account_id: a.id.clone(), sent, drafts_folder, drafts, waiting })
+            // "Nudged": the mail answers one that is in the sent folder too. Needs no state of its own.
+            let mut followups = vec![];
+            if let Some(f) = &sent {
+                for parent in waiting.iter().filter_map(|w| w.in_reply_to.as_deref().zip(w.message_id.as_deref())) {
+                    if commands.has_message_id(a, f, parent.0).await.unwrap_or(false) {
+                        followups.push(parent.1.to_string());
+                    }
+                }
+            }
+            anyhow::Ok(Outgoings { account_id: a.id.clone(), sent, drafts_folder, drafts, waiting, followups })
         };
         read.await.inspect_err(|e| tracing::warn!("[{}] drafts and sent mails: {e:#}", a.label)).ok()
     });

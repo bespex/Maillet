@@ -7,7 +7,7 @@ Stand: 2026-12-13
 
 ## P0: Layout des Rahmens
 Status: erledigt
-Ergebnis: Seit 2026-11-26 Reiter Eingang · Aufgaben · Postfächer mit `Strg+1/2/3` und `Strg+Tab`, Kopfleiste mit Anheften und Einstellungen, Statusleiste mit Zustand und „Jetzt prüfen“, `Strg+Z`, Pfeiltasten, Codes als betonte Karte im Raster, Rauschen als Liste darunter, Wahl zwischen Popup und Seitenleiste.
+Ergebnis: Seit 2026-11-26 Reiter Eingang · Aufgaben · Postfächer mit `Strg+1/2/3` und `Strg+Tab`, Kopfleiste mit Anheften und Einstellungen, Statusleiste mit Zustand und „Jetzt prüfen“, `Strg+Z`, Pfeiltasten, Codes als betonte Karte im Raster, Nebenbei als Liste darunter, Wahl zwischen Popup und Seitenleiste.
 
 ## P1: Rahmen, Rest
 Status: offen
@@ -52,7 +52,7 @@ Ziel: Reiter Im Blick · Gemerkt · Postfächer; Merken (Stern) ersetzt Aufgabe 
 Voraussetzung: keine
 
 - [x] T1 Reiter „Im Blick“ und „Gemerkt“, gleiche Begriffe wie Android
-- [x] T2 Im Blick: Fokus-Karte, „Danach“, Rauschen am Fuß
+- [x] T2 Im Blick: Fokus-Karte, „Danach“, Nebenbei am Fuß
 - [x] T3 Merken ersetzt Aufgabe und Anpinnen
 - [x] T4 Aktionen an jeder Zeile
 - [x] T5 Gemerkt: „Zu erledigen“, „Wartet auf Antwort“, Altbestand
@@ -126,28 +126,28 @@ Voraussetzung: P4
 Prüfung: Eine Mail, die zehn Tage unentschieden liegt, steht noch da; ein großer Testeingang ist nach „Ins Archiv“ bis auf die letzten 14 Tage und Gemerktes leer; die Tray-Zahl ist null genau bei „Alles entschieden.“
 
 ## P11: Wörter
-Status: offen
+Status: in Arbeit
 
 Ziel: „Nebenbei“ und die Meldungen lesen sich wie im gemeinsamen Bedienkonzept.
 
 Voraussetzung: P10
 
-- [ ] T26 „Nebenbei“ statt „Rauschen“
-- [ ] T27 Wortlaut der Meldungen
+- [x] T26 „Nebenbei“ statt „Rauschen“
+- [x] T27 Wortlaut der Meldungen
 
 Prüfung: Alle Meldungen einmal ausgelöst und mit der Tabelle in `docs/Review.md` (M8) verglichen, deutsch und englisch.
 
 ## P12: Warten und Belohnung
-Status: offen
+Status: in Arbeit
 
 Ziel: Wartendes und Gemerktes altert sichtbar und lässt sich abschließen; der leere Eingang ist der große Moment.
 
 Voraussetzung: P10, P11, T19 (P8)
 
-- [ ] T28 Alter bei Wartendem und Gemerktem
-- [ ] T29 Nachhaken und „Nicht mehr erwarten“
-- [ ] T30 Leerer Eingang als großer Moment
-- [ ] T31 „Heute entschieden“
+- [x] T28 Alter bei Wartendem und Gemerktem
+- [x] T29 Nachhaken und „Nicht mehr erwarten“
+- [x] T30 Leerer Eingang als großer Moment
+- [x] T31 „Heute entschieden“
 
 Prüfung: Eine wartende Mail nachhaken und abschließen; den Eingang mit zwanzig Mails bis „Alles entschieden.“ durcharbeiten.
 

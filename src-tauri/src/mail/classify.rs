@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::RwLock;
 
-/// `true` = bulk ("Rauschen"), `false` = person. Keys are lowercase addresses.
+/// `true` = bulk ("Nebenbei"), `false` = person. Keys are lowercase addresses.
 #[derive(Default)]
 pub struct SenderKinds(RwLock<HashMap<String, bool>>);
 
