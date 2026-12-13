@@ -2,7 +2,7 @@
 
 Ziel: Auf dem Handy neue Mails entscheiden, Aufgaben und Nachverfolgung im Blick haben, durch Postfächer springen und antworten oder schreiben, alles über IMAP und SMTP direkt zum Mail-Dienst (Vorgabe `docs/KONZEPT.md`, Zielbild `docs/click-dummy/`).
 
-Stand: 2026-12-12
+Stand: 2026-12-13
 
 Details der Aufgaben in `TODO.md`, Entscheidungen (A…) in `docs/ENTSCHEIDUNGEN.md`. Die Etappen sind vom Nutzer bestätigt (A9); die Aufgaben je Etappe werden angelegt, wenn die Etappe beginnt.
 
@@ -62,3 +62,18 @@ Ziel: Mehrere Konten, Suche mit Filtern, Veröffentlichungsweg und Signatur der 
 Voraussetzung: E5, E6
 
 Prüfung: Abnahme durch den Nutzer im Alltag.
+
+## E8: Review gegen die Ziele
+
+Status: offen
+
+Ziel: „Im Blick“ ist ehrlich, Wartendes altert sichtbar, der leere Eingang belohnt; gleich wie am Desktop (`../Maillet/docs/Review.md`).
+
+Voraussetzung: Maillet Desktop P10 bis P12, je Aufgabe die entsprechende Etappe
+
+- [ ] T28 „Im Blick“ zeigt jede unentschiedene Mail, Altbestand einmal aufräumen
+- [ ] T29 „Nebenbei“ mit „Alles erledigen“, Wortlaut der Meldungen
+- [ ] T30 Warten und Gemerktes mit Alter, Nachhaken
+- [ ] T31 Leerer Eingang als großer Moment, „Heute entschieden“
+
+Prüfung: Dieselben Konten zeigen an Handy und Desktop dieselben Mails in „Im Blick“; Wörter und Meldungen sind gleich.
