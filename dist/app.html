@@ -38,16 +38,41 @@ svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 .inbox-head{display:flex;align-items:flex-start;gap:10px}
 .inbox-head .hero{flex:1;min-width:0}
 .folder-menu{max-height:60vh;overflow-y:auto}
-.tile{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:var(--sx-radius-l);background:var(--sx-surface);border:1px solid var(--sx-line);text-align:left;cursor:pointer;font-weight:650;font-size:13.5px;transition:border-color .15s,transform .15s}
-.tile:hover,.tile:focus-visible{border-color:color-mix(in srgb,var(--sx-accent) 50%,var(--sx-line));transform:translateY(-1px);outline:none}
-.tile .i{color:var(--sx-ink-2);flex:none}
-.tile .n{margin-left:auto;font-weight:800;color:var(--sx-accent-ink)}
-.tile .n.quiet{color:var(--sx-ink-2);font-weight:600}
-.tile.big{padding:18px 18px;font-size:16px;gap:14px}
-.tile.big .n{font-size:20px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;margin:8px 0 4px}
+/* Postfächer als Überblick: je Bereich eine Karte mit dem, was darin los ist. Der Kopf öffnet den Ordner,
+   eine Zeile die Mail, ein Konto darunter nur dessen Ordner. */
+.dash{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 4px}
+.dc{display:flex;flex-direction:column;gap:8px;min-width:0;padding:14px 16px 12px;border-radius:calc(var(--sx-radius-l) + 4px);background:var(--sx-surface);border:1px solid color-mix(in srgb,var(--sx-line) 65%,transparent);
+  box-shadow:0 1px 2px color-mix(in srgb,var(--sx-shadow) 60%,transparent),0 10px 22px -18px var(--sx-shadow);cursor:pointer;transition:box-shadow .18s,border-color .18s}
+.dc:hover,.dc:focus-within{border-color:color-mix(in srgb,var(--sx-accent) 40%,var(--sx-line));box-shadow:0 2px 4px color-mix(in srgb,var(--sx-shadow) 60%,transparent),0 16px 28px -18px var(--sx-shadow)}
+.dash>.dc:last-child:nth-child(odd){grid-column:1/-1}
+.dc-head{display:flex;align-items:center;gap:10px;width:100%;padding:0;text-align:left;border-radius:var(--sx-radius-m)}
+.dc-head>.i{color:var(--sx-ink-3)}
+.dc-head .nm{flex:1;min-width:0;font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dc-head .num{font-size:22px;line-height:1;font-weight:300;letter-spacing:-.4px;color:var(--sx-ink-2);font-variant-numeric:tabular-nums}
+.dc-head .num.live{color:var(--sx-accent-ink);font-weight:400}
+.dc-lines{display:flex;flex-direction:column;margin:0 -8px;min-height:24px}
+.dc-line{display:flex;align-items:baseline;gap:8px;width:100%;padding:3px 8px;border-radius:var(--sx-radius-m);text-align:left;font-size:12.5px;color:var(--sx-ink-2)}
+.dc-line:hover{background:var(--sx-hover)}
+.dc-line .grow{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc-line b{font-weight:600;color:var(--sx-ink)}
+.dc-line .when{font-size:11.5px;color:var(--sx-ink-3);white-space:nowrap}
+.dc-meta{margin-top:auto;font-size:11.5px;color:var(--sx-ink-2)}
+.dc-meta .hot{color:var(--sx-accent-ink);font-weight:600}
+.dc-accs{display:flex;flex-wrap:wrap;gap:4px 14px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--sx-line) 65%,transparent);font-size:12px}
+.dc-acc{padding:0;color:var(--sx-ink-2)}
+.dc-acc:hover{color:var(--sx-accent-ink);text-decoration:underline}
+.dc-acc b{font-weight:600;color:var(--sx-ink);font-variant-numeric:tabular-nums;margin-left:3px}
+/* Der Eingang: links die Zahl, um die es geht, rechts die neuesten Mails. */
+.dc.inbox{display:grid;grid-template-columns:minmax(150px,auto) minmax(0,1fr);gap:8px 24px;padding:18px 20px 14px;border-left:3px solid var(--sx-accent)}
+.dc.inbox .big{display:flex;align-items:baseline;gap:8px;margin:10px 0 4px}
+.dc.inbox .big span:first-child{font-size:46px;line-height:1;font-weight:250;letter-spacing:-1.5px;color:var(--sx-accent-ink);font-variant-numeric:tabular-nums}
+.dc.inbox .big.calm span:first-child{color:var(--sx-ink-3)}
+.dc.inbox .big span:last-child{color:var(--sx-ink-2);font-size:13px}
+.dc.inbox .dc-lines{align-self:center;gap:2px}
+.dc.inbox .dc-accs{grid-column:1/-1}
+@container win (max-width:519px){.dash{grid-template-columns:1fr}.dc.inbox{grid-template-columns:1fr}}
 .fcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.fcard{display:flex;align-items:center;gap:9px;min-width:0;padding:10px 12px;border-radius:var(--sx-radius-l);background:var(--sx-surface);border:1px solid var(--sx-line);text-align:left;cursor:pointer;font-size:13px;font-weight:600}
+.fcard{display:flex;align-items:center;gap:9px;min-width:0;padding:10px 14px;border-radius:calc(var(--sx-radius-l) + 2px);background:var(--sx-surface);border:1px solid color-mix(in srgb,var(--sx-line) 65%,transparent);text-align:left;cursor:pointer;font-size:13px;font-weight:600}
 .fcard:hover,.fcard:focus-visible{border-color:color-mix(in srgb,var(--sx-accent) 50%,var(--sx-line));outline:none}
 .fcard .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fcard .chev{color:var(--sx-ink-3);font-size:16px}
@@ -67,27 +92,48 @@ svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 
 /* Kopf */
 main{display:flex;flex-direction:column;min-width:0;flex:1;min-height:0}
-/* Kopfleiste nach dem Rahmen der be-spex-Tray-Apps (kit PLAN K9): Symbol, Reiter, Anheften, Einstellungen */
-.top{display:flex;align-items:center;gap:2px;height:var(--toph);flex:none;padding:0 10px;border-bottom:1px solid var(--sx-line)}
-.top .mark{width:24px;height:24px;margin:0 8px 0 2px;flex:none}
-.tabs{display:flex;align-items:center;gap:2px;min-width:0}
-/* Jedes Postfach ist ein eigener Reiter; lange Namen werden gekürzt */
-.tab{display:flex;align-items:center;gap:7px;padding:6px 11px;border-radius:var(--sx-radius-l);color:var(--sx-ink-2);font-weight:500;white-space:nowrap}
+/* Kopf wie in Tasqlet (D52, D54): links das Logo der Handy-App, es öffnet die Suche; in der Mitte die Ansichten
+   als ein Umschalter; rechts Werkzeuge, ganz außen Anheften. Beide Seiten sind gleich breit, so steht der
+   Umschalter wirklich in der Mitte. Kopf und Fuß schweben mit Qiews Schatten über dem Inhalt, ohne Trennlinie. */
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;height:var(--toph);flex:none;padding:0 10px;position:relative;z-index:14;background:var(--sx-bg);
+  box-shadow:0 1px 0 color-mix(in srgb,var(--sx-ink) 7%,transparent),0 2px 4px -1px var(--sx-shadow),0 8px 18px -10px var(--sx-shadow)}
+.top .side{display:flex;align-items:center;gap:2px;min-width:0;align-self:stretch}
+.top .side.end{justify-content:flex-end}
+.brand{flex:none;display:grid;place-items:center;padding:0 4px;border-radius:var(--sx-radius-l)}
+.brand:hover{background:var(--sx-hover)}
+/* Die Zeichnung hat ihren Strich unter dem Namen: so steht der Name auf der Höhe des Umschalters. */
+.brand svg{display:block;height:32px;width:auto;aspect-ratio:388/112;transform:translateY(2px)}
+.brand .name{fill:var(--sx-ink)}
+.brand .mark{fill:none;stroke:var(--sx-accent);stroke-width:6.5;stroke-linecap:round}
+.tabs{display:flex;gap:2px;padding:3px;min-width:0;background:var(--sx-field);border:1px solid var(--sx-line);border-radius:calc(var(--sx-radius-l) + 3px)}
+.tab{display:flex;align-items:center;justify-content:center;gap:7px;min-width:104px;padding:4px 12px;border:1px solid transparent;border-radius:var(--sx-radius-l);color:var(--sx-ink-2);font-weight:500;white-space:nowrap}
 .tab:hover{background:var(--sx-hover);color:var(--sx-ink)}
-.tab.on{background:var(--sx-surface);color:var(--sx-ink);box-shadow:0 0 0 1px var(--sx-line),0 1px 2px rgba(0,0,0,.06)}
-.tab .n{font-size:12px;font-weight:600;color:var(--sx-ink-2);font-variant-numeric:tabular-nums}
+.tab.on{background:var(--sx-surface);border-color:var(--sx-line-strong);box-shadow:0 1px 3px -1px var(--sx-shadow);color:var(--sx-ink);font-weight:600}
+.tab.on svg,.tab.on .n{color:var(--sx-accent-ink)}
+@container win (max-width:639px){
+  .tab{min-width:0;padding:4px 9px}
+  .tab svg{display:none}
+}
+@container win (max-width:519px){
+  .top{grid-template-columns:auto auto auto;justify-content:space-between;gap:4px;padding:0 6px}
+  .brand svg{height:25px}
+  .tab{padding:4px 7px}
+  .tab .n{display:none}
+}
+.tab:not(.on) .n{color:var(--sx-ink-2)}
+.tab .n{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
 .tab .n[hidden],.tab[hidden]{display:none}
 #pinBtn[hidden]{display:none}
 #pinBtn.on{color:var(--sx-accent-ink);background:var(--sx-accent-soft)}
 /* Statusleiste: links der Zustand (Klick: Details), mittig Jetzt prüfen, rechts der Esc-Hinweis */
-.stbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;height:var(--sth);flex:none;padding:0 10px;border-top:1px solid var(--sx-line);font-size:12px;color:var(--sx-ink-3)}
+.stbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;height:var(--sth);flex:none;padding:0 10px;position:relative;z-index:14;background:var(--sx-bg);
+  box-shadow:0 -1px 0 color-mix(in srgb,var(--sx-ink) 7%,transparent),0 -2px 4px -1px var(--sx-shadow),0 -8px 18px -10px var(--sx-shadow);font-size:12px;color:var(--sx-ink-3)}
 .stbar button{display:inline-flex;align-items:center;gap:6px;padding:3px 6px;border-radius:var(--sx-radius-m);font-size:12px;color:var(--sx-ink-2);justify-self:start;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .stbar button:hover{background:var(--sx-hover);color:var(--sx-ink)}
 .stbar #statusBtn.warn{color:var(--sx-danger)}
 .stbar #checkBtn{justify-self:center;color:var(--sx-accent-ink);font-weight:600}
 .stbar .st-hint{justify-self:end;white-space:nowrap}
 .stbar .dot{width:7px;height:7px}
-.top .grow{flex:1;align-self:stretch}
 .ib{width:34px;height:34px;border-radius:var(--sx-radius-l);display:grid;place-items:center;color:var(--sx-ink-2)}
 .ib:hover{background:var(--sx-hover);color:var(--sx-ink)}
 .ib.sm{width:28px;height:28px;border-radius:var(--sx-radius-m)}
@@ -239,6 +285,13 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .btn.primary{background:var(--sx-accent-fill);border-color:var(--sx-accent-fill);color:var(--sx-on-accent);box-shadow:0 6px 16px color-mix(in srgb,var(--sx-accent) 35%,transparent)}
 
 /* Mail-Ansicht: deckt das Fenster ab, nur die Navigation bleibt */
+/* Suche: liegt über der Ansicht und unter der geöffneten Mail, so führt „Zurück“ zu den Treffern. */
+#search{position:absolute;top:var(--toph);left:0;right:0;bottom:var(--sth);background:var(--sx-bg);display:flex;flex-direction:column;z-index:9}
+#search[hidden]{display:none}
+.sr-head{padding:14px 16px 0}
+#sq{width:100%;padding:10px 14px;border-radius:var(--sx-radius-l);border:1px solid var(--sx-line-strong);background:var(--sx-surface);color:var(--sx-ink);font:inherit;font-size:15px}
+.sr-head .chips{margin:10px 0 8px}
+#hits{flex:1;overflow:auto;padding:0 16px 30px}
 #reader{position:absolute;top:var(--toph);left:0;right:0;bottom:var(--sth);background:var(--sx-surface);transform:translateX(105%);transition:transform .25s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;z-index:10}
 #reader.show{transform:none}
 /* Schreiben: An und Betreff je eine Zeile, der Text bekommt den Rest, eine Zeile mit Wahlen darunter */
@@ -374,16 +427,25 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 <body>
 <div id="app">
   <header class="top sx-chrome">
-    <img class="mark" src="icon.png" alt="Maillet">
-    <div class="tabs" role="tablist">
-      <button class="tab" id="tabHome" data-act="home" role="tab"><span class="lab"></span><span class="n" id="navBadge" hidden></span></button>
-      <button class="tab" id="navKept" data-act="kept" role="tab"><span class="lab"></span><span class="n" id="keptBadge" hidden></span></button>
-      <button class="tab" id="navBoxes" data-act="boxes" role="tab"><span class="lab"></span></button>
+    <div class="side" data-tauri-drag-region>
+      <button class="brand" id="brand" data-act="search" aria-expanded="false">
+        <!-- ../kit/docs/bedienkonzept/logo/maillet.svg: der Name in der Textfarbe, Lupe und Strich im Akzent -->
+        <svg viewBox="0 0 388 112" aria-hidden="true">
+          <g class="mark"><circle cx="328.8" cy="45" r="23"/><path d="M345.1 61.3L362.1 78.3"/><path d="M183.9 80H290.5"/></g>
+          <path class="name" d="M31.07 64 17.91 28.94H17.69Q17.86 30.68 17.97 33.62Q18.08 36.56 18.08 39.75V64H13.43V24.02H20.88L33.2 56.78H33.42L45.97 24.02H53.36V64H48.38V39.42Q48.38 36.5 48.52 33.65Q48.66 30.79 48.77 29H48.54L35.22 64ZM98.31 64 93.5 51.62H77.65L72.89 64H67.79L83.42 23.85H87.95L103.52 64ZM87.5 35.05Q87.34 34.6 86.94 33.42Q86.55 32.25 86.19 30.99Q85.82 29.73 85.6 29.06Q85.21 30.79 84.7 32.44Q84.2 34.1 83.86 35.05L79.33 47.14H91.98ZM129.26 64H114.82V61.09L119.52 60.02V28.05L114.82 26.93V24.02H129.26V26.93L124.56 28.05V60.02L129.26 61.09ZM145.99 64V24.02H151.03V59.52H168.5V64ZM184.34 64V24.02H189.38V59.52H206.85V64ZM245.02 64H222.68V24.02H245.02V28.44H227.72V40.93H244.02V45.3H227.72V59.58H245.02ZM275.47 64H270.43V28.44H257.94V24.02H287.9V28.44H275.47Z"/>
+        </svg>
+      </button>
     </div>
-    <div class="grow" data-tauri-drag-region></div>
-    <button class="ib" id="composeBtn" data-act="compose"><svg class="i"><use href="#i-pen"/></svg></button>
-    <button class="ib" id="pinBtn" data-act="pinWin" aria-pressed="false"><svg class="i"><use href="#i-pin"/></svg></button>
-    <button class="ib" data-act="settings" data-t-title="app.settings"><svg class="i"><use href="#i-gear"/></svg></button>
+    <div class="tabs" role="tablist">
+      <button class="tab" id="tabHome" data-act="home" role="tab"><svg class="i sm"><use href="#i-view"/></svg><span class="lab"></span><span class="n" id="navBadge" hidden></span></button>
+      <button class="tab" id="navKept" data-act="kept" role="tab"><svg class="i sm"><use href="#i-bookmark"/></svg><span class="lab"></span><span class="n" id="keptBadge" hidden></span></button>
+      <button class="tab" id="navBoxes" data-act="boxes" role="tab"><svg class="i sm"><use href="#i-inbox"/></svg><span class="lab"></span></button>
+    </div>
+    <div class="side end" data-tauri-drag-region>
+      <button class="ib" id="composeBtn" data-act="compose"><svg class="i"><use href="#i-pen"/></svg></button>
+      <button class="ib" data-act="settings" data-t-title="app.settings"><svg class="i"><use href="#i-gear"/></svg></button>
+      <button class="ib" id="pinBtn" data-act="pinWin" aria-pressed="false"><svg class="i"><use href="#i-pin"/></svg></button>
+    </div>
   </header>
   <main>
     <section id="view"></section>
@@ -393,6 +455,10 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
     <button id="checkBtn" data-act="check"></button>
     <span class="st-hint" id="escHint"></span>
   </footer>
+  <section id="search" hidden>
+    <div class="sr-head"><input id="sq" spellcheck="false" autocomplete="off"><div class="chips" id="sqScope"></div></div>
+    <div id="hits"></div>
+  </section>
   <aside id="reader"></aside>
   <section id="compose" hidden></section>
   <div id="rulePane" hidden role="dialog"></div>
@@ -414,6 +480,7 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
     <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></symbol>
     <symbol id="i-focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></symbol>
+    <symbol id="i-view" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/></symbol>
     <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
     <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 17 4 12l5-5"/><path d="M4 12h10a6 6 0 0 1 6 6v1"/></symbol>
     <symbol id="i-forward" viewBox="0 0 24 24"><path d="m15 17 5-5-5-5"/><path d="M20 12H10a6 6 0 0 0-6 6v1"/></symbol>
@@ -519,7 +586,7 @@ function render() {
   kb.hidden = !nKept; kb.textContent = nKept;
   TABS.forEach(([id, view, key]) => {
     const tab = $('#' + id);
-    const on = (TAB_VIEWS[S.view] || S.view) === view;
+    const on = !Q && (TAB_VIEWS[S.view] || S.view) === view;
     tab.classList.toggle('on', on);
     tab.setAttribute('aria-selected', on);
     tab.querySelector('.lab').textContent = t(key);
@@ -534,6 +601,8 @@ function render() {
   const typed = typing && { id: typing.id, value: typing.value, at: typing.selectionStart, end: typing.selectionEnd };
   $('#view').innerHTML = S.accounts && !S.accounts.length ? onboarding() : S.view === 'kept' ? keptView(d) : S.view === 'boxes' ? boxesView(d) : S.view === 'inbox' ? inboxView(d) : home(d, total);
   tickCodes();
+  $('#brand').setAttribute('aria-expanded', !!Q);
+  renderHits();
   if (sel) { const again = $('#view').querySelector(`${sel}[tabindex]`); if (again) again.focus({ preventScroll: true }); }
   const field = typed && document.getElementById(typed.id);
   if (field) { field.value = typed.value; field.focus({ preventScroll: true }); field.setSelectionRange(typed.at, typed.end); }
@@ -705,15 +774,75 @@ const legacyRow = it => { const m = it.mail, key = esc(taskKey(it)); return `<di
   </div>`; };
 /* ---- Postfächer: Kacheln je Konto, Ordnernamen nach ihrer Rolle (Data: folder-roles) ---- */
 const ROLE_ICON = { inbox: 'inbox', sent: 'send', drafts: 'file', archive: 'box', junk: 'ban', trash: 'trash' };
-const SMALL_ROLES = ['drafts', 'sent', 'archive', 'junk', 'trash'];
+const CARD_ROLES = ['drafts', 'sent', 'junk', 'trash', 'archive'];
 const boxAccount = () => {
   const list = S.boxes || [];
   if (S.boxAccount === 'all' && list.length > 1) return 'all';
   return list.some(b => b.account_id === S.boxAccount) ? S.boxAccount : (list.length > 1 ? 'all' : (list[0] && list[0].account_id));
 };
-async function refreshBoxes() {
+async function refreshBoxes(force) {
   try { S.boxes = await invoke('list_mailboxes'); } catch (e) { toast(String(e), true); S.boxes = S.boxes || []; }
   if (S.view === 'boxes' || S.view === 'inbox') render();
+  // Was in den Ordnern los ist, kommt nach: Die Karten stehen schon. Neue Mails im Eingang ändern daran nichts, also höchstens jede Minute.
+  if (!force && Date.now() - (S.glanceAt || 0) < 60000) return;
+  S.glanceAt = Date.now();
+  try {
+    const list = await invoke('glance_folders');
+    S.glance = new Map(list.map(g => [`${g.account_id}|${g.path}`, g]));
+  } catch (e) { S.glance = S.glance || new Map(); }
+  if (S.view === 'boxes') render();
+}
+const unreadNum = n => n > 999 ? '999+' : n;
+// Eine Zeile der Karte: Entwürfe und Gesendetes zeigen, an wen sie gehen.
+function glanceLine(m, role, path) {
+  const who = role === 'drafts' || role === 'sent' ? ((m.to || []).length ? t('mail.to', { a: m.to.map(a => a.split('@')[0]).join(', ') }) : t('dash.no_recipient')) : sender(m);
+  return `<button class="dc-line" data-act="${role === 'inbox' ? 'open' : 'glanceOpen'}" data-id="${esc(m.id)}" data-acc="${esc(m.account_id)}" data-folder="${esc(path || '')}" title="${esc((role === 'drafts' || role === 'sent' ? (m.to || []).join(', ') : m.from_addr) || '')}">
+    <span class="grow"><b>${esc(who)}</b> · ${esc(m.subject || t('mail.no_subject'))}</span><span class="when">${esc(when(m.date))}</span></button>`;
+}
+const accLine = (acc, name, folder, n) => `<button class="dc-acc" data-act="boxOpen" data-acc="${esc(acc)}" data-folder="${esc(folder)}">${esc(name)}<b>${n}</b></button>`;
+// Der Eingang steht schon im Speicher: ungelesen, insgesamt, die älteste und die neuesten Mails.
+function inboxCard(d, boxes, all) {
+  const ids = new Set(boxes.map(b => b.account_id)), accs = d.accounts.filter(a => ids.has(a.account_id));
+  const sum = k => accs.reduce((a, x) => a + (x[k] || 0), 0), unread = sum('unread_total'), total = sum('inbox_total');
+  const mails = d.mails.filter(m => ids.has(m.account_id)).sort(byDate(-1)), people = mails.filter(m => !m.bulk);
+  const answers = mails.filter(answerTo).length, acc = all ? '*' : boxes[0].account_id;
+  // Die älteste ist nur bekannt, wenn der ganze Eingang geladen ist.
+  const oldest = mails.length && mails.length >= total ? mails[mails.length - 1] : null;
+  return `<div class="dc inbox" data-act="boxOpen" data-acc="${esc(acc)}" data-folder="">
+    <div><button class="dc-head" data-act="boxOpen" data-acc="${esc(acc)}" data-folder="">${ic('inbox')}<span class="nm">${t(all ? 'boxes.all_inboxes' : 'box.inbox')}</span></button>
+      <div class="big ${unread ? '' : 'calm'}"><span>${unreadNum(unread)}</span><span>${t('dash.unread')}</span></div>
+      <div class="dc-meta">${t('dash.in_inbox', { n: total })}${oldest ? ` · ${t('dash.oldest', { t: esc(when(oldest.date)) })}` : ''}${answers ? `<br><span class="hot">${t(answers > 1 ? 'dash.answers' : 'dash.answer', { n: answers })}</span>` : ''}</div></div>
+    <div class="dc-lines">${people.slice(0, 3).map(m => glanceLine(m, 'inbox')).join('') || `<span class="dc-meta" style="padding:0 8px">${t(total ? 'dash.only_noise' : 'home.none')}</span>`}</div>
+    ${all ? `<div class="dc-accs">${accs.map(a => accLine(a.account_id, a.account, '', a.unread_total || 0)).join('')}</div>` : ''}
+  </div>`;
+}
+// Ein Bereich über ein oder mehrere Konten. `null`, wenn kein Konto so einen Ordner hat.
+function roleCard(role, boxes, all) {
+  const parts = boxes.map(b => ({ b, f: b.folders.find(f => f.role === role && f.selectable) })).filter(x => x.f).map(x => ({ ...x, g: S.glance && S.glance.get(`${x.b.account_id}|${x.f.path}`) }));
+  if (!parts.length) return null;
+  const known = parts.filter(x => x.g), sum = k => known.reduce((a, x) => a + (x.g[k] || 0), 0);
+  const latest = known.flatMap(x => x.g.latest.map(m => ({ m, path: x.f.path }))).sort((a, b) => (b.m.date || 0) - (a.m.date || 0)).slice(0, 2);
+  const merged = all && parts.length > 1, acc = merged ? '*' : parts[0].b.account_id, folder = merged ? `role:${role}` : parts[0].f.path;
+  const waiting = role === 'sent' ? parts.reduce((a, x) => a + (outOf(x.b.account_id).waiting || []).length, 0) : 0;
+  const recent = known.filter(x => x.g.recent != null).length ? sum('recent') : null;
+  const meta = [
+    role === 'junk' && sum('unread') ? t('dash.unread_n', { n: sum('unread') }) : '',
+    recent != null && sum('count') && role !== 'drafts' ? t('dash.recent', { n: recent }) : '',
+    waiting ? `<span class="hot">${t(waiting > 1 ? 'dash.waiting' : 'dash.waiting_one', { n: waiting })}</span>` : '',
+  ].filter(Boolean).join(' · ');
+  const count = sum('count'), name = parts[0].f.name;
+  return `<div class="dc" data-act="boxOpen" data-acc="${esc(acc)}" data-folder="${esc(folder)}">
+    <button class="dc-head" data-act="boxOpen" data-acc="${esc(acc)}" data-folder="${esc(folder)}">${ic(ROLE_ICON[role])}<span class="nm">${esc(name)}</span>${known.length ? `<span class="num ${role === 'drafts' && count ? 'live' : ''}">${count.toLocaleString(LOCALE())}</span>` : ''}</button>
+    <div class="dc-lines">${latest.map(x => glanceLine(x.m, role, x.path)).join('') || (known.length ? `<span class="dc-meta" style="padding:3px 8px">${t(count ? 'dash.no_preview' : 'dash.empty')}</span>` : S.glance ? '' : '<div class="skel" style="width:80%;margin:6px 8px"></div>')}</div>
+    ${meta ? `<div class="dc-meta">${meta}</div>` : ''}
+    ${merged ? `<div class="dc-accs">${parts.map(x => accLine(x.b.account_id, x.b.account, x.f.path, x.g ? x.g.count.toLocaleString(LOCALE()) : '–')).join('')}</div>` : ''}
+  </div>`;
+}
+const cardsOf = (d, boxes, all) => `${inboxCard(d, boxes, all)}<div class="dash">${CARD_ROLES.map(r => roleCard(r, boxes, all)).filter(Boolean).join('')}</div>`;
+function glanceOpen(id, acc, folder) {
+  const g = S.glance && S.glance.get(`${acc}|${folder}`), m = g && g.latest.find(x => x.id === id);
+  if (!m) return;
+  if (isDrafts(acc, folder) && m.message_id && sendable().some(a => a.id === acc)) writeOn(m); else showMail({ ...m, folder });
 }
 function boxesView(d) {
   const head = `<div class="hero"><h1>${t('app.boxes')}</h1></div>`;
@@ -721,19 +850,13 @@ function boxesView(d) {
   if (!S.boxes.length) return head + empty(t('boxes.none'));
   const sel = boxAccount(), multi = S.boxes.length > 1;
   const pills = multi ? `<div class="chips"><button class="chip ${sel === 'all' ? 'on' : ''}" data-act="boxAcc" data-acc="all">${t('boxes.all')}</button>${S.boxes.map(b => `<button class="chip ${sel === b.account_id ? 'on' : ''}" data-act="boxAcc" data-acc="${esc(b.account_id)}">${esc(b.account)}</button>`).join('')}</div>` : '';
-  const unreadOf = id => (d.accounts.find(a => a.account_id === id) || {}).unread_total || 0;
-  const num = (n, quiet) => n ? `<span class="n ${quiet ? 'quiet' : ''}">${n > 999 ? '999+' : n}</span>` : '';
   if (sel === 'all') {
-    const total = d.accounts.reduce((a, x) => a + x.unread_total, 0);
-    return `${head}${pills}<button class="tile big" data-act="boxOpen" data-acc="*" data-folder="">${ic('inbox')}<span>${t('boxes.all_inboxes')}</span>${num(total)}</button>
-      <div class="more">${t('boxes.pick')}</div>
-      ${S.boxes.filter(b => b.error).map(b => `<div class="folder-note">${esc(b.account)}: ${esc(t('boxes.error', { e: b.error }))}</div>`).join('')}`;
+    return `${head}${pills}${S.boxes.filter(b => b.error).map(b => `<div class="folder-note">${esc(b.account)}: ${esc(t('boxes.error', { e: b.error }))}</div>`).join('')}
+      ${cardsOf(d, S.boxes, true)}
+      <div class="more">${t('boxes.pick')}</div>`;
   }
   const box = S.boxes.find(b => b.account_id === sel);
   if (box.error) return `${head}${pills}<div class="folder-note">${esc(t('boxes.error', { e: box.error }))}</div>`;
-  const role = r => box.folders.find(f => f.role === r);
-  const inbox = role('inbox');
-  const tile = (f, big) => `<button class="tile ${big ? 'big' : ''}" data-act="boxOpen" data-acc="${esc(box.account_id)}" data-folder="${esc(f.role === 'inbox' ? '' : f.path)}" title="${esc(f.label)}">${ic(ROLE_ICON[f.role], '')}<span>${esc(f.name)}</span>${f.role === 'inbox' ? num(unreadOf(box.account_id)) : f.role === 'drafts' ? num(f.count) : ''}</button>`;
   const own = box.folders.filter(f => !f.role);
   const q = (S.boxQuery || '').trim().toLowerCase();
   const path = S.boxPath[box.account_id] || '';
@@ -754,36 +877,43 @@ function boxesView(d) {
     ? `<div class="fcard new">${ic('folder', 'sm')}<input id="fnew" placeholder="${t('boxes.new_ph')}" spellcheck="false" maxlength="80"></div>`
     : `<button class="fcard new" data-act="boxNew" data-acc="${esc(box.account_id)}">+ <span class="nm">${t('boxes.new')}</span></button>`;
   return `${head}${pills}
-    ${inbox ? tile(inbox, true) : `<button class="tile big" data-act="boxOpen" data-acc="${esc(box.account_id)}" data-folder="">${ic('inbox')}<span>${t('app.inbox')}</span>${num(unreadOf(box.account_id))}</button>`}
-    <div class="tiles">${SMALL_ROLES.map(r => role(r)).filter(Boolean).map(f => tile(f, false)).join('')}</div>
+    ${cardsOf(d, [box], false)}
     <div class="zone">${ic('folder', 'sm')}${t('boxes.my')}<span class="grow"></span><span class="faint">${own.length || ''}</span></div>
     ${own.length >= 8 ? `<input class="fsearch" id="fsearch" placeholder="${t('boxes.search')}" value="${esc(S.boxQuery || '')}" spellcheck="false">` : ''}
     ${crumb}<div class="fcards">${cards.join('')}${q ? '' : newCard}</div>`;
 }
 /* ---- Eine Ordneransicht: der Eingang (gelesen und ungelesen) oder ein anderer Ordner ---- */
 const folderOf = acc => S.inboxFolder[acc] || '';
+// Name der Ordneransicht; „role:sent“ ist dieser Bereich aller Konten zusammen.
+function folderLabel(acc) {
+  const path = folderOf(acc), role = path.startsWith('role:') ? path.slice(5) : null;
+  if (!path) return t('box.inbox');
+  const f = (S.boxes || []).filter(b => role || b.account_id === acc).flatMap(b => b.folders).find(f => role ? f.role === role : f.path === path);
+  return f ? (role ? f.name : f.label) : path;
+}
 function inboxView(d) {
   const acc = d.accounts.find(a => a.account_id === S.inboxAccount);
   const folder = folderOf(S.inboxAccount);
-  const box = (S.boxes || []).find(b => b.account_id === S.inboxAccount);
-  const info = folder && box ? box.folders.find(f => f.path === folder) : null;
-  const title = folder ? (info ? info.label : folder) : t('box.inbox');
+  const title = folderLabel(S.inboxAccount);
   const where = S.inboxAccount === '*' ? t('boxes.all_accounts') : acc ? acc.account : '';
   const back = `<button class="ib" data-act="boxes" title="${t('boxes.back')}">${ic('back')}</button>`;
   if (!S.inbox) return `<div class="inbox-head">${back}<div class="hero"><h1>${esc(title)}</h1><p>${esc(where)} · ${t('app.loading')}</p></div></div>${skeleton()}`;
   const list = S.inbox;
-  return `<div class="inbox-head">${back}<div class="hero"><h1>${esc(title)}</h1><p>${esc(where)} · ${t('inbox.summary', { n: list.length, u: list.filter(m => !m.seen).length, d: S.inboxDays })}</p></div></div>
+  return `<div class="inbox-head">${back}<div class="hero"><h1>${esc(title)}</h1><p>${esc(where)} · ${t(S.inboxDays >= ALL_DAYS ? 'inbox.summary_all' : 'inbox.summary', { n: list.length, u: list.filter(m => !m.seen).length, d: S.inboxDays })}</p></div></div>
     ${folder ? `<div class="folder-note">${t('inbox.folder_note')}</div>` : ''}
     ${(S.inboxErrors || []).map(e => `<div class="folder-note">${esc(e)}</div>`).join('')}
     <div class="cards">${list.map(card).join('') || empty(t('inbox.empty', { d: S.inboxDays }))}</div>
     ${S.inboxMore ? `<div class="more"><button class="btn" data-act="inboxMore">${t('inbox.load_more', { d: S.inboxBase })}</button></div>` : ''}`;
 }
+const ALL_DAYS = 3650;
+const isDrafts = (acc, folder) => folder === 'role:drafts' || !!folder && (S.boxes || []).some(b => b.account_id === acc && b.folders.some(f => f.role === 'drafts' && f.path === folder));
 function openInbox(acc, folder) {
   closeReader();
   const changed = S.view !== 'inbox' || S.inboxAccount !== acc || (folder !== undefined && folder !== folderOf(acc));
   S.view = 'inbox'; S.inboxAccount = acc;
   if (folder !== undefined) S.inboxFolder[acc] = folder;
-  if (changed) { S.inbox = null; S.inboxDays = S.inboxBase; }
+  // Entwürfe sind wenige und oft älter: immer alle.
+  if (changed) { S.inbox = null; S.inboxDays = isDrafts(acc, folderOf(acc)) ? ALL_DAYS : S.inboxBase; }
   render(); refreshInbox();
 }
 async function createFolder(acc, name) {
@@ -803,15 +933,16 @@ async function refreshInbox() {
     if (!S.inboxBase) {
       const st = await invoke('get_app_status');
       S.inboxBase = st.inbox_days || 7;
-      S.inboxDays = S.inboxBase;
+      if (S.inboxDays !== ALL_DAYS) S.inboxDays = S.inboxBase;
     }
     if (!S.inboxAccount && S.data && S.data.accounts.length) S.inboxAccount = S.data.accounts[0].account_id;
     const acc = S.inboxAccount, folder = folderOf(acc);
-    const page = await invoke('list_inbox', { days: S.inboxDays, accountId: acc === '*' ? null : acc, folder: folder || null });
+    const role = folder.startsWith('role:') ? folder.slice(5) : null;
+    const page = await invoke('list_inbox', { days: S.inboxDays, accountId: acc === '*' ? null : acc, folder: role ? null : folder || null, role });
     // Inzwischen anderes Konto oder anderer Ordner gewählt: verwerfen.
     if (acc !== S.inboxAccount || folder !== folderOf(acc)) return;
     // Mails aus anderen Ordnern: nur lesen (ihre UID gehört nicht zum Posteingang).
-    S.inbox = folder ? page.mails.map(m => ({ ...m, folder })) : page.mails;
+    S.inbox = folder ? page.mails.map(m => ({ ...m, folder: role ? page.folders[m.account_id] : folder })) : page.mails;
     S.inboxMore = page.has_older;
     S.inboxErrors = page.errors || [];
   } catch (e) { toast(String(e), true); }
@@ -879,10 +1010,13 @@ function cardActs(m) {
     + exits.map(a => actButton(a, m)).join('');
   return `${h ? `<div class="acts-h ${v ? 'over' : ''}">${h}</div>` : ''}${v ? `<div class="acts-v">${v}</div>` : ''}`;
 }
+// Eigene Mails (Gesendet, Entwürfe) nennen den Empfänger.
+const isOwn = m => !!m.folder && (m.folder === outOf(m.account_id).sent || m.folder === outOf(m.account_id).drafts_folder);
+const who = m => isOwn(m) && (m.to || []).length ? t('mail.to', { a: m.to.join(', ') }) : sender(m);
 function card(m) {
   const codes = (m.findings || []).filter(f => f.feature === 'otp');
   return `<div class="mcard ${m.folder ? '' : 'has-acts'} ${m.bulk ? 'bulk' : ''} ${m.seen ? 'read' : ''} ${fresh(m.id)}" data-act="open" data-id="${esc(m.id)}" tabindex="0">
-    <div class="mc-head">${statusAvatar(m)}<div class="mc-from"><b>${esc(sender(m))}</b><small>${esc(m.account)} · ${esc(when(m.date))}${m.has_attachments ? ' · 📎' : ''}</small></div></div>
+    <div class="mc-head">${statusAvatar(m)}<div class="mc-from"><b>${esc(who(m))}</b><small>${esc(m.account)} · ${esc(when(m.date))}${m.has_attachments ? ' · 📎' : ''}</small></div></div>
     <div class="mc-subj">${esc(m.subject || t('mail.no_subject'))}</div>
     ${m.preview ? `<div class="mc-prev">${esc(m.preview)}</div>` : ''}
     ${codes.length || m.bulk ? `<div class="mc-tags">${codes.map(f => `<span class="tag code">${f.kind === 'link' ? t('mail.login_link') : esc(f.value)}</span>`).join('')}${m.bulk ? `<span class="tag">${t('mail.newsletter')}</span>` : ''}</div>` : ''}
@@ -1185,6 +1319,9 @@ async function setSeen(id, seen) {
 function renderStatic() {
   $('#checkBtn').innerHTML = `${ic('refresh', 'sm')}<span>${esc(t('app.check'))}</span>`;
   $('#escHint').textContent = t('app.esc_hint');
+  const brand = $('#brand');
+  brand.title = `${t('search.open')} (${t('key.ctrl')}+F)`; brand.setAttribute('aria-label', `Maillet, ${t('search.open')}`);
+  $('#sq').placeholder = t('search.placeholder');
   const write = $('#composeBtn');
   write.title = `${t('app.compose')} (${t('key.ctrl')}+N)`;
   const pin = $('#pinBtn');
@@ -1705,6 +1842,96 @@ async function setKind(addr, bulk) {
   } catch (e) { toast(String(e), true); }
 }
 
+/* ---- Suche (Logo oder Strg+F): über die geladenen Mails, erst in der Ansicht, „Überall“ in allen ----
+   Wörter müssen alle vorkommen (Absender, Empfänger, Betreff, Vorschau), dazu von:, konto:, hat:anhang, vor:. */
+let Q = null; // { text, scope: 'home' | 'kept' | 'folder' | 'all', from }
+const MAX_HITS = 100;
+const draftRow = m => `<div class="nrow then" data-act="openOut" data-key="${esc(outKey(m))}" tabindex="0">
+    <span class="grow"><b>${t('mail.to', { a: esc((m.to || []).join(', ')) })}</b> · ${esc(m.subject || t('mail.no_subject'))}<span class="tag">${t('compose.title_draft')}</span></span>
+    <span class="faint when">${esc(when(m.date))}</span>
+  </div>`;
+// Eine Mail aus einem anderen Ordner: lesen, antworten; entschieden wird nur im Eingang.
+const folderRow = m => `<div class="nrow then ${m.seen ? 'read' : ''}" data-act="open" data-id="${esc(m.id)}" tabindex="0">
+    <span class="grow"><b>${esc(sender(m))}</b> · ${esc(m.subject || t('mail.no_subject'))}</span>
+    <span class="faint when">${esc(when(m.date))}</span><span class="nacts">${writeButtons(m)}</span>
+  </div>`;
+function searchPool(scope) {
+  const d = S.data || { mails: [], kept: [] }, kept = d.kept || [], keptIds = new Set(kept.map(m => m.id));
+  const rows = (list, row) => list.map(m => ({ m, row }));
+  const inView = rows(d.mails.filter(m => !keptIds.has(m.id) && !m.flagged), thenRow);
+  const star = [...rows(kept, thenRow), ...(S.tasks || []).map(it => ({ m: it.mail, row: () => legacyRow(it) })), ...rows(allWaiting(), waitRow)];
+  const folder = rows(S.inbox || [], m => m.folder ? folderRow(m) : thenRow(m));
+  if (scope !== 'all') return { home: inView, kept: star, folder }[scope];
+  const seen = new Set();
+  return [...inView, ...star, ...folder, ...rows(allDrafts(), draftRow)].filter(({ m }) => {
+    const key = `${m.account_id}|${mailKey(m)}`;
+    return !seen.has(key) && seen.add(key);
+  });
+}
+// JJJJ-MM-TT, T.M.JJJJ oder T.M. (das letzte Mal, dass dieser Tag war) → Beginn des Tages in Sekunden.
+function parseDay(v) {
+  let x = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/), y, m, d;
+  if (x) [y, m, d] = x.slice(1).map(Number);
+  else if ((x = v.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})?$/))) { [d, m] = [+x[1], +x[2]]; y = x[3] ? +x[3] : new Date().getFullYear(); } else return null;
+  let day = new Date(y, m - 1, d);
+  if (day.getMonth() !== m - 1 || day.getDate() !== d) return null;
+  if (x[0].endsWith('.') && day > new Date()) day = new Date(y - 1, m - 1, d);
+  return day.getTime() / 1000;
+}
+const low = v => (v || '').toLocaleLowerCase();
+// Zerlegt die Eingabe in Prüfungen. Ein Filter ohne gültigen Wert schränkt nicht ein, sondern sagt es (note).
+function parseQuery(text) {
+  const tests = []; let note = '';
+  const rest = text.replace(/(^|\s)(von|from|konto|account|hat|has|vor|before):("[^"]*"?|\S*)/gi, (all, gap, name, raw) => {
+    const v = low(raw.replace(/"/g, ''));
+    name = name.toLowerCase();
+    if (name === 'von' || name === 'from') { if (v) tests.push(m => low(`${m.from_name || ''} ${m.from_addr || ''}`).includes(v)); }
+    else if (name === 'konto' || name === 'account') { if (v) tests.push(m => low(m.account).includes(v)); }
+    else if (name === 'hat' || name === 'has') { if (/^(anhang|anhänge|attachments?)$/.test(v)) tests.push(m => m.has_attachments); else note = t('search.bad_has'); }
+    else { const day = parseDay(v); if (day) tests.push(m => m.date && m.date < day); else note = t('search.bad_date'); }
+    return gap;
+  });
+  for (const w of low(rest).split(/\s+/).filter(Boolean)) tests.push(m => low([m.from_name, m.from_addr, ...(m.to || []), m.subject, m.preview].join(' ')).includes(w));
+  return { tests, note };
+}
+function scopeName(scope) {
+  if (scope === 'home') return t('app.inbox_tab');
+  if (scope === 'kept') return t('app.kept');
+  return folderLabel(S.inboxAccount);
+}
+function renderHits() {
+  if (!Q) return;
+  $('#sqScope').innerHTML = [...(Q.from ? [[Q.from, scopeName(Q.from)]] : []), ['all', t('search.all')]].map(([v, label]) => `<button class="chip ${Q.scope === v ? 'on' : ''}" data-act="searchScope" data-v="${v}" aria-pressed="${Q.scope === v}">${esc(label)}</button>`).join('');
+  const { tests, note } = parseQuery(Q.text), el = $('#hits');
+  const had = el.contains(document.activeElement) && document.activeElement.closest('.nrow');
+  const sel = had && (had.dataset.id ? `[data-id="${CSS.escape(had.dataset.id)}"]` : `[data-key="${CSS.escape(had.dataset.key)}"]`);
+  const hits = tests.length ? searchPool(Q.scope).filter(({ m }) => tests.every(f => f(m))).sort((a, b) => (b.m.date || 0) - (a.m.date || 0)) : [];
+  const hint = `<div class="more">${esc(note || t('search.loaded'))}</div>`;
+  el.innerHTML = !tests.length ? `<div class="empty">${esc(note || t('search.start'))}<p class="faint">${esc(t('search.filters'))}</p></div>`
+    : `${hits.length ? `<div class="zone">${t('search.hits')}<span class="grow"></span><span class="faint">${hits.length}</span></div><div class="nlist">${hits.slice(0, MAX_HITS).map(({ m, row }) => row(m)).join('')}</div>` : `<div class="empty">${esc(t('search.none'))}</div>`}${hits.length > MAX_HITS ? `<div class="more">${esc(t('search.many', { n: MAX_HITS }))}</div>` : ''}${hint}`;
+  if (sel) (el.querySelector(`${sel}[tabindex]`) || $('#sq')).focus({ preventScroll: true });
+}
+function openSearch() {
+  closeReader(); closeFloat();
+  if (!Q) {
+    const from = { home: 'home', kept: 'kept', inbox: 'folder' }[S.view] || null;
+    Q = { text: '', from, scope: from || 'all' };
+    $('#sq').value = ''; $('#sq').placeholder = t('search.placeholder');
+    if (Date.now() - (S.outAt || 0) > 60000) refreshOut();
+  }
+  $('#search').hidden = false; $('main').inert = true;
+  render();
+  $('#sq').focus();
+}
+function closeSearch() {
+  if (!Q) return;
+  Q = null; $('#search').hidden = true; $('main').inert = false; $('#hits').innerHTML = '';
+  render();
+}
+// Logo und Strg+F: öffnen und schließen; über einer geöffneten Mail zurück zur Suche.
+const toggleSearch = () => { if (Q && !S.open) closeSearch(); else openSearch(); };
+document.addEventListener('input', e => { if (Q && e.target.id === 'sq') { Q.text = e.target.value; renderHits(); $('#hits').scrollTop = 0; } });
+
 /* ---- Schreiben: neue Mail, Antwort, Weiterleitung, Entwurf ----
    C ist die offene Mail. Die Felder leben im DOM (#compose) und werden nie neu gezeichnet, solange
    geschrieben wird. Esc legt den Entwurf auf den Server und führt zurück; so geht nichts verloren. */
@@ -1910,7 +2137,7 @@ listen('send-state', ev => {
   } else if (st.state === 'incomplete') toast(t('send.incomplete', { e: st.error }), true, undefined, 15000);
 });
 // Entwürfe oder „Gesendet“ haben sich geändert.
-listen('outgoing-changed', () => { refreshOut(); if (S.view === 'boxes') refreshBoxes(); scheduleInbox(); });
+listen('outgoing-changed', () => { refreshOut(); if (S.view === 'boxes') refreshBoxes(true); else S.glanceAt = 0; scheduleInbox(); });
 listen('compose', () => { toggleStatus(false); newMail(); });
 document.addEventListener('input', e => { if (C && e.target.closest('#compose')) C.dirty = true; });
 // Verschwindet das Fenster beim Schreiben, liegt der Stand als Entwurf auf dem Server.
@@ -1927,8 +2154,11 @@ document.addEventListener('click', e => {
   e.stopPropagation();
   const id = el.dataset.id;
   // Ein Reiter verlässt die Seite zum Schreiben: erst den Entwurf sichern.
-  if (C && ['home', 'kept', 'boxes'].includes(el.dataset.act)) { leaveCompose().then(ok => { if (ok) el.click(); }); return; }
+  if (C && ['home', 'kept', 'boxes', 'search'].includes(el.dataset.act)) { leaveCompose().then(ok => { if (ok) el.click(); }); return; }
+  if (['home', 'kept', 'boxes'].includes(el.dataset.act)) closeSearch();
   switch (el.dataset.act) {
+    case 'search': toggleSearch(); break;
+    case 'searchScope': Q.scope = el.dataset.v; renderHits(); $('#sq').focus(); break;
     case 'compose': newMail(); break;
     case 'reply': answer(mailFor(id, el.dataset.key)); break;
     case 'forward': answer(mailFor(id, el.dataset.key), true); break;
@@ -1956,6 +2186,7 @@ document.addEventListener('click', e => {
     case 'boxOpen': openInbox(el.dataset.acc, el.dataset.folder); break;
     case 'boxIn': S.boxPath[el.dataset.acc] = el.dataset.folder; S.boxQuery = ''; render(); break;
     case 'boxUp': { const box = (S.boxes || []).find(b => b.account_id === el.dataset.acc), cur = (box && box.folders.find(f => f.path === S.boxPath[el.dataset.acc])); S.boxPath[el.dataset.acc] = (cur && cur.parent) || ''; render(); break; }
+    case 'glanceOpen': glanceOpen(id, el.dataset.acc, el.dataset.folder); break;
     case 'boxNew': S.newFolder = el.dataset.acc; render(); { const i = document.getElementById('fnew'); if (i) i.focus(); } break;
     case 'inboxMore': S.inboxDays += S.inboxBase; refreshInbox(); break;
     case 'keep': toggleKeep(id); break;
@@ -1998,7 +2229,7 @@ function runUndo() {
 const selectTab = tab => { if (tab) tab.click(); };
 // Pfeiltasten: zur nächsten Karte oder Zeile in dieser Richtung, nach ihrer Lage auf dem Schirm.
 function moveFocus(key) {
-  const items = [...document.querySelectorAll('#view .mcard[tabindex], #view .nrow')];
+  const items = [...document.querySelectorAll(Q ? '#hits .nrow' : '#view .mcard[tabindex], #view .nrow')];
   if (!items.length) return;
   const cur = items.indexOf(document.activeElement);
   if (cur < 0) { items[0].focus(); return; }
@@ -2030,7 +2261,7 @@ document.addEventListener('keydown', e => {
     else if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); sendCompose(C.finish); }
     return;
   }
-  if (e.key === 'Escape') { if (document.querySelector('.float')) closeFloat(); else if (S.rule) closeRulePane(); else if ($('#statusPop').classList.contains('show')) toggleStatus(false); else if (S.open) closeReader(); else if (S.view === 'inbox') { S.view = 'boxes'; render(); } else invoke('hide_main'); return; }
+  if (e.key === 'Escape') { if (document.querySelector('.float')) closeFloat(); else if (S.rule) closeRulePane(); else if ($('#statusPop').classList.contains('show')) toggleStatus(false); else if (S.open) closeReader(); else if (Q) closeSearch(); else if (S.view === 'inbox') { S.view = 'boxes'; render(); } else invoke('hide_main'); return; }
   if (e.key === 'Enter' && S.rule && e.target.closest && e.target.closest('#rulePane input')) { e.preventDefault(); ruleSave(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('noise-head')) { e.preventDefault(); S.noiseOpen = !S.noiseOpen; render(); return; }
   if (e.key === 'Enter' && e.target.classList && (e.target.classList.contains('mcard') || e.target.classList.contains('nrow'))) {
@@ -2048,9 +2279,17 @@ document.addEventListener('keydown', e => {
       selectTab(tabs[(i + (e.shiftKey ? tabs.length - 1 : 1)) % tabs.length]);
       return;
     }
+    if (e.key.toLowerCase() === 'f') { e.preventDefault(); toggleSearch(); return; }
     if (e.key.toLowerCase() === 'n') { e.preventDefault(); newMail(); return; }
     if (e.key.toLowerCase() === 'z' && !(e.target.closest && e.target.closest('input,textarea,[contenteditable]'))) { e.preventDefault(); runUndo(); return; }
   }
+  // Im Suchfeld: Pfeil nach unten geht zu den Treffern, Enter öffnet den ersten.
+  if (Q && !S.open && e.target.id === 'sq' && (e.key === 'ArrowDown' || e.key === 'Enter')) {
+    const first = $('#hits .nrow');
+    if (first) { e.preventDefault(); if (e.key === 'Enter') first.click(); else first.focus(); }
+    return;
+  }
+  if (Q && !S.open && e.key === 'ArrowUp' && e.target === $('#hits .nrow')) { e.preventDefault(); $('#sq').focus(); return; }
   if (e.key.startsWith('Arrow') && !e.ctrlKey && !e.altKey && !S.open && !document.querySelector('.float')
     && !(e.target.closest && e.target.closest('input,textarea,select,[contenteditable]'))) { e.preventDefault(); moveFocus(e.key); return; }
   if (e.ctrlKey || e.altKey || e.metaKey || (e.target.closest && e.target.closest('input,textarea,select,[contenteditable],#rulePane')) || document.querySelector('.float')) return;

@@ -120,6 +120,21 @@
         { account_id: 'acc-proton', account: 'Proton', mailbox: 'INBOX', error: null, folders: std('') },
       ]
     },
+    list_inbox: ({ accountId, role, folder }) => ({
+      mails: (role || folder ? drafts : inbox).filter(x => !accountId || x.account_id === accountId), has_older: false, errors: [],
+      folders: role ? Object.fromEntries(accounts.map(a => [a.id, 'Drafts'])) : {},
+    }),
+    glance_folders: () => accounts.flatMap((a, i) => {
+      const pre = a.id === 'acc-gmail' ? '[Gmail]/' : '', mail = (ago, name, addr, subject, to = []) => ({ ...m(ago, a.id, name, addr, subject, '', { to, seen: true }) })
+      const g = (path, count, unread, recent, latest) => ({ account_id: a.id, path: pre + path, count, unread, recent, latest })
+      return [
+        g('Drafts', [1, 2, 0][i], 0, 1, i < 2 ? [mail(50 + i * 900, 'Alex Doe', a.user, ['Photos from the lake', 'Re: Offer for the spring campaign'][i], [['lena.brandt@example.net'], ['mira.hansen@example-corp.com']][i])] : []),
+        g('Sent', [812, 2304, 96][i], 0, [6, 21, 1][i], [mail(180 + i * 400, 'Alex Doe', a.user, ['Re: Dinner on Friday', 'Release notes 2.4', 'Train tickets'][i], [['jonas.weber@example.net'], ['sam.okafor@example-corp.com'], ['lena.brandt@example.net']][i])]),
+        g('Spam', [14, 3, 0][i], [9, 3, 0][i], [11, 2, 0][i], i < 2 ? [mail(90 + i * 700, ['Prize Center', 'Invoice Desk'][i], 'x@spam.example', ['You have been selected', 'Open invoice 88213'][i])] : []),
+        g('Trash', [37, 120, 4][i], 0, [8, 12, 0][i], [mail(300 + i * 800, 'Shop News', 'news@shop.example', 'Only today: 20 % off')]),
+        g('Archive', [5210, 8904, 310][i], 0, [31, 64, 2][i], [mail(60 + i * 500, 'Lena Brandt', 'lena.brandt@example.net', 'Workshop agenda')]),
+      ]
+    }),
     get_app_status: () => appStatus,
     get_accounts: () => accounts,
     get_rules: () => rules,

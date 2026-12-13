@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
 use super::imap::Watch;
-use super::model::{MailBody, MailContent, MailSummary};
+use super::model::{Glance, MailBody, MailContent, MailSummary};
 use super::parse::{self, Origin};
 use crate::base::config::{self, AccountConfig};
 use crate::base::{log, status};
@@ -428,6 +428,15 @@ impl Graph {
             None => more,
         };
         Ok((mails, older))
+    }
+
+    /// Counts and the newest mails of a folder.
+    pub async fn glance(&self, account: &AccountConfig, folder: &str, latest: u32) -> Result<Glance> {
+        let Some(fid) = self.folder_id(account, folder, false).await? else { return Ok(Glance::default()) };
+        let counts = self.get(account, &format!("/me/mailFolders/{fid}?$select=unreadItemCount,totalItemCount")).await?;
+        let count = |k: &str| counts.get(k).and_then(Value::as_u64).unwrap_or(0) as u32;
+        let (latest, _) = self.folder_mails_since(account, folder, None, latest as usize).await?;
+        Ok(Glance { count: count("totalItemCount"), unread: count("unreadItemCount"), recent: None, latest })
     }
 
     async fn find_by_message_id(&self, account: &AccountConfig, message_id: &str) -> Result<Option<Value>> {

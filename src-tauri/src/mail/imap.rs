@@ -17,7 +17,7 @@ use tokio::sync::{Mutex, Notify};
 use tokio_native_tls::TlsConnector as TokioTlsConnector;
 
 use super::roles::RawFolder;
-use super::model::{MailBody, MailContent, MailSummary};
+use super::model::{Glance, MailBody, MailContent, MailSummary};
 use super::parse::{self, Origin};
 use super::store::MailStore;
 use super::utf7::{decode, encode};
@@ -438,6 +438,16 @@ impl Commands {
         self.run(account, FolderCount(folder.to_string())).await.map(Some)
     }
 
+    /// A folder at a glance: counts, mails of the last `days` days and the newest `latest` mails.
+    /// A few small requests, whatever the size of the folder; marks nothing as read.
+    pub async fn glance(&self, account: &AccountConfig, folder: &str, days: u32, latest: u32) -> Result<Glance> {
+        if account.is_graph() {
+            return super::graph::shared().glance(account, folder, latest).await;
+        }
+        let op = FolderGlance { folder: folder.to_string(), since: imap_date_days_ago(days), latest, account_id: account.id.clone(), label: account.label.clone(), mailbox: account.mailbox.clone() };
+        self.run(account, op).await
+    }
+
     /// The folders of the given roles (`drafts`, `sent`, …), by the server's flag, else by the usual names.
     pub async fn find_roles<const N: usize>(&self, account: &AccountConfig, roles: [&str; N]) -> Result<[Option<String>; N]> {
         let raw = self.list_folder_infos(account).await?;
@@ -740,6 +750,40 @@ impl AsyncOp<(u32, u32)> for FolderCount {
     async fn call(&self, s: &mut Session) -> Result<(u32, u32)> {
         let mb = with_timeout(s.status(encode(&self.0), "(MESSAGES UNSEEN)")).await.with_context(|| format!("STATUS of '{}' failed", self.0))?;
         Ok((mb.exists, mb.unseen.unwrap_or(0)))
+    }
+}
+
+struct FolderGlance {
+    folder: String,
+    since: String,
+    latest: u32,
+    account_id: String,
+    label: String,
+    mailbox: String,
+}
+impl AsyncOp<Glance> for FolderGlance {
+    async fn call(&self, s: &mut Session) -> Result<Glance> {
+        let (count, unread) = FolderCount(self.folder.clone()).call(s).await?;
+        if count == 0 {
+            return Ok(Glance { recent: Some(0), ..Default::default() });
+        }
+        let result = async {
+            let mb = with_timeout(s.select(encode(&self.folder))).await.with_context(|| format!("Failed to open '{}'", self.folder))?;
+            let recent = with_timeout(s.uid_search(format!("NOT DELETED SINCE {}", self.since))).await?.len() as u32;
+            let mut latest = vec![];
+            if mb.exists > 0 {
+                // By position: the server need not look through the whole folder.
+                let from = mb.exists.saturating_sub(self.latest - 1).max(1);
+                let uids: Vec<u32> = with_timeout(s.uid_search(format!("{from}:{} NOT DELETED", mb.exists))).await?.into_iter().collect();
+                let origin = |uid| Origin { account_id: &self.account_id, account: &self.label, uid_validity: mb.uid_validity.unwrap_or(0), uid };
+                latest = fetch_summaries(s, &uids, &origin).await?.into_values().collect();
+                latest.sort_by_key(|m| std::cmp::Reverse(m.uid));
+            }
+            Ok(Glance { count, unread, recent: Some(recent), latest })
+        }
+        .await;
+        with_timeout(s.select(encode(&self.mailbox))).await?;
+        result
     }
 }
 
@@ -1278,6 +1322,14 @@ mod tests {
         let (all, unseen) = cmds.folder_count(&account, "INBOX").await.unwrap().unwrap();
         assert!(all >= unseen);
         assert_eq!(cmds.folder_count(&account, "Projekte").await.unwrap(), Some((0, 0)));
+        // At a glance: the newest first, nothing gets read by looking.
+        let glance = cmds.glance(&account, "INBOX", 7, 2).await.unwrap();
+        assert_eq!((glance.count, glance.unread), (all, unseen));
+        assert_eq!(glance.recent, Some(all));
+        assert_eq!(glance.latest.len(), 2);
+        assert!(glance.latest[0].uid > glance.latest[1].uid);
+        assert_eq!(cmds.folder_count(&account, "INBOX").await.unwrap(), Some((all, unseen)));
+        assert_eq!(cmds.glance(&account, "Projekte", 7, 2).await.unwrap().count, 0);
         // Names beyond ASCII: created, listed and opened as plain text.
         assert_eq!(cmds.resolve_folder(&account, "Büro & Köln", true).await.unwrap().as_deref(), Some("Büro & Köln"));
         assert!(cmds.list_folders(&account).await.unwrap().contains(&"Büro & Köln".to_string()));

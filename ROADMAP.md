@@ -32,13 +32,13 @@ Voraussetzung: keine
 Prüfung: Praxistest in Popup und Seitenleiste, Tray links und rechts.
 
 ## P3: Suche
-Status: offen
-Ziel: ⌕ oder `Strg+F` öffnen eine eigene Suchseite wie in Tasqlet: Feld oben, Treffer als Karten darunter, Esc zurück.
-Voraussetzung: P1, P2
+Status: in Arbeit
+Ziel: Das Logo oben links oder `Strg+F` öffnen eine eigene Suchseite: Feld oben, Treffer darunter, Esc zurück.
+Voraussetzung: keine (2026-12-13 auf Wunsch des Nutzers vorgezogen)
 
-- [ ] Suche über die geladenen Mails (Absender, Betreff, Vorschau), mit `von:`, `konto:`, `hat:anhang`, `vor:`.
+- [x] Suche über die geladenen Mails (Absender, Betreff, Vorschau), mit `von:`, `konto:`, `hat:anhang`, `vor:`; Bereich der Ansicht oder „Überall“.
 
-Prüfung: Suchen mit jedem Filter liefert die passenden Mails, Esc führt zurück.
+Prüfung: Suchen mit jedem Filter liefert die passenden Mails, Esc führt zurück (mit Demodaten geprüft, Praxistest offen).
 
 ---
 

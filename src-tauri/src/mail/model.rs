@@ -4,6 +4,17 @@ use serde::Serialize;
 
 /// Decoded mail text, as far as features and the reader need it.
 /// `html` still contains the `href` targets (needed for link detection).
+/// A folder at a glance: how full it is and what came last.
+#[derive(Debug, Clone, Default, serde::Serialize)]
+pub struct Glance {
+    pub count: u32,
+    pub unread: u32,
+    /// Mails of the last days; `None` where the service does not tell cheaply (Graph).
+    pub recent: Option<u32>,
+    /// The newest mails, newest first.
+    pub latest: Vec<MailSummary>,
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct MailBody {
     pub text: String,

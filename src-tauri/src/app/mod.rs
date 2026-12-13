@@ -19,7 +19,7 @@ use crate::features::otp::{self, api, catalog, popup, rule_store, rules, suggest
 use crate::features::Pipeline;
 use crate::mail::imap::{self, Commands, MailHook, Watch};
 use crate::mail::roles;
-use crate::mail::model::{MailContent, MailSummary};
+use crate::mail::model::{Glance, MailContent, MailSummary};
 use crate::mail::store::{MailStore, Snapshot};
 
 struct WatchTask {
@@ -243,6 +243,39 @@ async fn list_mailboxes(state: State<'_, AppState>) -> Result<Vec<Mailbox>, Stri
     .await)
 }
 
+/// A standard folder (drafts, sent, spam, trash, archive) of an account at a glance.
+#[derive(serde::Serialize)]
+struct FolderGlance {
+    account_id: String,
+    path: String,
+    #[serde(flatten)]
+    glance: Glance,
+}
+
+/// Days "recently" means on the cards of the mailboxes.
+const GLANCE_DAYS: u32 = 7;
+
+/// Counts and the newest mails of every account's standard folders, for the cards of the mailboxes.
+/// A folder that cannot be read is left out; its card then shows its name only.
+#[tauri::command]
+async fn glance_folders(state: State<'_, AppState>) -> Result<Vec<FolderGlance>, String> {
+    let accounts: Vec<_> = config::accounts_with_passwords_in(&state.config).await.map_err(err)?.into_iter().filter(|a| !a.server.is_empty() && !a.pass.is_empty()).collect();
+    let (list, commands) = (&roles::current(), &state.commands);
+    let all = futures_util::future::join_all(accounts.iter().map(|a| async move {
+        let raw = commands.list_folder_infos(a).await.unwrap_or_default();
+        let mut out = vec![];
+        for f in roles::classify(list, &raw, &a.mailbox, "en").into_iter().filter(|f| f.selectable && f.role.as_deref().is_some_and(|r| r != "inbox")) {
+            match commands.glance(a, &f.path, GLANCE_DAYS, 2).await {
+                Ok(glance) => out.push(FolderGlance { account_id: a.id.clone(), path: f.path, glance }),
+                Err(e) => tracing::warn!("[{}] folder '{}': {e:#}", a.label, f.path),
+            }
+        }
+        out
+    }))
+    .await;
+    Ok(all.into_iter().flatten().collect())
+}
+
 /// Creates a folder of the user's own, at the top or below `parent`; returns its path.
 #[tauri::command]
 async fn create_folder(state: State<'_, AppState>, account_id: String, parent: Option<String>, name: String) -> Result<String, String> {
@@ -400,11 +433,14 @@ struct InboxPage {
     has_older: bool,
     /// Accounts that could not be read (`label: reason`); the others are listed all the same.
     errors: Vec<String>,
+    /// For a folder role: the folder each account's mails come from.
+    folders: std::collections::HashMap<String, String>,
 }
 
-/// The whole inbox (read and unread) of the last `days` days, newest first.
+/// The whole inbox (read and unread) of the last `days` days, newest first; or another `folder`
+/// of an account, or the folder with a `role` (`sent`, …) of all accounts together.
 #[tauri::command]
-async fn list_inbox(state: State<'_, AppState>, days: u32, account_id: Option<String>, folder: Option<String>) -> Result<InboxPage, String> {
+async fn list_inbox(state: State<'_, AppState>, days: u32, account_id: Option<String>, folder: Option<String>, role: Option<String>) -> Result<InboxPage, String> {
     let days = days.clamp(1, 3650);
     let started = Instant::now();
     let accounts: Vec<_> = config::accounts_with_passwords_in(&state.config).await
@@ -413,19 +449,29 @@ async fn list_inbox(state: State<'_, AppState>, days: u32, account_id: Option<St
         .filter(|a| !a.server.is_empty() && !a.pass.is_empty() && account_id.as_ref().is_none_or(|id| *id == a.id))
         .collect();
     let folder = folder.filter(|f| !f.is_empty());
-    let folder = &folder;
+    let (folder, role) = (&folder, &role);
     // All accounts at once: the slowest one sets the waiting time, not the sum.
     let commands = &state.commands;
     let pages = futures_util::future::join_all(accounts.iter().map(|a| async move {
         let t = Instant::now();
-        let page = commands.folder_mails_since(a, folder.as_deref().unwrap_or(&a.mailbox), Some(days), INBOX_CAP).await;
+        let by_role = match role {
+            // An account without such a folder has nothing to show.
+            Some(r) => match commands.find_roles(a, [r.as_str()]).await {
+                Ok([Some(path)]) => Some(path),
+                Ok([None]) => return Ok((vec![], false, None)),
+                Err(e) => return Err(e),
+            },
+            None => None,
+        };
+        let path = by_role.as_deref().or(folder.as_deref()).unwrap_or(&a.mailbox);
+        let page = commands.folder_mails_since(a, path, Some(days), INBOX_CAP).await;
         tracing::info!("[{}] inbox ({days} days) loaded in {} ms", a.label, t.elapsed().as_millis());
-        page
+        page.map(|(mails, older)| (mails, older, by_role))
     }))
     .await;
-    let (mut all, mut has_older, mut errors) = (vec![], false, vec![]);
+    let (mut all, mut has_older, mut errors, mut folders) = (vec![], false, vec![], std::collections::HashMap::new());
     for (account, page) in accounts.iter().zip(pages) {
-        let (mut mails, older) = match page {
+        let (mut mails, older, path) = match page {
             Ok(p) => p,
             Err(e) if accounts.len() == 1 => return Err(err(e)),
             Err(e) => {
@@ -434,6 +480,9 @@ async fn list_inbox(state: State<'_, AppState>, days: u32, account_id: Option<St
             }
         };
         has_older |= older;
+        if let Some(path) = path {
+            folders.insert(account.id.clone(), path);
+        }
         for m in &mut mails {
             if let Some(bulk) = m.from_addr.as_deref().and_then(|a| state.kinds.get(a)) {
                 m.bulk = bulk;
@@ -443,7 +492,7 @@ async fn list_inbox(state: State<'_, AppState>, days: u32, account_id: Option<St
     }
     all.sort_by_key(|m| std::cmp::Reverse(m.date.unwrap_or(0)));
     tracing::info!("inbox: {} mails in {} ms", all.len(), started.elapsed().as_millis());
-    Ok(InboxPage { mails: all, has_older, errors })
+    Ok(InboxPage { mails: all, has_older, errors, folders })
 }
 
 #[tauri::command]
@@ -1215,7 +1264,7 @@ pub fn run() {
         .manage(windows::MainWindowState::default())
         .manage(attachments::AttachmentCache::default())
         .invoke_handler(tauri::generate_handler![
-            list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, set_tray_people_only, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
+            list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, set_tray_people_only, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
             get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, find_provider, list_providers, restart_imap,
             compose::send_mail, compose::cancel_send, compose::start_answer, compose::save_draft, compose::read_draft, compose::discard_draft, compose::list_outgoing, compose::set_expected, compose::set_send_wait,
             get_status, get_log, clear_log,

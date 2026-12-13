@@ -93,16 +93,22 @@ Jede tiefere Ebene ist einen Klick entfernt, und `Esc` führt immer eine Ebene z
 |---|---|---|
 | **1. Tray-Icon** | immer | Zustand auf einen Blick: neutral, neue Mail (Zahl), Verbindungsproblem. |
 | **2. Desktop-Benachrichtigung** | bei Ereignis | Absender, Betreff und Aktionen. |
-| **3. Maillet-Fenster** | Klick aufs Icon | Ein Fenster mit den Reitern *Eingang · Aufgaben · Postfächer*. |
+| **3. Maillet-Fenster** | Klick aufs Icon | Ein Fenster mit den Ansichten *Im Blick · Gemerkt · Postfächer*. |
 | **4. Mail-Ansicht** | Klick auf eine Mail | Lesen und Entscheiden. `Esc` führt zurück. |
 
 ### 4.2 Reiter
 
 | Reiter | Frage, die er beantwortet | Darstellung |
 |---|---|---|
-| **Eingang** | Was ist neu, was ist wichtig? | Karten; Codes als betonte Karte im Raster, Rauschen als Liste darunter. |
-| **Aufgaben** | Was ist zu tun? | Kanban mit *Offen, In Arbeit, Erledigt*. |
-| **Postfächer** | Wie geht es meinen Konten? | Ein Reiter je Konto. |
+| **Im Blick** | Was braucht mich jetzt? | Fokus-Karte, „Danach“ als Zeilen, Rauschen eingeklappt. |
+| **Gemerkt** | Was ist noch zu erledigen, worauf warte ich? | Zeilen, „Wartet auf Antwort“ leiser darunter. |
+| **Postfächer** | Was ist in meinen Konten los? | Überblick aus Karten, siehe unten. |
+
+**Kopf und Fuß** sind gebaut wie in Tasqlet (dort D52, D54): links das Logo der Handy-App, es öffnet und schließt die Suche (`Strg+F`); in der Mitte die Ansichten als ein Umschalter, die offene als abgesetzte Kachel; rechts Neue Mail, Einstellungen und ganz außen Anheften. Beide Leisten schweben mit Schatten über dem Inhalt, ohne Trennlinie.
+
+**Suche:** Feld oben, Treffer darunter, `Esc` zurück. Sie beginnt in der offenen Ansicht, „Überall“ nimmt alle geladenen Mails dazu. Eingrenzen mit `von:`, `konto:`, `hat:anhang`, `vor:`. Auf dem Server sucht sie noch nicht.
+
+**Postfächer als Überblick:** Der Eingang ist die große Karte (ungelesen, insgesamt, älteste Mail, eingetroffene Antworten, die drei neuesten). Entwürfe, Gesendet, Spam, Papierkorb und Archiv zeigen Anzahl, die neuesten Mails und die Zugänge der letzten 7 Tage, Gesendet dazu „wartet auf Antwort“. Der Kopf einer Karte öffnet den Ordner, eine Zeile die Mail (ein Entwurf öffnet sich zum Weiterschreiben). Bei mehreren Konten fasst „Alle“ sie zusammen; die Zeile mit den Konten führt in den Ordner eines einzelnen. Am Handy bleiben es Kacheln ohne diese Zahlen.
 
 Listen gibt es nur, wo gesucht wird. Überall sonst zeigt Maillet Karten, weil Karten zum Entscheiden einladen und Listen zum Scrollen.
 
@@ -131,6 +137,7 @@ Alle Bearbeitung läuft über dieselben Aktionen. Sie sind überall gleich benan
 | `Entf` | **Löschen** | Löscht die Mail. |
 | `R` | **Antworten** | Öffnet die Antwort; liegt schon ein Entwurf bereit, geht es dort weiter. |
 | `W` | **Weiterleiten** | Öffnet eine neue Mail mit dem zitierten Text (ohne Anhänge). |
+| `Strg+F` | **Suchen** | Öffnet und schließt die Suche. |
 | `Strg+N` | **Neue Mail** | Beim Schreiben: `Esc` sichert den Entwurf und führt zurück, `Strg+Enter` löst die Hauptaktion aus. |
 | `Z` / `Strg+Z` | **Rückgängig** | Nimmt die letzte Aktion zurück, auch eine gesendete Mail, solange die Wartezeit läuft (Einstellungen → Actions). |
 
