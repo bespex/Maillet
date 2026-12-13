@@ -12,17 +12,6 @@
 
 ## Geplante Aufgaben & Anpassungen
 <!-- Konkrete Features, Refactorings und umsetzbare Arbeitspakete -->
-- [~] T1 Reiter „Im Blick“ und „Gemerkt“, gleiche Begriffe wie Android
-  - Stand: Reiter Im Blick und Gemerkt, Begriffe in Texten, Tooltips und Tasten sind umgestellt (P4). 
-  - Fertig, wenn: statt der Konto-Reiter steht der Reiter „Postfächer“ (kommt mit T9, `Strg+1/2/3`); Doku und Screenshots nennen die neuen Begriffe (T20).
-- [ ] T7 Lader für Datendateien aus `Data` (Kopie, Zwischenspeicher, frische Fassung von `main`)
-  - Warum: Ordnerrollen (T8) und Anbieterliste (T10) brauchen dasselbe Verfahren wie `Tasqlet` und Maillet Android.
-  - Fertig, wenn: eine Funktion lädt eine JSON-Datei mit mitgelieferter Kopie, Zwischenspeicher der letzten gültigen Fassung und Abruf von `main`, prüft das Schema; die neuere gültige Fassung gilt; ohne Netz geht alles weiter. Mitgelieferte Kopien lassen sich per `tools/` aus `../Data` erneuern.
-- [ ] T8 Ordnerrollen aus `../Data/folder-roles/v1/`
-  - Fertig, wenn: Rolle eines Ordners (Server-Kennzeichen zuerst, dann bekannte Namen, letztes Stück des Pfads, Vorspann wie `INBOX.` oder `[Gmail]/` entfällt, sonst eigener Ordner) und Anzeigename je Sprache kommen aus der Liste; Gmail-Sammelordner („Markiert“, „Wichtig“) erscheinen nicht; Pfade lesen sich „Projekte › Atlas“; die festen Namenslisten im Code (`imap.rs`) entfallen.
-- [ ] T9 Reiter „Postfächer“ als Kacheln
-  - Warum: Heute gibt es einen Reiter je Konto mit Ordner-Dropdown.
-  - Fertig, wenn: ein Reiter „Postfächer“ zeigt Konto-Pillen („Alle · …“, bei mehreren Konten), den Eingang als große Kachel mit Zahl, kleine Kacheln Entwürfe, Gesendet, Archiv, Spam, Papierkorb (Zahl nur bei Eingang und Entwürfen), „Meine Ordner“ als Karten mit Farbpunkt (Kategorien), Unterordner eine Ebene je Schritt, „Neuer Ordner“, ab acht Ordnern ein Suchfeld; Ordner lassen sich lesen und entscheiden wie bisher; die Kachel „Postausgang“ gibt es erst mit eigenem Postausgang (siehe Idee unten, nicht Teil von P5).
 - [ ] T10 Anbieterliste aus `../Data/mail-providers/v1/` (Android-T15)
   - Warum: Die Liste gilt für beide Apps; sie füllt IMAP und SMTP, Anmeldeart, Hinweis und Archiv-Ordner.
   - Fertig, wenn: Lader aus T7 liest sie; Suche nach der Domain läuft lokal, die Adresse wird nicht gesendet; ein kaputtes bekanntes Feld verwirft die Datei, unbekannte Felder werden übersprungen; Tests mit und ohne Netz, kaputter Datei, bekannter und unbekannter Domain.

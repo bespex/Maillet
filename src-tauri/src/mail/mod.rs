@@ -5,5 +5,6 @@ pub mod graph;
 pub mod imap;
 pub mod model;
 pub mod parse;
+pub mod roles;
 pub mod sanitize;
 pub mod store;

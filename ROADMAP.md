@@ -51,7 +51,7 @@ Ziel: Reiter Im Blick · Gemerkt · Postfächer; Merken (Stern) ersetzt Aufgabe 
 
 Voraussetzung: keine
 
-- [~] T1 Reiter „Im Blick“ und „Gemerkt“, gleiche Begriffe wie Android
+- [x] T1 Reiter „Im Blick“ und „Gemerkt“, gleiche Begriffe wie Android
 - [x] T2 Im Blick: Fokus-Karte, „Danach“, Rauschen am Fuß
 - [x] T3 Merken ersetzt Aufgabe und Anpinnen
 - [x] T4 Aktionen an jeder Zeile
@@ -61,15 +61,15 @@ Voraussetzung: keine
 Prüfung: Ein Tag Alltag ohne `Tasks`-Ordner und ohne Pin; Altbestand aus `Tasks` bleibt sichtbar, bis er erledigt ist; Wörter wie in Android.
 
 ## P5: Ordnerrollen und Postfächer
-Status: offen
+Status: in Arbeit
 
 Ziel: Gleiche Ordnernamen wie am Handy; Postfächer als Kacheln.
 
 Voraussetzung: P4
 
-- [ ] T7 Lader für Datendateien aus `Data`
-- [ ] T8 Ordnerrollen aus `../Data/folder-roles/v1/`
-- [ ] T9 Reiter „Postfächer“ als Kacheln
+- [x] T7 Lader für Datendateien aus `Data`
+- [x] T8 Ordnerrollen aus `../Data/folder-roles/v1/`
+- [x] T9 Reiter „Postfächer“ als Kacheln
 
 Prüfung: Dieselben Konten zeigen am Desktop und in Android dieselben Namen (Gmail, IONOS, Fastmail, Proton Bridge geprüft).
 

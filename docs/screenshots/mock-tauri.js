@@ -97,6 +97,16 @@
     get_i18n: () => ({ strings: window.__DEMO_I18N__ || {}, language: 'en', languages: [{ code: 'en', name: 'English' }] }),
     list_mails: () => mailData,
     list_tasks: () => tasks,
+    list_mailboxes: () => {
+      const f = (path, name, role, extra = {}) => ({ path, delimiter: '/', role, name, label: name, parent: null, selectable: true, ...extra })
+      const own = (path, parent, color) => ({ ...f(path, path.split('/').pop(), null), label: path.replace(/\//g, ' › '), parent, color })
+      const std = pre => [f('INBOX', 'Inbox', 'inbox'), f(pre + 'Drafts', 'Drafts', 'drafts', { count: 2 }), f(pre + 'Sent', 'Sent', 'sent'), f(pre + 'Archive', 'Archive', 'archive'), f(pre + 'Spam', 'Spam', 'junk'), f(pre + 'Trash', 'Trash', 'trash')]
+      return [
+        { account_id: 'acc-gmail', account: 'Gmail', mailbox: 'INBOX', error: null, folders: [...std('[Gmail]/'), own('Travel', null, '#3b82f6'), own('Receipts', null, '#10b981')] },
+        { account_id: 'acc-work', account: 'Work', mailbox: 'INBOX', error: null, folders: [...std(''), own('Projects', null), own('Projects/Atlas', 'Projects', '#f59e0b'), own('Projects/Orion', 'Projects'), own('Contracts', null)] },
+        { account_id: 'acc-proton', account: 'Proton', mailbox: 'INBOX', error: null, folders: std('') },
+      ]
+    },
     get_app_status: () => appStatus,
     get_accounts: () => accounts,
     get_rules: () => rules,
@@ -152,6 +162,8 @@
     home: () => {},
     kept: () => document.getElementById('navKept').click(),
     tasks: () => document.getElementById('navKept').click(),
+    boxes: () => document.getElementById('navBoxes').click(),
+    'boxes-work': async () => { document.getElementById('navBoxes').click(); await new Promise(r => setTimeout(r, 100)); document.querySelector('[data-act=boxAcc][data-acc=acc-work]').click() },
     log: async () => {
       go('log')
       await new Promise(r => setTimeout(r, 200))

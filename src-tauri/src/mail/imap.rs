@@ -16,6 +16,7 @@ use tokio::net::TcpStream;
 use tokio::sync::{Mutex, Notify};
 use tokio_native_tls::TlsConnector as TokioTlsConnector;
 
+use super::roles::RawFolder;
 use super::model::{MailBody, MailContent, MailSummary};
 use super::parse::{self, Origin};
 use super::store::MailStore;
@@ -418,6 +419,24 @@ impl Commands {
         self.run(account, ListFolders).await
     }
 
+    /// All selectable and structural folders with their delimiter and special-use flags.
+    pub async fn list_folder_infos(&self, account: &AccountConfig) -> Result<Vec<RawFolder>> {
+        if account.is_graph() {
+            let names = super::graph::shared().list_folders(account).await?;
+            return Ok(names.into_iter().map(|name| RawFolder { name, delimiter: Some("/".into()), flags: vec![] }).collect());
+        }
+        self.run(account, ListFolderInfos).await
+    }
+
+    /// How many mails a folder holds and how many of them are unread; `None` where the service
+    /// does not tell cheaply (Graph).
+    pub async fn folder_count(&self, account: &AccountConfig, folder: &str) -> Result<Option<(u32, u32)>> {
+        if account.is_graph() {
+            return Ok(None);
+        }
+        self.run(account, FolderCount(folder.to_string())).await.map(Some)
+    }
+
     /// The subfolder `child` of `parent` (full name), created on request.
     pub async fn resolve_child(&self, account: &AccountConfig, parent: &str, child: &str, create: bool) -> Result<Option<String>> {
         if account.is_graph() {
@@ -533,7 +552,7 @@ impl AsyncOp<()> for SetSeen {
 }
 
 /// Special-use folder (RFC 6154) or a folder with one of the usual names.
-async fn find_folder(s: &mut Session, want: &[NameAttribute<'static>], names: &[&str], not: &str) -> Result<Option<String>> {
+async fn find_folder(s: &mut Session, want: &[NameAttribute<'static>], names: &[String], not: &str) -> Result<Option<String>> {
     let list: Vec<_> = with_timeout(s.list(Some(""), Some("*"))).await?.try_collect().await?;
     let usable = |n: &&async_imap::types::Name| n.name() != not && !n.attributes().contains(&NameAttribute::NoSelect);
     for attr in want {
@@ -546,7 +565,7 @@ async fn find_folder(s: &mut Session, want: &[NameAttribute<'static>], names: &[
         .filter(usable)
         .find(|n| {
             let leaf = n.name().rsplit(['/', '.']).next().unwrap_or("").to_lowercase();
-            names.contains(&leaf.as_str())
+            names.contains(&leaf)
         })
         .map(|n| n.name().to_string()))
 }
@@ -570,7 +589,7 @@ async fn archive_folder(s: &mut Session, mailbox: &str, chosen: &str) -> Result<
         ensure_folder(s, chosen).await?;
         return Ok(chosen.to_string());
     }
-    if let Some(folder) = find_folder(s, &[NameAttribute::Archive, NameAttribute::All], &["archive", "archiv", "archives"], mailbox).await? {
+    if let Some(folder) = find_folder(s, &[NameAttribute::Archive, NameAttribute::All], &super::roles::current().names_of("archive"), mailbox).await? {
         return Ok(folder);
     }
     ensure_folder(s, "Archive")
@@ -639,6 +658,45 @@ impl AsyncOp<Option<String>> for ResolveChild {
             Err(e) if already_exists(&e) => Ok(Some(full)),
             Err(e) => Err(e).with_context(|| format!("Failed to create folder '{full}'")),
         }
+    }
+}
+
+struct ListFolderInfos;
+impl AsyncOp<Vec<RawFolder>> for ListFolderInfos {
+    async fn call(&self, s: &mut Session) -> Result<Vec<RawFolder>> {
+        let list: Vec<_> = with_timeout(s.list(Some(""), Some("*"))).await?.try_collect().await?;
+        Ok(list
+            .iter()
+            .map(|n| RawFolder {
+                name: n.name().to_string(),
+                delimiter: n.delimiter().map(str::to_string),
+                flags: n
+                    .attributes()
+                    .iter()
+                    .filter_map(|a| match a {
+                        NameAttribute::NoSelect => Some("\\Noselect".to_string()),
+                        NameAttribute::All => Some("\\All".to_string()),
+                        NameAttribute::Archive => Some("\\Archive".to_string()),
+                        NameAttribute::Drafts => Some("\\Drafts".to_string()),
+                        NameAttribute::Flagged => Some("\\Flagged".to_string()),
+                        NameAttribute::Junk => Some("\\Junk".to_string()),
+                        NameAttribute::Sent => Some("\\Sent".to_string()),
+                        NameAttribute::Trash => Some("\\Trash".to_string()),
+                        NameAttribute::Extension(x) => Some(x.to_string()),
+                        _ => None,
+                    })
+                    .collect(),
+            })
+            .collect())
+    }
+}
+
+/// STATUS of a folder: messages and unread. Leaves the watched mailbox selected.
+struct FolderCount(String);
+impl AsyncOp<(u32, u32)> for FolderCount {
+    async fn call(&self, s: &mut Session) -> Result<(u32, u32)> {
+        let mb = with_timeout(s.status(&self.0, "(MESSAGES UNSEEN)")).await.with_context(|| format!("STATUS of '{}' failed", self.0))?;
+        Ok((mb.exists, mb.unseen.unwrap_or(0)))
     }
 }
 
@@ -886,7 +944,7 @@ struct Delete(u32, String);
 impl AsyncOp<String> for Delete {
     async fn call(&self, s: &mut Session) -> Result<String> {
         // Never expunge: without a trash folder one is created, so deleting can be undone.
-        let trash = match find_folder(s, &[NameAttribute::Trash], &["trash", "papierkorb", "deleted items", "deleted messages"], &self.1).await? {
+        let trash = match find_folder(s, &[NameAttribute::Trash], &super::roles::current().names_of("trash"), &self.1).await? {
             Some(trash) => trash,
             None => {
                 ensure_folder(s, "Trash").await?;
@@ -1078,6 +1136,35 @@ mod tests {
         s.select("INBOX").await.unwrap();
         assert_eq!(s.uid_search(format!("FLAGGED {mid_search}")).await.unwrap().len(), 1, "undone: star back");
         s.logout().await.ok();
+    }
+
+    /// Needs the local Dovecot test server (see DEVELOPMENT.md): `cargo test mailboxes_against -- --ignored`
+    #[tokio::test]
+    #[ignore]
+    async fn test_mailboxes_against_dovecot() {
+        let account = AccountConfig {
+            id: "t".into(),
+            label: "Test".into(),
+            server: "127.0.0.1".into(),
+            port: 31993,
+            allow_invalid_certs: true,
+            user: "test@maillet.example".into(),
+            pass: "testpass".into(),
+            mailbox: "INBOX".into(),
+            ..Default::default()
+        };
+        let cmds = Commands::default();
+        cmds.resolve_folder(&account, "Projekte", true).await.unwrap();
+        let raw = cmds.list_folder_infos(&account).await.unwrap();
+        let folders = crate::mail::roles::classify(&crate::mail::roles::current(), &raw, "INBOX", "de");
+        let inbox = folders.iter().find(|f| f.role.as_deref() == Some("inbox")).expect("inbox");
+        assert_eq!(inbox.name, "Eingang");
+        assert!(folders.iter().any(|f| f.path == "Projekte" && f.role.is_none()), "{folders:?}");
+        let (all, unseen) = cmds.folder_count(&account, "INBOX").await.unwrap().unwrap();
+        assert!(all >= unseen);
+        assert_eq!(cmds.folder_count(&account, "Projekte").await.unwrap(), Some((0, 0)));
+        // The command connection still has the watched mailbox selected.
+        assert!(cmds.folder_mails(&account, "INBOX", 5).await.is_ok());
     }
 
     #[test]

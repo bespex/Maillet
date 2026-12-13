@@ -17,6 +17,7 @@ use crate::base::{log, status};
 use crate::features::otp::{self, api, catalog, popup, rule_store, rules, suggest};
 use crate::features::Pipeline;
 use crate::mail::imap::{self, Commands, MailHook, Watch};
+use crate::mail::roles;
 use crate::mail::model::{MailContent, MailSummary};
 use crate::mail::store::{MailStore, Snapshot};
 
@@ -184,11 +185,74 @@ async fn set_categories(app: AppHandle, categories: Vec<config::Category>) -> Re
     Ok(())
 }
 
-/// Folders of one account, for switching the inbox view.
+/// A folder of an account for the mailbox tiles: named by its role, with the counts that matter.
+#[derive(serde::Serialize)]
+struct FolderTile {
+    #[serde(flatten)]
+    folder: roles::Folder,
+    /// Mails in the folder (only asked for drafts).
+    count: Option<u32>,
+    /// Unread mails (only asked for the inbox).
+    unread: Option<u32>,
+    /// Colour of the category that files into this folder.
+    color: Option<String>,
+}
+
+#[derive(serde::Serialize)]
+struct Mailbox {
+    account_id: String,
+    account: String,
+    /// The watched folder, shown as the inbox.
+    mailbox: String,
+    folders: Vec<FolderTile>,
+    error: Option<String>,
+}
+
+/// The folders of all accounts, with roles and display names from `Data` (`folder-roles`).
 #[tauri::command]
-async fn list_account_folders(state: State<'_, AppState>, account_id: String) -> Result<Vec<String>, String> {
+async fn list_mailboxes(state: State<'_, AppState>) -> Result<Vec<Mailbox>, String> {
+    let accounts: Vec<_> = config::accounts_with_passwords_in(&state.config).await.map_err(err)?.into_iter().filter(|a| !a.server.is_empty() && !a.pass.is_empty() && !a.disabled).collect();
+    let cats = categories(&*state.config.lock().await);
+    let list = roles::current();
+    let lang = crate::base::i18n::language();
+    let commands = &state.commands;
+    let (list, lang, cats) = (&list, &lang, &cats);
+    Ok(futures_util::future::join_all(accounts.iter().map(|a| async move {
+        let mut out = Mailbox { account_id: a.id.clone(), account: a.label.clone(), mailbox: a.mailbox.clone(), folders: vec![], error: None };
+        match commands.list_folder_infos(a).await {
+            Ok(raw) => {
+                for folder in roles::classify(list, &raw, &a.mailbox, lang) {
+                    let (mut count, mut unread) = (None, None);
+                    match folder.role.as_deref() {
+                        Some("inbox") => unread = commands.folder_count(a, &folder.path).await.ok().flatten().map(|(_, u)| u),
+                        Some("drafts") => count = commands.folder_count(a, &folder.path).await.ok().flatten().map(|(n, _)| n),
+                        _ => {}
+                    }
+                    let leaf = folder.path.rsplit(['/', '.']).next().unwrap_or("").to_lowercase();
+                    let color = cats.iter().find(|c| c.folder.eq_ignore_ascii_case(&folder.path) || c.folder.to_lowercase() == leaf).map(|c| c.color.clone());
+                    out.folders.push(FolderTile { folder, count, unread, color });
+                }
+            }
+            Err(e) => out.error = Some(err(e)),
+        }
+        out
+    }))
+    .await)
+}
+
+/// Creates a folder of the user's own, at the top or below `parent`; returns its path.
+#[tauri::command]
+async fn create_folder(state: State<'_, AppState>, account_id: String, parent: Option<String>, name: String) -> Result<String, String> {
     let account = account_by_id(&state, &account_id).await?;
-    state.commands.list_folders(&account).await.map_err(err)
+    let name = name.trim().to_string();
+    if name.is_empty() || name.contains(['/', '\\']) {
+        return Err("Folder names must not be empty or contain slashes".into());
+    }
+    let made = match parent.filter(|p| !p.is_empty()) {
+        Some(p) => state.commands.resolve_child(&account, &p, &name, true).await,
+        None => state.commands.resolve_folder(&account, &name, true).await,
+    };
+    made.map_err(err)?.ok_or_else(|| "Folder could not be created".into())
 }
 
 /// A mail from another folder, found by its Message-ID (its uid belongs to
@@ -1120,7 +1184,7 @@ pub fn run() {
         .manage(windows::MainWindowState::default())
         .manage(attachments::AttachmentCache::default())
         .invoke_handler(tauri::generate_handler![
-            list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, set_tray_people_only, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, list_account_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
+            list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, set_tray_people_only, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
             get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, restart_imap,
             get_status, get_log, clear_log,
             get_rules, save_rule, delete_rule, move_rule, export_rules, preview_import, apply_import, test_rule, suggest_code_rule, test_rule_on_mail,
@@ -1151,6 +1215,7 @@ pub fn run() {
             let _ = state.pipeline.set(Arc::new(Pipeline::new(vec![Arc::new(otp), Arc::new(notify)])));
 
             async_runtime::spawn(api::restart(handle.clone()));
+            async_runtime::spawn(roles::refresh());
             async_runtime::spawn(async move {
                 let tray = tray::spawn(handle.clone()).await;
                 if tray.is_none() {

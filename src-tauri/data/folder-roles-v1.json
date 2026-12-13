@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "updated": "2026-12-13",
+  "roles": [
+    {
+      "id": "inbox",
+      "names": ["inbox"],
+      "display": { "de": "Eingang", "en": "Inbox" }
+    },
+    {
+      "id": "sent",
+      "flags": ["\\Sent"],
+      "names": ["sent", "sent items", "sent mail", "sent messages", "gesendet", "gesendete objekte", "gesendete elemente", "gesendete nachrichten"],
+      "display": { "de": "Gesendet", "en": "Sent" }
+    },
+    {
+      "id": "drafts",
+      "flags": ["\\Drafts"],
+      "names": ["drafts", "draft", "entwürfe", "entwurf"],
+      "display": { "de": "Entwürfe", "en": "Drafts" }
+    },
+    {
+      "id": "archive",
+      "flags": ["\\Archive", "\\All"],
+      "names": ["archive", "archives", "archiv", "all mail", "alle nachrichten", "all messages"],
+      "display": { "de": "Archiv", "en": "Archive" }
+    },
+    {
+      "id": "junk",
+      "flags": ["\\Junk"],
+      "names": ["junk", "junk email", "junk e-mail", "junk-e-mail", "spam", "bulk mail"],
+      "display": { "de": "Spam", "en": "Spam" }
+    },
+    {
+      "id": "trash",
+      "flags": ["\\Trash"],
+      "names": ["trash", "deleted", "deleted items", "deleted messages", "papierkorb", "gelöschte objekte", "gelöschte elemente", "gelöschte nachrichten"],
+      "display": { "de": "Papierkorb", "en": "Trash" }
+    }
+  ],
+  "hidden": {
+    "flags": ["\\Flagged", "\\Important"],
+    "paths": [
+      "[gmail]/starred", "[gmail]/important", "[gmail]/markiert", "[gmail]/wichtig",
+      "[google mail]/starred", "[google mail]/important", "[google mail]/markiert", "[google mail]/wichtig"
+    ]
+  }
+}
