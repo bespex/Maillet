@@ -13,14 +13,11 @@
     <string name="when_min">vor %1$d Min.</string>
     <string name="when_hours">vor %1$d Std.</string>
     <string name="when_yesterday">gestern</string>
-    <string name="q_now">Was ist jetzt dran?</string>
-    <string name="q_free">Alles entschieden</string>
     <string name="no_account">Noch kein Konto. Richte dein Postfach ein, um zu beginnen.</string>
     <string name="add_account">Konto hinzufügen</string>
     <string name="edit_account">Konto</string>
-    <string name="all_decided">Nichts Neues. Der Eingang ist leer.</string>
+    <string name="all_decided">Alles entschieden.</string>
     <string name="label_next">Danach</string>
-    <string name="label_tasks">Aufgaben</string>
     <string name="label_waiting">Wartet auf Antwort</string>
     <string name="label_rest">Rest des Eingangs</string>
     <string name="back">Zurück</string>
@@ -43,7 +40,7 @@
     <string name="check_connection">Verbindung prüfen</string>
     <string name="save">Speichern</string>
     <string name="remove_account">Konto entfernen</string>
-    <string name="nav_focus">Im Fokus</string>
+    <string name="nav_focus">Im Blick</string>
     <string name="nav_boxes">Postfächer</string>
     <string name="n_accounts">%1$d Konten</string>
     <string name="n_mails">%1$d Mails</string>
@@ -56,27 +53,11 @@
     <string name="set_delete">Löschen erlauben</string>
     <string name="set_delete_hint">Legt in den Papierkorb</string>
     <string name="set_days">Tage, die als neu zählen</string>
-    <plurals name="n_new">
-        <item quantity="one">%1$d neu</item>
-        <item quantity="other">%1$d neu</item>
-    </plurals>
-    <plurals name="n_tasks">
-        <item quantity="one">%1$d Aufgabe</item>
-        <item quantity="other">%1$d Aufgaben</item>
-    </plurals>
-    <plurals name="n_waiting">
-        <item quantity="one">%1$d wartet</item>
-        <item quantity="other">%1$d warten</item>
-    </plurals>
     <string name="act_done">Erledigt</string>
-    <string name="act_task">Als Aufgabe</string>
-    <string name="act_pin">Anpinnen</string>
-    <string name="act_unpin">Anpinnen aufheben</string>
     <string name="act_file">In Ordner ablegen</string>
     <string name="act_delete">Löschen</string>
     <string name="act_sure">Sicher?</string>
     <string name="msg_done">Erledigt · archiviert</string>
-    <string name="msg_task">In die Aufgaben verschoben</string>
     <string name="msg_filed">Abgelegt</string>
     <string name="msg_deleted">Gelöscht</string>
     <string name="undo">RÜCKGÄNGIG</string>
@@ -123,7 +104,6 @@
     <string name="provider_open_app_password">App-Passwort anlegen →</string>
     <string name="provider_open_docs">Hilfe des Anbieters öffnen →</string>
     <string name="search">Suche</string>
-    <string name="search_soon">Die Suche über alle Konten und Ordner kommt noch.</string>
     <string name="notice_account_failed">Ein Konto ist nicht lesbar</string>
     <string name="pick_hint">Wähle deinen Mail-Dienst; die Server trägst du nicht selbst ein.</string>
     <string name="pick_other">Anderer Anbieter (Server selbst eintragen)</string>
@@ -132,4 +112,35 @@
     <string name="inbox_new_hint">Die Mails der letzten Tage warten auf eine Entscheidung</string>
     <string name="inbox_all">Alle Mails</string>
     <string name="inbox_all_hint">Der ganze Posteingang, Neues zuerst</string>
+    <string name="nav_kept">Gemerkt</string>
+    <string name="in_focus">Im Fokus</string>
+    <string name="act_focus">In den Fokus nehmen</string>
+    <string name="act_keep">Merken</string>
+    <string name="act_unkeep">Merken aufheben</string>
+    <string name="msg_kept">Gemerkt</string>
+    <string name="label_noise">Rauschen (%1$d)</string>
+    <string name="label_to_do">Zu erledigen</string>
+    <string name="kept_empty">Nichts gemerkt.</string>
+    <plurals name="n_open">
+        <item quantity="one">%1$d offen</item>
+        <item quantity="other">%1$d offen</item>
+    </plurals>
+    <plurals name="n_kept">
+        <item quantity="one">%1$d gemerkt</item>
+        <item quantity="other">%1$d gemerkt</item>
+    </plurals>
+    <string name="unread">ungelesen</string>
+    <string name="label_my_folders">Meine Ordner</string>
+    <string name="new_folder">Neuer Ordner</string>
+    <string name="folder_name">Name des Ordners</string>
+    <string name="create">Anlegen</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="this_folder">Dieser Ordner</string>
+    <string name="search_open">Suchen</string>
+    <string name="search_hint">Suchen …</string>
+    <string name="search_start">Tippe, um zu suchen: Betreff oder Absender.</string>
+    <string name="search_none">Nichts gefunden.</string>
+    <string name="search_all">Überall</string>
+    <string name="search_hint_first">Antippen zum Suchen</string>
+    <string name="and_done">&amp; erledigt</string>
 </resources>

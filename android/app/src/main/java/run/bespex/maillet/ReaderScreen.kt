@@ -62,7 +62,7 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
         runCatching { model.body(item) }.onSuccess { body = it }.onFailure { error = it.message ?: it.javaClass.simpleName }
     }
     val m = item.mail
-    var pinned by remember(item.key) { mutableStateOf(m.flagged) }
+    var kept by remember(item.key) { mutableStateOf(m.flagged) }
     Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconTap("back", stringResource(R.string.back), onBack)
@@ -102,7 +102,7 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
                 if (b.attachments.isNotEmpty()) AttachmentBar(b.attachments) { a ->
                     scope.launch { openAttachment(ctx, model, item, a) }
                 }
-                ActionBar(model, item, pinned, { pinned = it }, onBack, { onCompose(it) }, Modifier.navigationBarsPadding().padding(bottom = 4.dp))
+                ActionBar(model, item, kept, { model.keep(item, it); kept = it }, onBack, { onCompose(it) }, Modifier.navigationBarsPadding().padding(bottom = 4.dp))
             }
         }
     }

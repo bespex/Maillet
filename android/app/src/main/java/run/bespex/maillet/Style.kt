@@ -26,15 +26,16 @@ import androidx.compose.ui.unit.sp
 /** Font of what people wrote: subjects and mail text. */
 val MailFont: FontFamily = FontFamily.Serif
 
-/** The head of a view: "MAILLET" with a short accent stroke on the left; on the right a [title] and a line of [detail]. */
+/** Opens the search from the logo; provided by the app, so every head can carry the logo (A30). */
+val LocalOpenSearch = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }
+
+/** The head of a view: the logo on the left, which is the search field; on the right a [title] and a line of [detail]. */
 @Composable
 fun Header(title: String, detail: String?) {
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 22.dp)) {
-        Column {
-            Text("MAILLET", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp, color = mq.ink)
-            Box(Modifier.padding(top = 8.dp).width(28.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(mq.accent))
-        }
-        Column(Modifier.weight(1f).padding(start = 16.dp), horizontalAlignment = Alignment.End) {
+    val search = LocalOpenSearch.current
+    Row(Modifier.fillMaxWidth().padding(end = 4.dp, bottom = 18.dp)) {
+        Logo("MAILLET", androidx.compose.ui.res.stringResource(R.string.search_open), onClick = search)
+        Column(Modifier.weight(1f).padding(start = 12.dp, top = 4.dp), horizontalAlignment = Alignment.End) {
             Text(title, fontWeight = FontWeight.Light, fontSize = 26.sp, lineHeight = 30.sp, letterSpacing = (-0.3).sp, textAlign = TextAlign.End)
             if (detail != null) Text(detail, color = mq.muted, fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.padding(top = 4.dp))
         }

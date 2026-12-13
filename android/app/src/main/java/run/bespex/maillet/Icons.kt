@@ -20,6 +20,7 @@ private val PATHS: Map<String, List<String>> = mapOf(
     "task" to listOf("M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z", "M8 12l3 3 5-6"),
     "folder" to listOf("M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"),
     "trash" to listOf("M3 6h18", "M8 6V4h8v2", "M6 6l1 14h10l1-14"),
+    "mark" to listOf("M7 4h10v16l-5-4-5 4z"),
     "star" to listOf("M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"),
     "eye" to listOf("M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"),
     "mute" to listOf("M11 5L6 9H2v6h4l5 4z", "M22 9l-6 6M16 9l6 6"),

@@ -10,6 +10,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -76,6 +81,7 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
     var tv by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
     val text = tv.text
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val toFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     var inReplyTo by remember { mutableStateOf<String?>(null) }
     var references by remember { mutableStateOf(emptyList<String>()) }
     var expect by remember { mutableStateOf(false) }
@@ -85,7 +91,8 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
     val oldDraft = if (seed.mode == Mode.DRAFT && item != null) item.mail.folder to item.mail.uid else null
 
     LaunchedEffect(seed) {
-        if (item == null) return@LaunchedEffect
+        // A new mail starts in the "To" field, with the keyboard up.
+        if (item == null) { runCatching { toFocus.requestFocus() }; return@LaunchedEffect }
         runCatching {
             when (seed.mode) {
                 Mode.REPLY -> {
@@ -110,7 +117,7 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
             }
         }.onFailure { model.problem.value = it.message }
         ready = true
-        if (seed.mode == Mode.REPLY || seed.mode == Mode.FORWARD) runCatching { focus.requestFocus() }
+        runCatching { if (seed.mode == Mode.REPLY || (seed.mode == Mode.FORWARD && to.isNotBlank())) focus.requestFocus() else toFocus.requestFocus() }
     }
 
     fun outgoing() = Outgoing(addresses(to), addresses(cc), subject, text, inReplyTo, references)
@@ -131,45 +138,70 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
         onClose()
     }
 
+    // Text before extras (T17): the head holds "Senden", An and Betreff are one line each, the text gets the rest, and one
+    // row of choices sits over the keyboard.
+    var finishAfter by remember { mutableStateOf(true) }
+    val answering = item != null && seed.mode == Mode.REPLY && item.kind != Kind.WAIT
+    val title = stringResource(when (seed.mode) { Mode.REPLY -> R.string.reply; Mode.FORWARD -> R.string.forward; Mode.DRAFT -> R.string.draft; Mode.NEW -> R.string.new_mail })
     Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconTap("back", stringResource(R.string.back)) { leave() }
-            Text(
-                stringResource(when (seed.mode) { Mode.REPLY -> R.string.reply; Mode.FORWARD -> R.string.forward; Mode.DRAFT -> R.string.draft; Mode.NEW -> R.string.new_mail }),
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f).padding(start = 6.dp),
-            )
+            Text(title, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f).padding(start = 6.dp))
             IconTap("trash", stringResource(R.string.discard)) {
                 account?.let { a -> oldDraft?.let { model.discardDraft(a, it) } }
                 onClose()
             }
+            Text(
+                stringResource(R.string.send), color = if (canSend) mq.onAccent else mq.muted, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 16.sp,
+                modifier = Modifier.padding(start = 4.dp, end = 8.dp).clip(RoundedCornerShape(22.dp)).background(if (canSend) mq.accent else mq.surface3)
+                    .clickable(enabled = canSend) { send(answering && finishAfter) }.padding(horizontal = 20.dp, vertical = 11.dp),
+            )
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (accounts.size > 1) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(mq.surface2).clickable { menu = true }.padding(14.dp)) {
-                Text(stringResource(R.string.from_label, account?.settings?.address ?: ""), modifier = Modifier.weight(1f), fontSize = 15.sp)
-                Ic("chev", mq.muted)
+        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
+            Line(stringResource(R.string.f_to), to, { to = it }, KeyboardType.Email, Modifier.focusRequester(toFocus)) {
+                if (!showCc) Text(stringResource(R.string.cc), color = mq.accent, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.clickable { showCc = true }.padding(12.dp))
+            }
+            if (showCc) Line(stringResource(R.string.cc), cc, { cc = it }, KeyboardType.Email)
+            Line(stringResource(R.string.f_subject), subject, { subject = it }, KeyboardType.Text)
+            androidx.compose.foundation.text.BasicTextField(
+                tv, { tv = it },
+                Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp).focusRequester(focus),
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = MailFont, fontSize = 17.sp, lineHeight = 24.sp, color = mq.ink),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(mq.accent),
+                decorationBox = { inner ->
+                    Box { if (tv.text.isEmpty()) Text(stringResource(R.string.f_text), color = mq.muted, fontFamily = MailFont, fontSize = 17.sp); inner() }
+                },
+            )
+        }
+        // One row over the keyboard: the account, "Antwort erwartet" and, for an answer, "& erledigt".
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Pill(stringResource(R.string.expect_answer), expect) { expect = !expect }
+            if (answering) Pill(stringResource(R.string.and_done), finishAfter) { finishAfter = !finishAfter }
+            if (accounts.size > 1) Box {
+                Pill(stringResource(R.string.from_label, account?.label ?: ""), false) { menu = true }
                 DropdownMenu(menu, { menu = false }) {
                     accounts.filter { !it.disabled }.forEach { a -> DropdownMenuItem({ Text("${a.label} · ${a.settings.address}") }, { account = a; menu = false }) }
                 }
             }
-            OutlinedTextField(to, { to = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.f_to)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                trailingIcon = { if (!showCc) Text(stringResource(R.string.cc), color = mq.accent, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.clickable { showCc = true }.padding(12.dp)) })
-            if (showCc) OutlinedTextField(cc, { cc = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.cc)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-            OutlinedTextField(subject, { subject = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.f_subject)) })
-            OutlinedTextField(tv, { tv = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp).focusRequester(focus), minLines = 8, label = { Text(stringResource(R.string.f_text)) },
-                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = MailFont, fontSize = 17.sp, lineHeight = 24.sp))
-        }
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.toggleable(expect, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = { expect = it }), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.expect_answer), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 15.sp)
-                    Text(stringResource(R.string.expect_hint), color = mq.muted, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                }
-                Switch(expect, null)
-            }
-            if (item != null && seed.mode == Mode.REPLY && item.kind != Kind.WAIT) {
-                PrimaryButton(stringResource(R.string.send_done), { send(true) }, enabled = canSend)
-                SecondaryButton(stringResource(R.string.send), { send(false) }.let { f -> { if (canSend) f() } })
-            } else PrimaryButton(stringResource(R.string.send), { send(false) }, enabled = canSend)
         }
     }
+}
+
+/** One line of the head of a mail: the word, the field, hairline below; room for something at the end. */
+@Composable
+private fun Line(label: String, value: String, set: (String) -> Unit, type: KeyboardType, field: Modifier = Modifier, end: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = mq.muted, fontSize = 14.sp, modifier = Modifier.width(64.dp))
+        androidx.compose.foundation.text.BasicTextField(
+            value, set, Modifier.weight(1f).then(field), singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, color = mq.ink),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(mq.accent),
+            keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = androidx.compose.ui.text.input.ImeAction.Next),
+        )
+        end()
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(mq.line))
 }

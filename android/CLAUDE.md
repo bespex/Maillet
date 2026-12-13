@@ -4,7 +4,7 @@ Android-App zu Maillet (Mail-Eingang mit erzwungener Entscheidung): dieselbe Arb
 dazu Schreiben, Antworten und Weiterleiten. Alles über IMAP und SMTP direkt zum Mail-Dienst, ohne eigenen
 Server. Schwester von `../Tasqlet-Android` (gleiche Werkzeuge, gleiche Regeln); Desktop-Vorlage ist `../Maillet`.
 
-Stand (2026-12-12): E1 erledigt (Click-Dummy abgenommen). E2: Mail-Kern und Test-App stehen, offen ist die Messung mit IDLE auf einem echten Handy (T11) . CI und Release laufen über GitHub Actions (A29). Anbieterliste aus `../Data/mail-providers/` (A26). E3 bis E6 erledigt: die App liest, entscheidet, schreibt und meldet neue Mails (Abfragen oder Dienst). Als Nächstes E7 (Feinschliff); offen T11 (Akku-Messung).
+Stand (2026-12-13): Das gemeinsame Bedienkonzept ist umgesetzt (A30, A31; Im Blick, Gemerkt mit Stern, Logo als Suche, Kacheln, Wischen). E1 erledigt (Click-Dummy abgenommen). E2: Mail-Kern und Test-App stehen, offen ist die Messung mit IDLE auf einem echten Handy (T11) . CI und Release laufen über GitHub Actions (A29). Anbieterliste aus `../Data/mail-providers/` (A26). E3 bis E6 erledigt: die App liest, entscheidet, schreibt und meldet neue Mails (Abfragen oder Dienst). Als Nächstes E7 (Feinschliff); offen T11 (Akku-Messung).
 
 ## Lesen, bevor gearbeitet wird
 
@@ -66,7 +66,7 @@ java -Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users=m
 |---|---|
 | `docs/KONZEPT.md`, `docs/UI-KONZEPT.md`, `docs/ENTSCHEIDUNGEN.md`, `docs/click-dummy/` | Konzept, Oberfläche, Entscheidungen `A1 …`, Zielbild |
 | `mailcore/` | Mail-Kern in Kotlin ohne Android: `MailClient` (IMAP, SMTP), `IdleWatcher`, Modell; Tests mit GreenMail |
-| `app/` | Android-App (`run.bespex.maillet`, Compose, ab Android 13); die App (Im Fokus, Postfächer, Lesen, Einstellungen, Konto einrichten; die Test-App von E2 hängt in den Einstellungen); `androidTest/` prüft den Kern auf dem Gerät |
+| `app/` | Android-App (`run.bespex.maillet`, Compose, ab Android 13); die App (Im Blick, Gemerkt, Postfächer, Suche, Lesen, Schreiben, Einstellungen, Konto einrichten; die Test-App von E2 hängt in den Einstellungen); `androidTest/` prüft den Kern auf dem Gerät |
 
 ## Aufgaben, Ideen, Roadmap
 

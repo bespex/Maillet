@@ -18,10 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,9 +46,12 @@ fun ActionIcon(icon: String, description: String, tint: androidx.compose.ui.grap
     ) { Ic(icon, tint, 26.dp) }
 }
 
-/** The decisions as symbols: done, task, pin, file, and (when switched on) delete with a second tap. */
+/**
+ * The decisions as symbols: reply, done, keep (the star), file, and (when switched on) delete with a second tap. [kept] says
+ * the mail is starred; [onKeep] sets or takes away the star (A30).
+ */
 @Composable
-fun ActionBar(model: MailModel, item: Item, pinned: Boolean, onPin: (Boolean) -> Unit, onDecided: () -> Unit, onCompose: (Seed) -> Unit, modifier: Modifier = Modifier) {
+fun ActionBar(model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> Unit, onDecided: () -> Unit, onCompose: (Seed) -> Unit, modifier: Modifier = Modifier) {
     var filing by remember { mutableStateOf(false) }
     var sure by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
@@ -60,8 +60,9 @@ fun ActionBar(model: MailModel, item: Item, pinned: Boolean, onPin: (Boolean) ->
         if (item.draft) { ActionIcon("edit", stringResource(R.string.act_edit_draft), mq.accent) { onCompose(Seed(Mode.DRAFT, item)) }; return@Row }
         ActionIcon("reply", stringResource(R.string.reply), mq.accent) { onCompose(Seed(Mode.REPLY, item)) }
         ActionIcon("check", stringResource(R.string.act_done), mq.ok) { model.decide(item, Act.DONE); onDecided() }
-        if (item.kind != Kind.TASK) ActionIcon("task", stringResource(R.string.act_task), mq.amber) { model.decide(item, Act.TASK); onDecided() }
-        ActionIcon("star", stringResource(if (pinned) R.string.act_unpin else R.string.act_pin), if (pinned) mq.amber else mq.ink) { model.pin(item, !pinned); onPin(!pinned) }
+        if (item.kind != Kind.TASK && item.kind != Kind.WAIT) {
+            ActionIcon("mark", stringResource(if (kept) R.string.act_unkeep else R.string.act_keep), if (kept) mq.amber else mq.ink) { onKeep(!kept) }
+        }
         ActionIcon("folder", stringResource(R.string.act_file)) { filing = true }
         Box {
             ActionIcon("more", stringResource(R.string.act_more)) { more = true }
@@ -97,34 +98,10 @@ private fun FilePicker(model: MailModel, account: Account, onPick: (String) -> U
                 items(list, key = { it.name }) { f ->
                     Row(Modifier.fillMaxWidth().clickable { onPick(f.name) }.padding(vertical = 14.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Ic("folder", mq.muted, 22.dp)
-                        Text(f.name, fontSize = 17.sp)
+                        Text(folderLabel(f), fontSize = 17.sp)
                     }
                 }
             }
         }
     }
-}
-
-/** A row that can be swiped: right = done, left = task. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SwipeRow(model: MailModel, item: Item, onOpen: () -> Unit) {
-    if (item.kind == Kind.WAIT) { MailRow(item, onOpen); return }
-    val state = rememberSwipeToDismissBoxState(confirmValueChange = { v ->
-        when {
-            v == SwipeToDismissBoxValue.StartToEnd -> { model.decide(item, Act.DONE); true }
-            v == SwipeToDismissBoxValue.EndToStart && item.kind != Kind.TASK -> { model.decide(item, Act.TASK); true }
-            else -> false
-        }
-    })
-    SwipeToDismissBox(
-        state, enableDismissFromEndToStart = item.kind != Kind.TASK,
-        backgroundContent = {
-            val right = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
-            Box(
-                Modifier.fillMaxSize().padding(bottom = 10.dp).clip(RoundedCornerShape(22.dp)).background(if (right) mq.ok else mq.amber).padding(horizontal = 24.dp),
-                contentAlignment = if (right) Alignment.CenterStart else Alignment.CenterEnd,
-            ) { Ic(if (right) "check" else "task", mq.onAccent, 28.dp) }
-        },
-    ) { MailRow(item, onOpen) }
 }

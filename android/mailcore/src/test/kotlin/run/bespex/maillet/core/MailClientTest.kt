@@ -148,6 +148,74 @@ class MailClientTest {
     }
 
     @Test
+    fun knowsTheNamesOfCommonServices() {
+        assertEquals(FolderRole.SENT, MailClient.roleOf("Sent Messages", emptyList()), "iCloud")
+        assertEquals(FolderRole.TRASH, MailClient.roleOf("Deleted Messages", emptyList()), "iCloud")
+        assertEquals(FolderRole.TRASH, MailClient.roleOf("Deleted Items", emptyList()), "Outlook")
+        assertEquals(FolderRole.JUNK, MailClient.roleOf("Junk Email", emptyList()), "Outlook")
+        assertEquals(FolderRole.JUNK, MailClient.roleOf("Bulk Mail", emptyList()), "Yahoo")
+        assertEquals(FolderRole.SENT, MailClient.roleOf("INBOX.Gesendete Objekte", emptyList()), "Dovecot with a dot")
+        assertEquals(FolderRole.ARCHIVE, MailClient.roleOf("[Gmail]/All Mail", listOf("\\All")), "Gmail by flag")
+        assertEquals(FolderRole.TRASH, MailClient.roleOf("[Gmail]/Papierkorb", listOf("\\Trash")))
+        assertEquals(FolderRole.SENT, MailClient.roleOf("Elements envoyés", listOf("\\Sent")), "the flag wins over any language")
+        assertEquals(FolderRole.INBOX, MailClient.roleOf("inbox", emptyList()))
+    }
+
+    @Test
+    fun hidesGmailsVirtualFoldersAndNamesTheRolesPerLanguage() {
+        assertTrue(FolderRoles.hidden("[Gmail]/Starred", listOf("\\Flagged")))
+        assertTrue(FolderRoles.hidden("[Google Mail]/Wichtig", emptyList()))
+        assertTrue(!FolderRoles.hidden("Wichtig", emptyList()), "a folder of the user's own with that name stays")
+        assertEquals("Gesendet", FolderRoles.display(FolderRole.SENT, "de"))
+        assertEquals("Sent", FolderRoles.display(FolderRole.SENT, "en"))
+        assertEquals("Spam", FolderRoles.display(FolderRole.JUNK, "de"))
+        assertEquals("Trash", FolderRoles.display(FolderRole.TRASH, "fr"), "any other language gets English")
+    }
+
+    @Test
+    fun listsStarredMailsAndSearches() {
+        deliver("anna@x.example", "Invoice March", "x")
+        deliver("bob@x.example", "Lunch", "y")
+        val all = client.list("INBOX")
+        client.setFlagged("INBOX", all.first { it.subject == "Lunch" }.uid, true)
+        assertEquals(listOf("Lunch"), client.listFlagged("INBOX").map { it.subject })
+        assertEquals(listOf("Invoice March"), client.search("INBOX", "invoice").map { it.subject })
+        // The sender part of the search is not checked here: GreenMail does not answer a FROM search.
+        assertTrue(client.search("INBOX", "nothing").isEmpty())
+    }
+
+    @Test
+    fun doneMailLosesItsStarOnTheWayAndTheUndoGivesItBack() {
+        deliver("a@x.example", "Keep me", "x")
+        val uid = client.list("INBOX").single().uid
+        client.setFlagged("INBOX", uid, true)
+        client.move("INBOX", uid, "Archive", flagged = false)
+        val archived = client.list("Archive").single()
+        assertTrue(!archived.flagged)
+        client.move("Archive", archived.uid, "INBOX", markSeen = false, flagged = true)
+        assertTrue(client.list("INBOX").single().flagged)
+    }
+
+    @Test
+    fun sendsAndStarsTheCopyThatWaitsForAnAnswer() {
+        client.send(Outgoing(to = listOf("you@test.example"), subject = "Ask", text = "?"), flagCopy = true)
+        val sent = client.list("Sent").single()
+        assertTrue(sent.flagged && sent.seen)
+        client.send(Outgoing(to = listOf("you@test.example"), subject = "Tell", text = "!"))
+        assertEquals(listOf("Ask"), client.listFlagged("Sent").map { it.subject })
+    }
+
+    @Test
+    fun findsACopyByMessageIdAndStarsItLater() {
+        // For a service that files sent mail itself the copy is looked for by Message-ID; here the copy is the one the client kept.
+        val id = client.send(Outgoing(to = listOf("you@test.example"), subject = "Later", text = "?"))
+        assertTrue(!client.list("Sent").single().flagged)
+        assertTrue(client.flagSentCopy(id, tries = 2, waitMs = 10))
+        assertTrue(client.list("Sent").single().flagged)
+        assertTrue(!client.flagSentCopy("<unknown@x>", tries = 1, waitMs = 10), "nothing to star when no copy shows up")
+    }
+
+    @Test
     fun sendsAnswerWithThreadHeadersAndKeepsACopy() {
         val id = client.send(Outgoing(to = listOf("you@test.example"), subject = "Re: Hi", text = "Fine.", inReplyTo = "orig@x", references = listOf("<first@x>")))
         assertTrue(id.startsWith("<"))

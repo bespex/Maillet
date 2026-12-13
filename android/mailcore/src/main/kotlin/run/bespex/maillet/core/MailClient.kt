@@ -89,9 +89,14 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
     // ---------------------------------------------------------------- folders
 
     @Synchronized
-    fun listFolders(): List<FolderInfo> = store().defaultFolder.list("*").map { f ->
+    fun listFolders(): List<FolderInfo> = store().defaultFolder.list("*").mapNotNull { f ->
         val attrs = (f as? IMAPFolder)?.attributes?.toList() ?: emptyList()
-        FolderInfo(f.fullName, roleOf(f.fullName, attrs), selectable = f.type and Folder.HOLDS_MESSAGES != 0)
+        if (FolderRoles.hidden(f.fullName, attrs)) return@mapNotNull null
+        val role = roleOf(f.fullName, attrs)
+        val selectable = f.type and Folder.HOLDS_MESSAGES != 0
+        // A number only where it helps: unread in the inbox and the drafts.
+        val unread = if (selectable && (role == FolderRole.INBOX || role == FolderRole.DRAFTS)) runCatching { f.unreadMessageCount }.getOrDefault(0).coerceAtLeast(0) else 0
+        FolderInfo(f.fullName, role, selectable, unread, runCatching { f.separator }.getOrDefault('/'))
     }
 
     /** The folder that has [role], or null. Special-use flags win over names. */
@@ -160,6 +165,27 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
         messages.reversed().map { summarize(f, it) }
     }
 
+    /** The starred mails of [folder] (`\\Flagged`), newest first (at most [limit]): "Gemerkt". */
+    @Synchronized
+    fun listFlagged(folder: String, limit: Int = 100): List<MailSummary> = withFolder(folder, Folder.READ_ONLY) { f ->
+        val found = f.search(jakarta.mail.search.FlagTerm(Flags(Flags.Flag.FLAGGED), true))
+        val messages = found.sortedBy { it.messageNumber }.takeLast(limit).toTypedArray()
+        if (messages.isEmpty()) return@withFolder emptyList()
+        f.fetch(messages, summaryProfile())
+        messages.reversed().map { summarize(f, it) }
+    }
+
+    /** Mails of [folder] whose subject or sender contains [text], newest first (at most [limit]). The body is not searched: servers differ too much in speed. */
+    @Synchronized
+    fun search(folder: String, text: String, limit: Int = 30): List<MailSummary> = withFolder(folder, Folder.READ_ONLY) { f ->
+        // Two plain searches instead of one OR: every server understands them.
+        val found = (f.search(jakarta.mail.search.SubjectTerm(text)) + f.search(jakarta.mail.search.FromStringTerm(text))).distinctBy { it.messageNumber }
+        val messages = found.sortedBy { it.messageNumber }.takeLast(limit).toTypedArray()
+        if (messages.isEmpty()) return@withFolder emptyList()
+        f.fetch(messages, summaryProfile())
+        messages.reversed().map { summarize(f, it) }
+    }
+
     /** Mails that arrived in the last [days] days, newest first (at most [limit]). */
     @Synchronized
     fun listSince(folder: String, days: Int, limit: Int = 200): List<MailSummary> = withFolder(folder, Folder.READ_ONLY) { f ->
@@ -197,19 +223,23 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
         f.getMessageByUID(uid)?.setFlag(Flags.Flag.SEEN, seen)
     }
 
-    /** Pins (the star) or unpins a mail. */
+    /** Stars a mail ("Gemerkt") or takes the star away. */
     @Synchronized
     fun setFlagged(folder: String, uid: Long, flagged: Boolean) = withFolder(folder, Folder.READ_WRITE) { f ->
         f.getMessageByUID(uid)?.setFlag(Flags.Flag.FLAGGED, flagged)
     }
 
-    /** Moves a mail; a server without MOVE gets copy, delete and expunge. A mail that leaves the folder has been dealt with: read. */
+    /**
+     * Moves a mail; a server without MOVE gets copy, delete and expunge. A mail that leaves the folder has been dealt with: read.
+     * With [flagged] the star is set or taken away on the way (a mail that is done loses its star).
+     */
     @Synchronized
-    fun move(folder: String, uid: Long, target: String, markSeen: Boolean = true) {
+    fun move(folder: String, uid: Long, target: String, markSeen: Boolean = true, flagged: Boolean? = null) {
         ensureFolder(target)
         withFolder(folder, Folder.READ_WRITE) { f ->
             val m = f.getMessageByUID(uid) ?: error("No mail with UID $uid in $folder")
             if (markSeen) m.setFlag(Flags.Flag.SEEN, true)
+            if (flagged != null) m.setFlag(Flags.Flag.FLAGGED, flagged)
             val dest = store().getFolder(target)
             val imap = store() as org.eclipse.angus.mail.imap.IMAPStore
             if (imap.hasCapability("MOVE")) {
@@ -233,9 +263,11 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
 
     /**
      * Sends through SMTP and, unless the service files sent mail itself, keeps a copy in the sent folder.
+     * With [flagCopy] the copy gets the star ("Wartet auf Antwort"): it is flagged on the way in; if the service files it
+     * itself ([saveCopy] false), the copy is looked for by its `Message-ID` for a short while and starred when it shows up.
      * Returns the `Message-ID` of the mail sent.
      */
-    fun send(out: Outgoing, saveCopy: Boolean = true, extraCopy: String? = null): String {
+    fun send(out: Outgoing, saveCopy: Boolean = true, extraCopy: String? = null, flagCopy: Boolean = false): String {
         val protocol = if (account.smtp.security == Security.SSL) "smtps" else "smtp"
         val msg = build(out, Session.getInstance(smtpProps(protocol)))
         Session.getInstance(smtpProps(protocol)).getTransport(protocol).use { t ->
@@ -243,7 +275,8 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
             msg.saveChanges()
             t.sendMessage(msg, msg.allRecipients)
         }
-        if (saveCopy) runCatching { saveToSent(msg) }.onFailure { throw CopyFailed(msg.messageID, it) }
+        if (saveCopy) runCatching { saveToSent(msg, flagCopy) }.onFailure { throw CopyFailed(msg.messageID, it) }
+        else if (flagCopy) runCatching { flagSentCopy(msg.messageID) }
         if (extraCopy != null) runCatching { appendTo(extraCopy, msg, seen = true) }.onFailure { throw CopyFailed(msg.messageID, it) }
         return msg.messageID
     }
@@ -294,11 +327,23 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
     class CopyFailed(val messageId: String, cause: Throwable) : Exception("Sent, but the copy in the sent folder failed: ${cause.message}", cause)
 
     @Synchronized
-    private fun saveToSent(msg: MimeMessage) = appendTo(folderFor(FolderRole.SENT) ?: "Sent".also(::ensureFolder), msg, seen = true)
+    private fun saveToSent(msg: MimeMessage, flagged: Boolean = false) =
+        appendTo(folderFor(FolderRole.SENT) ?: "Sent".also(::ensureFolder), msg, seen = true, flagged = flagged)
+
+    /** Waits a little for a copy that the service files itself and stars it. True when it was found. */
+    fun flagSentCopy(messageId: String, tries: Int = 6, waitMs: Long = 2000): Boolean {
+        val sent = folderFor(FolderRole.SENT) ?: return false
+        repeat(tries) {
+            Thread.sleep(waitMs)
+            findByMessageId(sent, messageId)?.let { setFlagged(sent, it, true); return true }
+        }
+        return false
+    }
 
     @Synchronized
-    private fun appendTo(name: String, msg: MimeMessage, seen: Boolean) {
+    private fun appendTo(name: String, msg: MimeMessage, seen: Boolean, flagged: Boolean = false) {
         if (seen) msg.setFlag(Flags.Flag.SEEN, true)
+        if (flagged) msg.setFlag(Flags.Flag.FLAGGED, true)
         store().getFolder(name).appendMessages(arrayOf(msg))
     }
 
@@ -378,28 +423,7 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
     internal companion object {
         val NOREPLY = Regex("(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|bounce.*)")
 
-        private val BY_NAME = mapOf(
-            FolderRole.SENT to setOf("sent", "sent items", "sent mail", "gesendet", "gesendete objekte", "gesendete elemente"),
-            FolderRole.DRAFTS to setOf("drafts", "entwürfe", "entwurf"),
-            FolderRole.TRASH to setOf("trash", "deleted items", "deleted", "papierkorb", "gelöschte objekte"),
-            FolderRole.JUNK to setOf("junk", "spam", "junk e-mail", "junk-e-mail"),
-            FolderRole.ARCHIVE to setOf("archive", "archiv", "archives"),
-        )
-
-        fun roleOf(fullName: String, attributes: List<String>): FolderRole? {
-            if (fullName.equals("INBOX", ignoreCase = true)) return FolderRole.INBOX
-            val a = attributes.map { it.lowercase() }
-            return when {
-                "\\archive" in a || "\\all" in a -> FolderRole.ARCHIVE
-                "\\sent" in a -> FolderRole.SENT
-                "\\drafts" in a -> FolderRole.DRAFTS
-                "\\trash" in a -> FolderRole.TRASH
-                "\\junk" in a -> FolderRole.JUNK
-                else -> {
-                    val leaf = fullName.substringAfterLast('/').substringAfterLast('.').lowercase()
-                    BY_NAME.entries.firstOrNull { leaf in it.value }?.key
-                }
-            }
-        }
+        /** The role of a folder: see [FolderRoles]. */
+        fun roleOf(fullName: String, attributes: List<String>): FolderRole? = FolderRoles.roleOf(fullName, attributes)
     }
 }

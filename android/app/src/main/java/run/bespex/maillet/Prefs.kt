@@ -21,6 +21,16 @@ class Prefs(context: Context) {
         get() = p.getBoolean("showRest", false)
         set(v) = p.edit().putBoolean("showRest", v).apply()
 
+    /** The mail taken into focus (`Item.key`); lives on this phone only and may be lost without harm (A30). */
+    var focusKey: String?
+        get() = p.getString("focusKey", null)
+        set(v) = p.edit().apply { if (v == null) remove("focusKey") else putString("focusKey", v) }.apply()
+
+    /** The search hint of the logo has been shown. */
+    var searchHintShown: Boolean
+        get() = p.getBoolean("searchHint", false)
+        set(v) = p.edit().putBoolean("searchHint", v).apply()
+
     /** Delete is offered as a decision (A13). */
     var deleteOffered: Boolean
         get() = p.getBoolean("deleteOffered", false)

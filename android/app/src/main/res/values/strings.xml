@@ -13,15 +13,12 @@
     <string name="when_min">%1$d min ago</string>
     <string name="when_hours">%1$d h ago</string>
     <string name="when_yesterday">yesterday</string>
-    <string name="q_now">What\'s next?</string>
-    <string name="q_free">All decided</string>
     <string name="no_account">No account yet. Add your mailbox to start.</string>
     <string name="add_account">Add account</string>
     <string name="edit_account">Account</string>
-    <string name="all_decided">Nothing new. The inbox is empty.</string>
-    <string name="label_next">Next</string>
-    <string name="label_tasks">Tasks</string>
-    <string name="label_waiting">Waiting for an answer</string>
+    <string name="all_decided">All decided.</string>
+    <string name="label_next">Then</string>
+    <string name="label_waiting">Waiting for reply</string>
     <string name="label_rest">Rest of the inbox</string>
     <string name="back">Back</string>
     <string name="answer_to">Answer to your mail "%1$s"</string>
@@ -43,7 +40,7 @@
     <string name="check_connection">Check connection</string>
     <string name="save">Save</string>
     <string name="remove_account">Remove account</string>
-    <string name="nav_focus">In focus</string>
+    <string name="nav_focus">In view</string>
     <string name="nav_boxes">Mailboxes</string>
     <string name="n_accounts">%1$d accounts</string>
     <string name="n_mails">%1$d mails</string>
@@ -56,27 +53,11 @@
     <string name="set_delete">Allow delete</string>
     <string name="set_delete_hint">Moves to the bin</string>
     <string name="set_days">Days that count as new</string>
-    <plurals name="n_new">
-        <item quantity="one">%1$d new</item>
-        <item quantity="other">%1$d new</item>
-    </plurals>
-    <plurals name="n_tasks">
-        <item quantity="one">%1$d task</item>
-        <item quantity="other">%1$d tasks</item>
-    </plurals>
-    <plurals name="n_waiting">
-        <item quantity="one">%1$d waiting</item>
-        <item quantity="other">%1$d waiting</item>
-    </plurals>
     <string name="act_done">Done</string>
-    <string name="act_task">Make a task</string>
-    <string name="act_pin">Pin</string>
-    <string name="act_unpin">Unpin</string>
     <string name="act_file">File in a folder</string>
     <string name="act_delete">Delete</string>
     <string name="act_sure">Sure?</string>
     <string name="msg_done">Done · archived</string>
-    <string name="msg_task">Moved to tasks</string>
     <string name="msg_filed">Filed</string>
     <string name="msg_deleted">Deleted</string>
     <string name="undo">UNDO</string>
@@ -123,7 +104,6 @@
     <string name="provider_open_app_password">Create an app password →</string>
     <string name="provider_open_docs">Open the provider\'s help →</string>
     <string name="search">Search</string>
-    <string name="search_soon">Search over all accounts and folders is coming.</string>
     <string name="notice_account_failed">An account cannot be read</string>
     <string name="pick_hint">Choose your mail service; the servers are filled in for you.</string>
     <string name="pick_other">Other (enter servers myself)</string>
@@ -132,4 +112,35 @@
     <string name="inbox_new_hint">The mails of the last days wait for a decision</string>
     <string name="inbox_all">All mails</string>
     <string name="inbox_all_hint">The whole inbox, the new ones first</string>
+    <string name="nav_kept">Kept</string>
+    <string name="in_focus">In focus</string>
+    <string name="act_focus">Take into focus</string>
+    <string name="act_keep">Keep</string>
+    <string name="act_unkeep">Remove from kept</string>
+    <string name="msg_kept">Kept</string>
+    <string name="label_noise">Noise (%1$d)</string>
+    <string name="label_to_do">To do</string>
+    <string name="kept_empty">Nothing kept.</string>
+    <plurals name="n_open">
+        <item quantity="one">%1$d open</item>
+        <item quantity="other">%1$d open</item>
+    </plurals>
+    <plurals name="n_kept">
+        <item quantity="one">%1$d kept</item>
+        <item quantity="other">%1$d kept</item>
+    </plurals>
+    <string name="unread">unread</string>
+    <string name="label_my_folders">My folders</string>
+    <string name="new_folder">New folder</string>
+    <string name="folder_name">Folder name</string>
+    <string name="create">Create</string>
+    <string name="cancel">Cancel</string>
+    <string name="this_folder">This folder</string>
+    <string name="search_open">Search</string>
+    <string name="search_hint">Search …</string>
+    <string name="search_start">Type to search: subject or sender.</string>
+    <string name="search_none">Nothing found.</string>
+    <string name="search_all">Everywhere</string>
+    <string name="search_hint_first">Tap to search</string>
+    <string name="and_done">&amp; done</string>
 </resources>

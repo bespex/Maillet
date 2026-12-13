@@ -22,7 +22,15 @@ data class AccountSettings(
 /** What a folder is for, from the server's special-use flags or, failing that, its name. */
 enum class FolderRole { INBOX, SENT, DRAFTS, ARCHIVE, TRASH, JUNK }
 
-data class FolderInfo(val name: String, val role: FolderRole?, val selectable: Boolean = true)
+data class FolderInfo(
+    val name: String,
+    val role: FolderRole?,
+    val selectable: Boolean = true,
+    /** Unread mails; only asked for where a number helps (inbox, drafts), else 0. */
+    val unread: Int = 0,
+    /** What separates the parts of [name]. */
+    val separator: Char = '/',
+)
 
 data class Person(val name: String?, val address: String) {
     val display: String get() = name?.takeIf { it.isNotBlank() } ?: address
@@ -39,7 +47,7 @@ data class MailSummary(
     val subject: String,
     val date: Instant?,
     val seen: Boolean,
-    /** Pinned (the star, as on the desktop). */
+    /** Starred (`\\Flagged`): "Gemerkt", also on a sent mail that waits for an answer. */
     val flagged: Boolean,
     /** Looks like bulk or automatic mail ("noise") judging by its headers. */
     val bulk: Boolean,

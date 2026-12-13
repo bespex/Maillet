@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import run.bespex.maillet.core.MailSummary
 
-/** The mark of a row: what the mail is here (NEU, ANTWORT DA, AUFGABE, WARTET), in words and colour. */
+/** The mark of a row: what the mail is here (NEU, ANTWORT DA, AUFGABE for the old task folder, WARTET), in words and colour. */
 @Composable
 fun Tag(item: Item) {
     val (text, fg, bg) = when {
@@ -42,11 +42,6 @@ fun Tag(item: Item) {
         text, color = fg, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp,
         modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp),
     )
-}
-
-private fun Item.edge(): Color = when (kind) {
-    Kind.NEW -> Color.Unspecified
-    else -> Color.Unspecified
 }
 
 @Composable
@@ -65,13 +60,15 @@ fun who(item: Item): String {
 
 /** One mail in a list: avatar, sender, subject in serif, the tag and the time. Opens the mail. */
 @Composable
-fun MailRow(item: Item, onOpen: () -> Unit) {
+fun MailRow(item: Item, onOpen: () -> Unit, bare: Boolean = false) {
     val ctx = LocalContext.current
     val m = item.mail
-    val rim = when (item.kind) { Kind.NEW -> mq.accent; Kind.TASK -> mq.amber; Kind.WAIT -> mq.wait; Kind.REST -> Color.Transparent }
+    val rim = when (item.kind) { Kind.NEW -> mq.accent; Kind.KEPT, Kind.TASK -> mq.amber; Kind.WAIT -> mq.wait; Kind.NOISE, Kind.REST -> Color.Transparent }
     val shape = RoundedCornerShape(22.dp)
+    // Bare: the swipe row brings the card.
+    val frame = if (bare) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().padding(bottom = 10.dp).card(shape)
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 10.dp).card(shape).clickable(remember { MutableInteractionSource() }, null, onClick = onOpen),
+        frame.clickable(remember { MutableInteractionSource() }, null, onClick = onOpen),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(width = 5.dp, height = 76.dp).background(rim))
@@ -95,9 +92,15 @@ fun MailHero(item: Item, onOpen: () -> Unit, actions: @Composable () -> Unit = {
     val ctx = LocalContext.current
     val m = item.mail
     val shape = RoundedCornerShape(28.dp)
+    // The card itself; the swipe row around it is plain.
     Column(
         Modifier.fillMaxWidth().card(shape, rimTop = mq.accent).clickable(remember { MutableInteractionSource() }, null, onClick = onOpen).padding(20.dp),
     ) {
+        // The mark of the card: word and colour (A30), then what the mail is.
+        Text(
+            "● " + stringResource(R.string.in_focus).uppercase(), color = mq.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            letterSpacing = 1.2.sp, modifier = Modifier.padding(bottom = 8.dp),
+        )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Tag(item)
             Text("${item.account.label} · ${whenText(ctx, m.date)}", color = mq.muted, fontSize = 13.sp)

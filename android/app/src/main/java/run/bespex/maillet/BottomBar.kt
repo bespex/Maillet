@@ -47,10 +47,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** The views behind the bottom bar. */
-enum class Tab { FOCUS, BOXES, SEARCH, SETTINGS }
+/** The views behind the bottom bar (A30); the search is the logo's, not a view of the bar. */
+enum class Tab { FOCUS, KEPT, BOXES, SETTINGS }
 
-/** As in Tasqlet: two views left of the round button, search and settings right of it, a hairline above. */
+/**
+ * Two views left of the round button, two right of it, so it always stays in the middle: Im Blick, Gemerkt, the pencil,
+ * Postfächer, Einstellungen; a hairline above.
+ */
 @Composable
 fun BottomBar(tab: Tab, select: (Tab) -> Unit, alert: Boolean, compose: () -> Unit) {
     val line = mq.line
@@ -60,10 +63,10 @@ fun BottomBar(tab: Tab, select: (Tab) -> Unit, alert: Boolean, compose: () -> Un
             .navigationBarsPadding().padding(top = 8.dp, bottom = 8.dp, start = 4.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TabButton(stringResource(R.string.nav_focus), tab == Tab.FOCUS, Modifier.weight(1f), ::focusIcon) { select(Tab.FOCUS) }
-        TabButton(stringResource(R.string.nav_boxes), tab == Tab.BOXES, Modifier.weight(1f), ::boxesIcon) { select(Tab.BOXES) }
+        TabButton(stringResource(R.string.nav_focus), tab == Tab.FOCUS, Modifier.weight(1f), NavInView) { select(Tab.FOCUS) }
+        TabButton(stringResource(R.string.nav_kept), tab == Tab.KEPT, Modifier.weight(1f), NavKept) { select(Tab.KEPT) }
         NewMailButton(compose)
-        TabButton(stringResource(R.string.search), tab == Tab.SEARCH, Modifier.weight(1f), ::searchIcon) { select(Tab.SEARCH) }
+        TabButton(stringResource(R.string.nav_boxes), tab == Tab.BOXES, Modifier.weight(1f), NavBoxes) { select(Tab.BOXES) }
         // A dot on "Einstellungen" while an account cannot be read.
         val failed = stringResource(R.string.notice_account_failed)
         val dot = mq.accent
@@ -72,9 +75,9 @@ fun BottomBar(tab: Tab, select: (Tab) -> Unit, alert: Boolean, compose: () -> Un
             Modifier.weight(1f).then(
                 if (!alert) Modifier
                 else Modifier.semantics { stateDescription = failed }
-                    .drawBehind { drawCircle(dot, 4.dp.toPx(), Offset(size.width / 2 + 15.dp.toPx(), 10.dp.toPx())) },
+                    .drawBehind { drawCircle(dot, 4.dp.toPx(), Offset(size.width / 2 + 16.dp.toPx(), 10.dp.toPx())) },
             ),
-            ::settingsIcon,
+            NavSettings,
         ) { select(Tab.SETTINGS) }
     }
 }
@@ -108,63 +111,29 @@ private fun DrawScope.pencil(color: Color, w: Float) {
     drawLine(color, Offset(13.6f * u, 6.8f * u), Offset(17.2f * u, 10.4f * u), w, StrokeCap.Round)
 }
 
-/** A tab: a drawn line icon with one detail in the accent; the open one has its word in the accent and a short stroke below. */
+/**
+ * A tab: a drawn line symbol of 28 dp. Closed it is all grey; open, its line is dark and the one part that lives is in
+ * the accent, with the word and the short stroke below it (A38 of Tasqlet, A30).
+ */
 @Composable
-private fun TabButton(
-    text: String, on: Boolean, modifier: Modifier,
-    icon: DrawScope.(ink: Color, mark: Color, stroke: Float) -> Unit,
-    onClick: () -> Unit,
-) {
+private fun TabButton(text: String, on: Boolean, modifier: Modifier, symbol: Symbol, onClick: () -> Unit) {
     val ink = if (on) mq.ink else mq.muted
     val mark = if (on) mq.accent else mq.muted
     val press = remember { MutableInteractionSource() }
     val tick = rememberTick()
     val stroke by animateFloatAsState(if (on) 1f else 0f, tween(200), label = "stroke")
     Column(
-        modifier.heightIn(min = 60.dp).springy(press)
+        modifier.heightIn(min = 64.dp).springy(press)
             .clickable(interactionSource = press, indication = null, role = Role.Tab) { tick(); onClick() }
             .semantics { selected = on },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Canvas(Modifier.size(24.dp)) { icon(ink, mark, 1.9.dp.toPx()) }
+        SymbolIcon(symbol, ink, mark = mark, size = 28.dp, stroke = 1.7f)
         BasicText(
-            text, maxLines = 1, modifier = Modifier.padding(top = 5.dp, start = 2.dp, end = 2.dp),
+            text, maxLines = 1, modifier = Modifier.padding(top = 3.dp, start = 2.dp, end = 2.dp),
             style = TextStyle(color = if (on) mq.accent else mq.muted, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, textAlign = TextAlign.Center),
             autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
         )
-        Box(Modifier.padding(top = 4.dp).size(width = 18.dp * stroke, height = 2.5.dp).clip(RoundedCornerShape(2.dp)).background(mq.accent))
+        Box(Modifier.padding(top = 3.dp).size(width = 18.dp * stroke, height = 2.5.dp).clip(RoundedCornerShape(2.dp)).background(mq.accent))
     }
-}
-
-/** "Im Fokus": a ring with a dot in the accent. */
-private fun focusIcon(scope: DrawScope, ink: Color, mark: Color, w: Float) = with(scope) {
-    val u = size.width / 24f
-    drawCircle(ink, 8.6f * u, Offset(12f * u, 12f * u), style = Stroke(w))
-    drawCircle(mark, 3.2f * u, Offset(12f * u, 12f * u))
-}
-
-/** "Postfächer": a tray, its mouth in the accent. */
-private fun boxesIcon(scope: DrawScope, ink: Color, mark: Color, w: Float) = with(scope) {
-    val u = size.width / 24f
-    val round = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    drawRoundRect(ink, Offset(3.5f * u, 4.5f * u), Size(17f * u, 15f * u), CornerRadius(3.5f * u), style = round)
-    val mouth = Path().apply { moveTo(3.8f * u, 13.4f * u); lineTo(8.6f * u, 13.4f * u); lineTo(9.8f * u, 16.2f * u); lineTo(14.2f * u, 16.2f * u); lineTo(15.4f * u, 13.4f * u); lineTo(20.2f * u, 13.4f * u) }
-    drawPath(mouth, mark, style = round)
-}
-
-/** "Suche": a magnifier, its handle in the accent. */
-private fun searchIcon(scope: DrawScope, ink: Color, mark: Color, w: Float) = with(scope) {
-    val u = size.width / 24f
-    drawCircle(ink, 6.6f * u, Offset(10.4f * u, 10.4f * u), style = Stroke(w))
-    drawLine(mark, Offset(15.4f * u, 15.4f * u), Offset(20.4f * u, 20.4f * u), w * 1.15f, StrokeCap.Round)
-}
-
-/** "Einstellungen": two sliders, their knobs in the accent. */
-private fun settingsIcon(scope: DrawScope, ink: Color, mark: Color, w: Float) = with(scope) {
-    val u = size.width / 24f
-    fun line(x1: Float, x2: Float, y: Float) = drawLine(ink, Offset(x1 * u, y * u), Offset(x2 * u, y * u), w, StrokeCap.Round)
-    line(3.5f, 13.4f, 7f); line(18.6f, 20.5f, 7f)
-    line(3.5f, 5.4f, 17f); line(10.6f, 20.5f, 17f)
-    drawCircle(mark, 2.5f * u, Offset(16f * u, 7f * u), style = Stroke(w))
-    drawCircle(mark, 2.5f * u, Offset(8f * u, 17f * u), style = Stroke(w))
 }

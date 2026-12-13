@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        FolderRolesData.install(this)
         setContent { MailletTheme { App(model) } }
     }
 
@@ -54,6 +55,8 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         model.refresh()
         Background.apply(this, model.prefs)
+        // The folder names come from the shared data; a newer copy is fetched in the background.
+        Thread { FolderRolesData.refresh(applicationContext) }.start()
     }
 }
 
@@ -61,31 +64,50 @@ class MainActivity : ComponentActivity() {
 private fun App(model: MailModel) {
     var tab by remember { mutableStateOf(Tab.FOCUS) }
     var layers by remember { mutableStateOf(listOf<Layer>()) }
+    // The logo in every head opens the search over the area of what is on screen (A30).
+    var scope by remember { mutableStateOf<Scope?>(null) }
     val focus by model.focus.collectAsState()
     fun push(l: Layer) { layers = layers + l }
     fun pop() { layers = layers.dropLast(1) }
     val warn = focus.errors.isNotEmpty()
+    val openSearch = {
+        scope = when (val top = layers.lastOrNull()) {
+            is Layer.Folder -> Scope.InFolder(top.account, top.folder, top.folder.substringAfterLast('/').substringAfterLast('.'))
+            else -> when (tab) { Tab.FOCUS -> Scope.InView; Tab.KEPT -> Scope.Kept; else -> Scope.Everywhere }
+        }
+    }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // The logo is not known as a field: say so once.
+    LaunchedEffect(Unit) {
+        if (!model.prefs.searchHintShown) { model.prefs.searchHintShown = true; model.problem.value = context.getString(R.string.search_hint_first) }
+    }
 
     Box(Modifier.fillMaxSize().background(mq.page)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Box(Modifier.weight(1f)) {
-                when (tab) {
-                    Tab.FOCUS -> FocusScreen(model, onOpen = { push(Layer.Reader(it)) }, onCompose = { push(Layer.Compose(it)) }, onAddAccount = { push(Layer.Setup(null)) })
-                    Tab.BOXES -> BoxesScreen(model, onFolder = { a, f -> push(Layer.Folder(a, f)) }, onAddAccount = { push(Layer.Setup(null)) })
-                    Tab.SEARCH -> SearchScreen()
-                    Tab.SETTINGS -> SettingsScreen(model, onEditAccount = { push(Layer.Setup(it)) })
+                androidx.compose.runtime.CompositionLocalProvider(LocalOpenSearch provides openSearch) {
+                    when (tab) {
+                        Tab.FOCUS -> FocusScreen(model, onOpen = { push(Layer.Reader(it)) }, onCompose = { push(Layer.Compose(it)) }, onAddAccount = { push(Layer.Setup(null)) })
+                        Tab.KEPT -> KeptScreen(model, onOpen = { push(Layer.Reader(it)) }, onAddAccount = { push(Layer.Setup(null)) })
+                        Tab.BOXES -> BoxesScreen(model, onFolder = { a, f -> push(Layer.Folder(a, f)) }, onAddAccount = { push(Layer.Setup(null)) })
+                        Tab.SETTINGS -> SettingsScreen(model, onEditAccount = { push(Layer.Setup(it)) })
+                    }
                 }
             }
             BottomBar(tab, { tab = it }, alert = warn) { if (model.accounts.value.isNotEmpty()) push(Layer.Compose(Seed(Mode.NEW))) else push(Layer.Setup(null)) }
         }
         androidx.activity.compose.BackHandler(enabled = layers.isEmpty() && tab != Tab.FOCUS) { tab = Tab.FOCUS }
         UndoBar(model)
-        when (val top = layers.lastOrNull()) {
-            is Layer.Reader -> ReaderScreen(model, top.item, { layers = layers.dropLast(1) + Layer.Compose(it) }, ::pop)
-            is Layer.Compose -> ComposeScreen(model, top.seed, ::pop)
-            is Layer.Folder -> FolderScreen(model, top.account, top.folder, { push(Layer.Reader(it)) }, ::pop)
-            is Layer.Setup -> SetupScreen(model, top.account, ::pop)
-            null -> {}
+        // The search lies under the layers: a hit opens in the reader and the search stays behind it.
+        scope?.let { sc -> SearchScreen(model, sc, { push(Layer.Reader(it)) }) { scope = null } }
+        androidx.compose.runtime.CompositionLocalProvider(LocalOpenSearch provides openSearch) {
+            when (val top = layers.lastOrNull()) {
+                is Layer.Reader -> ReaderScreen(model, top.item, { layers = layers.dropLast(1) + Layer.Compose(it) }, ::pop)
+                is Layer.Compose -> ComposeScreen(model, top.seed, ::pop)
+                is Layer.Folder -> FolderScreen(model, top.account, top.folder, { push(Layer.Reader(it)) }, ::pop)
+                is Layer.Setup -> SetupScreen(model, top.account, ::pop)
+                null -> {}
+            }
         }
     }
 }
@@ -103,7 +125,7 @@ private fun UndoBar(model: MailModel) {
         if (msg != null) Text(msg, color = mq.onAccent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(mq.ink).padding(16.dp))
         else if (u != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(mq.ink).padding(start = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(when (u.act) { Act.DONE -> R.string.msg_done; Act.TASK -> R.string.msg_task; Act.FILE -> R.string.msg_filed; Act.TRASH -> R.string.msg_deleted; Act.SEND -> R.string.msg_sending }),
+                stringResource(when (u.act) { Act.DONE -> R.string.msg_done; Act.KEEP -> R.string.msg_kept; Act.FILE -> R.string.msg_filed; Act.TRASH -> R.string.msg_deleted; Act.SEND -> R.string.msg_sending }),
                 color = mq.page, fontSize = 15.sp, modifier = Modifier.weight(1f),
             )
             Text(stringResource(R.string.undo), color = mq.accentSoft, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.clickable { model.undo.value = null; u.run() }.padding(18.dp))

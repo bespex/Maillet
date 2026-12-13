@@ -10,7 +10,7 @@ import androidx.core.app.NotificationManagerCompat
 import run.bespex.maillet.core.MailClient
 import run.bespex.maillet.core.MailSummary
 
-/** Announces new mails (with "done" and "task" in the notification) and tells which ones are new. */
+/** Announces new mails (with "done" and "keep" in the notification) and tells which ones are new. */
 object Notifier {
     const val CHANNEL_MAIL = "mail"
     const val CHANNEL_SERVICE = "service"
@@ -56,7 +56,7 @@ object Notifier {
             .setSubText(a.label)
             .setGroup(GROUP).setAutoCancel(true).setContentIntent(open)
             .addAction(action(MailActionReceiver.DONE, R.string.act_done))
-            .addAction(action(MailActionReceiver.TASK, R.string.act_task))
+            .addAction(action(MailActionReceiver.KEEP, R.string.act_keep))
             .build()
         runCatching { NotificationManagerCompat.from(c).notify(nid, n) }
     }

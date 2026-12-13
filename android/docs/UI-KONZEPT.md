@@ -1,6 +1,6 @@
 # Oberfläche: Maillet Android
 
-Stand: 2026-12-12. Zielbild ist der Click-Dummy `click-dummy/index.html` (Zielbild, kein Bauplan; Abweichungen nur
+Stand: 2026-12-13. **Das Bedienkonzept A30 hat Vorrang vor allem, was unten noch von „Im Fokus“, „Aufgabe“, Anpinnen oder drei Orten spricht; umgesetzt ist es in A31 (Leiste Im Blick, Gemerkt, Tropfen, Postfächer, Einstellungen; Logo als Suche; Stern statt Ordner `Tasks`).** Der Click-Dummy ist darin noch nicht nachgezogen (siehe `../kit/docs/bedienkonzept/index.html` als Zielbild). Zielbild ist der Click-Dummy `click-dummy/index.html` (Zielbild, kein Bauplan; Abweichungen nur
 nach Rückfrage). Look und Bedienung folgen `Tasqlet-Android`: große Titel, die mit dem Inhalt scrollen, Karten
 mit großen Rundungen, Zeilen von mindestens 56 bis 76 px, Mitte der unteren Leiste ein großer Knopf, Wischen
 auf Zeilen, „Rückgängig“ in jeder Rückmeldung, Eingaben als Vollbild. Farbe der App: Petrol (`GESTALTUNG.md`),
