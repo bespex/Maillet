@@ -505,6 +505,7 @@
  "toast.kept": "Gemerkt – Stern auch auf dem Server",
  "toast.unkept": "Merken aufgehoben",
  "toast.focus": "Im Fokus",
+ "toast.focus_old": "Diese Mail ist zu alt für „Im Blick“.",
  "tray.about": "Über Maillet",
  "tray.check": "Jetzt prüfen",
  "tray.click": "Klick öffnet Maillet",

@@ -438,7 +438,7 @@ impl Graph {
 
     /// Moves a mail found by Message-ID to `to` (`None` = archive) and marks
     /// it read – back in the inbox it is unread again. Returns the target folder.
-    pub async fn move_found(&self, account: &AccountConfig, message_id: &str, to: Option<&str>) -> Result<String> {
+    pub async fn move_found(&self, account: &AccountConfig, message_id: &str, to: Option<&str>, keep: bool) -> Result<String> {
         let mail = self.find_by_message_id(account, message_id).await?.context("Mail not found – it may have been moved or deleted elsewhere")?;
         let id = str_field(&mail, "id").unwrap_or_default();
         let (target_id, target_name) = match to {
@@ -447,7 +447,12 @@ impl Graph {
         };
         // Out of the inbox it has been dealt with: read. Back in the inbox it is open again: unread.
         let back_in_inbox = to.is_some_and(|p| Self::is_inbox(account, p));
-        self.patch(account, &id, json!({ "isRead": !back_in_inbox })).await?;
+        let mut change = json!({ "isRead": !back_in_inbox });
+        // An undone "kept" gets its star back.
+        if back_in_inbox && keep {
+            change["flag"] = json!({ "flagStatus": "flagged" });
+        }
+        self.patch(account, &id, change).await?;
         let here = str_field(&mail, "parentFolderId").unwrap_or_default();
         let target_real = if target_id.contains('-') || target_id.len() > 20 { target_id.clone() } else { self.well_known_id(account, &target_id).await? };
         if here != target_real {
@@ -473,10 +478,10 @@ impl Graph {
     }
 
     /// Archived mails back to the inbox, unread. Returns how many were moved.
-    pub async fn unarchive(&self, account: &AccountConfig, message_ids: &[String]) -> Result<usize> {
+    pub async fn unarchive(&self, account: &AccountConfig, message_ids: &[String], keep: bool) -> Result<usize> {
         let mut moved = 0;
         for mid in message_ids {
-            if self.move_found(account, mid, Some("inbox")).await.is_ok() {
+            if self.move_found(account, mid, Some("inbox"), keep).await.is_ok() {
                 moved += 1;
             }
         }
@@ -870,15 +875,16 @@ mod tests {
         assert_eq!(g.folder_mails_since(&acc, "Tasks", None, 10).await.unwrap().0[0].uid, uid);
 
         // Undo: found by Message-ID, back in the inbox and unread again.
-        g.move_found(&acc, "m1@x.example", Some("INBOX")).await.unwrap();
+        g.move_found(&acc, "m1@x.example", Some("INBOX"), true).await.unwrap();
         {
             let st = state.lock().unwrap();
             assert_eq!(st.mails[0]["parentFolderId"], "F-inbox");
             assert_eq!(st.mails[0]["isRead"], false);
+            assert_eq!(st.mails[0]["flag"]["flagStatus"], "flagged", "undone: star back");
         }
 
         // Moving between task folders (e.g. to "Done") marks read.
-        g.move_found(&acc, "m1@x.example", Some("Tasks")).await.unwrap();
+        g.move_found(&acc, "m1@x.example", Some("Tasks"), false).await.unwrap();
         {
             let st = state.lock().unwrap();
             assert_eq!(st.mails[0]["parentFolderId"], "F-1");

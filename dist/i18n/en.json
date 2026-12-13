@@ -505,6 +505,7 @@
  "toast.kept": "Kept – starred on the server too",
  "toast.unkept": "Removed from kept",
  "toast.focus": "In focus",
+ "toast.focus_old": "This mail is too old for “In view”.",
  "tray.about": "About Maillet",
  "tray.check": "Check now",
  "tray.click": "Click opens Maillet",

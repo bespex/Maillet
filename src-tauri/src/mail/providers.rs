@@ -88,9 +88,17 @@ fn is_https(u: &str) -> bool {
 }
 
 impl Dataset for ProviderList {
-    /// A broken known field rejects the whole file; unknown fields are skipped by serde.
+    /// A broken known field rejects the whole file; unknown fields are skipped by serde, and a
+    /// provider with a way to sign in that this version does not know is left out.
     fn parse(json: &str) -> Result<Self> {
-        let list: ProviderList = serde_json::from_str(json)?;
+        let mut raw: serde_json::Value = serde_json::from_str(json)?;
+        if let Some(all) = raw.get_mut("providers").and_then(|p| p.as_array_mut()) {
+            all.retain(|p| {
+                let unknown = |key: &str, known: &[&str]| p["auth"][key].as_str().is_some_and(|v| !known.contains(&v));
+                !unknown("method", &["password", "app-password", "oauth2"]) && !unknown("username", &["address", "local-part"])
+            });
+        }
+        let list: ProviderList = serde_json::from_value(raw)?;
         if list.schema != 1 {
             bail!("schema must be 1, is {}", list.schema);
         }
@@ -190,6 +198,9 @@ mod tests {
             b["providers"][0]["imap"][path] = bad;
             assert!(ProviderList::parse(&b.to_string()).is_err(), "{path}");
         }
+        let mut newer = v.clone();
+        newer["providers"][0]["auth"]["method"] = serde_json::json!("passkey");
+        assert_eq!(ProviderList::parse(&newer.to_string()).unwrap().providers.len(), list().providers.len() - 1);
         let mut dup = v.clone();
         dup["providers"][1]["domains"] = dup["providers"][0]["domains"].clone();
         assert!(ProviderList::parse(&dup.to_string()).is_err());

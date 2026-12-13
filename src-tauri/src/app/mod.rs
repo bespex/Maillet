@@ -395,6 +395,8 @@ struct InboxPage {
     mails: Vec<MailSummary>,
     /// Older mails exist on at least one account.
     has_older: bool,
+    /// Accounts that could not be read (`label: reason`); the others are listed all the same.
+    errors: Vec<String>,
 }
 
 /// The whole inbox (read and unread) of the last `days` days, newest first.
@@ -418,9 +420,16 @@ async fn list_inbox(state: State<'_, AppState>, days: u32, account_id: Option<St
         page
     }))
     .await;
-    let (mut all, mut has_older) = (vec![], false);
-    for page in pages {
-        let (mut mails, older) = page.map_err(err)?;
+    let (mut all, mut has_older, mut errors) = (vec![], false, vec![]);
+    for (account, page) in accounts.iter().zip(pages) {
+        let (mut mails, older) = match page {
+            Ok(p) => p,
+            Err(e) if accounts.len() == 1 => return Err(err(e)),
+            Err(e) => {
+                errors.push(format!("{}: {}", account.label, err(e)));
+                continue;
+            }
+        };
         has_older |= older;
         for m in &mut mails {
             if let Some(bulk) = m.from_addr.as_deref().and_then(|a| state.kinds.get(a)) {
@@ -431,7 +440,7 @@ async fn list_inbox(state: State<'_, AppState>, days: u32, account_id: Option<St
     }
     all.sort_by_key(|m| std::cmp::Reverse(m.date.unwrap_or(0)));
     tracing::info!("inbox: {} mails in {} ms", all.len(), started.elapsed().as_millis());
-    Ok(InboxPage { mails: all, has_older })
+    Ok(InboxPage { mails: all, has_older, errors })
 }
 
 #[tauri::command]

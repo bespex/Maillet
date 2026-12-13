@@ -20,6 +20,7 @@ use super::roles::RawFolder;
 use super::model::{MailBody, MailContent, MailSummary};
 use super::parse::{self, Origin};
 use super::store::MailStore;
+use super::utf7::{decode, encode};
 use crate::base::config::{AccountConfig, Security};
 use crate::base::{log, status};
 
@@ -118,7 +119,7 @@ pub async fn test_connection(account: &AccountConfig) -> Result<String> {
     }
     let mut session = connect(account).await?;
     let mailbox = session
-        .select(&account.mailbox)
+        .select(encode(&account.mailbox))
         .await
         .with_context(|| format!("Login OK, but mailbox '{}' not found", account.mailbox))?;
     session.logout().await.ok();
@@ -152,7 +153,7 @@ pub async fn run_watcher(w: &Watch) -> Result<()> {
 
     let mut session = connect(account).await?;
     let mailbox = session
-        .select(&account.mailbox)
+        .select(encode(&account.mailbox))
         .await
         .with_context(|| format!("Failed to select mailbox '{}'", account.mailbox))?;
     let uid_validity = mailbox.uid_validity.unwrap_or(0);
@@ -328,7 +329,7 @@ impl Commands {
             }
         }
         let mut session = connect(account).await?;
-        with_timeout(session.select(&account.mailbox))
+        with_timeout(session.select(encode(&account.mailbox)))
             .await
             .with_context(|| format!("Failed to select mailbox '{}'", account.mailbox))?;
         Ok(session)
@@ -490,7 +491,7 @@ impl Commands {
     /// may not be where the window last saw it. Already in the target: done.
     pub async fn move_found(&self, account: &AccountConfig, from: &[String], message_id: &str, to: Option<&str>, keep: bool) -> Result<String> {
         if account.is_graph() {
-            return super::graph::shared().move_found(account, message_id, to).await;
+            return super::graph::shared().move_found(account, message_id, to, keep).await;
         }
         self.run(account, MoveById { from: from.to_vec(), message_id: message_id.to_string(), to: to.map(str::to_string), mailbox: account.mailbox.clone(), archive_folder: account.archive_folder.clone(), keep }).await
     }
@@ -508,7 +509,7 @@ impl Commands {
     /// as unread. Returns how many were found and moved.
     pub async fn unarchive(&self, account: &AccountConfig, folder: &str, message_ids: &[String], keep: bool) -> Result<usize> {
         if account.is_graph() {
-            return super::graph::shared().unarchive(account, message_ids).await;
+            return super::graph::shared().unarchive(account, message_ids, keep).await;
         }
         self.run(account, Unarchive { folder: folder.to_string(), message_ids: message_ids.to_vec(), mailbox: account.mailbox.clone(), keep }).await
     }
@@ -554,28 +555,28 @@ impl AsyncOp<()> for SetSeen {
 /// Special-use folder (RFC 6154) or a folder with one of the usual names.
 async fn find_folder(s: &mut Session, want: &[NameAttribute<'static>], names: &[String], not: &str) -> Result<Option<String>> {
     let list: Vec<_> = with_timeout(s.list(Some(""), Some("*"))).await?.try_collect().await?;
-    let usable = |n: &&async_imap::types::Name| n.name() != not && !n.attributes().contains(&NameAttribute::NoSelect);
+    let usable = |n: &&async_imap::types::Name| decode(n.name()) != not && !n.attributes().contains(&NameAttribute::NoSelect);
     for attr in want {
         if let Some(n) = list.iter().filter(usable).find(|n| n.attributes().contains(attr)) {
-            return Ok(Some(n.name().to_string()));
+            return Ok(Some(decode(n.name())));
         }
     }
     Ok(list
         .iter()
         .filter(usable)
         .find(|n| {
-            let leaf = n.name().rsplit(['/', '.']).next().unwrap_or("").to_lowercase();
+            let leaf = decode(n.name()).rsplit(['/', '.']).next().unwrap_or("").to_lowercase();
             names.contains(&leaf)
         })
-        .map(|n| n.name().to_string()))
+        .map(|n| decode(n.name())))
 }
 
 /// MOVE, or COPY + delete for servers without the MOVE extension.
 async fn move_to(s: &mut Session, uid: u32, folder: &str) -> Result<()> {
-    if with_timeout(s.uid_mv(uid.to_string(), folder)).await.is_ok() {
+    if with_timeout(s.uid_mv(uid.to_string(), encode(folder))).await.is_ok() {
         return Ok(());
     }
-    with_timeout(s.uid_copy(uid.to_string(), folder)).await.with_context(|| format!("Failed to copy to '{folder}'"))?;
+    with_timeout(s.uid_copy(uid.to_string(), encode(folder))).await.with_context(|| format!("Failed to copy to '{folder}'"))?;
     let _: Vec<_> = with_timeout(s.uid_store(uid.to_string(), "+FLAGS.SILENT (\\Deleted)")).await?.try_collect().await?;
     let _: Vec<_> = with_timeout(s.uid_expunge(uid.to_string())).await?.try_collect().await?;
     Ok(())
@@ -612,13 +613,13 @@ impl AsyncOp<String> for Archive {
 
 /// Creates a folder; "already exists" is fine.
 async fn ensure_folder(s: &mut Session, folder: &str) -> Result<()> {
-    match with_timeout(s.create(folder)).await {
+    match with_timeout(s.create(encode(folder))).await {
         Ok(()) => Ok(()),
         Err(e) if already_exists(&e) => Ok(()),
         // Some servers refuse CREATE for existing special folders (e.g. INBOX) without ALREADYEXISTS.
         Err(e) => {
             let list: Vec<_> = with_timeout(s.list(Some(""), Some("*"))).await?.try_collect().await?;
-            if list.iter().any(|n| n.name() == folder) { Ok(()) } else { Err(e).with_context(|| format!("Failed to create folder '{folder}'")) }
+            if list.iter().any(|n| decode(n.name()) == folder) { Ok(()) } else { Err(e).with_context(|| format!("Failed to create folder '{folder}'")) }
         }
     }
 }
@@ -644,15 +645,15 @@ struct ResolveChild {
 impl AsyncOp<Option<String>> for ResolveChild {
     async fn call(&self, s: &mut Session) -> Result<Option<String>> {
         let list: Vec<_> = with_timeout(s.list(Some(""), Some("*"))).await?.try_collect().await?;
-        let delim = list.iter().find(|n| n.name() == self.parent).and_then(|n| n.delimiter()).unwrap_or("/").to_string();
+        let delim = list.iter().find(|n| decode(n.name()) == self.parent).and_then(|n| n.delimiter()).unwrap_or("/").to_string();
         let full = format!("{}{delim}{}", self.parent, self.child);
-        if list.iter().any(|n| n.name() == full) {
+        if list.iter().any(|n| decode(n.name()) == full) {
             return Ok(Some(full));
         }
         if !self.create {
             return Ok(None);
         }
-        match with_timeout(s.create(&full)).await {
+        match with_timeout(s.create(encode(&full))).await {
             Ok(()) => Ok(Some(full)),
             // Already there (e.g. created meanwhile by another client) – just as good.
             Err(e) if already_exists(&e) => Ok(Some(full)),
@@ -668,7 +669,7 @@ impl AsyncOp<Vec<RawFolder>> for ListFolderInfos {
         Ok(list
             .iter()
             .map(|n| RawFolder {
-                name: n.name().to_string(),
+                name: decode(n.name()),
                 delimiter: n.delimiter().map(str::to_string),
                 flags: n
                     .attributes()
@@ -695,7 +696,7 @@ impl AsyncOp<Vec<RawFolder>> for ListFolderInfos {
 struct FolderCount(String);
 impl AsyncOp<(u32, u32)> for FolderCount {
     async fn call(&self, s: &mut Session) -> Result<(u32, u32)> {
-        let mb = with_timeout(s.status(&self.0, "(MESSAGES UNSEEN)")).await.with_context(|| format!("STATUS of '{}' failed", self.0))?;
+        let mb = with_timeout(s.status(encode(&self.0), "(MESSAGES UNSEEN)")).await.with_context(|| format!("STATUS of '{}' failed", self.0))?;
         Ok((mb.exists, mb.unseen.unwrap_or(0)))
     }
 }
@@ -704,7 +705,7 @@ struct ListFolders;
 impl AsyncOp<Vec<String>> for ListFolders {
     async fn call(&self, s: &mut Session) -> Result<Vec<String>> {
         let list: Vec<_> = with_timeout(s.list(Some(""), Some("*"))).await?.try_collect().await?;
-        let mut names: Vec<String> = list.iter().filter(|n| !n.attributes().contains(&NameAttribute::NoSelect)).map(|n| n.name().to_string()).collect();
+        let mut names: Vec<String> = list.iter().filter(|n| !n.attributes().contains(&NameAttribute::NoSelect)).map(|n| decode(n.name())).collect();
         names.sort();
         Ok(names)
     }
@@ -725,27 +726,27 @@ impl AsyncOp<Option<String>> for ResolveFolder {
         let wanted = self.name.to_lowercase();
         let leaf = |n: &async_imap::types::Name| {
             let d = n.delimiter().unwrap_or("/");
-            n.name().rsplit(d).next().unwrap_or("").to_lowercase()
+            decode(n.name()).rsplit(d).next().unwrap_or("").to_lowercase()
         };
         let selectable = |n: &&async_imap::types::Name| !n.attributes().contains(&NameAttribute::NoSelect);
         // A full path ("Folders/Receipts") first, then the last name part.
-        if let Some(n) = list.iter().filter(selectable).find(|n| n.name().to_lowercase() == wanted) {
-            return Ok(Some(n.name().to_string()));
+        if let Some(n) = list.iter().filter(selectable).find(|n| decode(n.name()).to_lowercase() == wanted) {
+            return Ok(Some(decode(n.name())));
         }
         if let Some(n) = list.iter().filter(selectable).find(|n| leaf(n) == wanted) {
-            return Ok(Some(n.name().to_string()));
+            return Ok(Some(decode(n.name())));
         }
         if !self.create {
             return Ok(None);
         }
-        let top_level = with_timeout(s.create(&self.name)).await;
+        let top_level = with_timeout(s.create(encode(&self.name))).await;
         if top_level.is_ok() || top_level.as_ref().is_err_and(already_exists) {
             return Ok(Some(self.name.clone()));
         }
         // Proton Mail Bridge: own folders only below "Folders/".
         if let Some(parent) = list.iter().find(|n| n.name().eq_ignore_ascii_case("Folders")) {
-            let full = format!("{}{}{}", parent.name(), parent.delimiter().unwrap_or("/"), self.name);
-            with_timeout(s.create(&full)).await.with_context(|| format!("Failed to create folder '{full}'"))?;
+            let full = format!("{}{}{}", decode(parent.name()), parent.delimiter().unwrap_or("/"), self.name);
+            with_timeout(s.create(encode(&full))).await.with_context(|| format!("Failed to create folder '{full}'"))?;
             return Ok(Some(full));
         }
         top_level.map(|_| None).with_context(|| format!("Failed to create folder '{}'", self.name))
@@ -787,9 +788,9 @@ impl AsyncOp<(Vec<MailSummary>, bool)> for FolderMails {
         // The watched mailbox is already selected on a command connection, but a
         // fresh SELECT is still needed for current UIDVALIDITY and EXISTS.
         let other = self.folder != self.mailbox;
-        let Ok(mb) = with_timeout(s.select(&self.folder)).await else {
+        let Ok(mb) = with_timeout(s.select(encode(&self.folder))).await else {
             if other {
-                with_timeout(s.select(&self.mailbox)).await?;
+                with_timeout(s.select(encode(&self.mailbox))).await?;
             }
             return Ok((vec![], false));
         };
@@ -809,7 +810,7 @@ impl AsyncOp<(Vec<MailSummary>, bool)> for FolderMails {
         }
         .await;
         if other {
-            with_timeout(s.select(&self.mailbox)).await?;
+            with_timeout(s.select(encode(&self.mailbox))).await?;
         }
         result
     }
@@ -844,7 +845,7 @@ impl AsyncOp<String> for MoveById {
         let id = self.message_id.trim_matches(['<', '>']).replace('"', "");
         let result = async {
             for folder in &self.from {
-                if with_timeout(s.select(folder)).await.is_err() {
+                if with_timeout(s.select(encode(folder))).await.is_err() {
                     continue;
                 }
                 let Some(uid) = with_timeout(s.uid_search(format!("HEADER Message-ID \"{id}\""))).await?.into_iter().max() else { continue };
@@ -858,13 +859,13 @@ impl AsyncOp<String> for MoveById {
                 return move_to(s, uid, &target).await;
             }
             // Not in any source: maybe it already reached the target.
-            if with_timeout(s.select(&target)).await.is_ok() && !with_timeout(s.uid_search(format!("HEADER Message-ID \"{id}\""))).await?.is_empty() {
+            if with_timeout(s.select(encode(&target))).await.is_ok() && !with_timeout(s.uid_search(format!("HEADER Message-ID \"{id}\""))).await?.is_empty() {
                 return Ok(());
             }
             bail!("Mail not found – it may have been moved or deleted elsewhere")
         }
         .await;
-        with_timeout(s.select(&self.mailbox)).await?;
+        with_timeout(s.select(encode(&self.mailbox))).await?;
         result.map(|_| target)
     }
 }
@@ -889,7 +890,7 @@ impl AsyncOp<MailContent> for ContentById {
         let id = self.message_id.trim_matches(['<', '>']).replace('"', "");
         let mut found = None;
         for folder in &self.folders {
-            if with_timeout(s.select(folder)).await.is_err() {
+            if with_timeout(s.select(encode(folder))).await.is_err() {
                 continue;
             }
             let uids = with_timeout(s.uid_search(format!("HEADER Message-ID \"{id}\""))).await?;
@@ -899,7 +900,7 @@ impl AsyncOp<MailContent> for ContentById {
             }
         }
         // The command connection is expected to have the watched mailbox selected.
-        with_timeout(s.select(&self.mailbox)).await?;
+        with_timeout(s.select(encode(&self.mailbox))).await?;
         match found {
             Some(raw) => Ok(parse::parse_content(&raw?)),
             None => bail!("Mail not found – it may have been deleted or moved"),
@@ -916,7 +917,7 @@ struct Unarchive {
 }
 impl AsyncOp<usize> for Unarchive {
     async fn call(&self, s: &mut Session) -> Result<usize> {
-        with_timeout(s.select(&self.folder)).await.with_context(|| format!("Failed to open '{}'", self.folder))?;
+        with_timeout(s.select(encode(&self.folder))).await.with_context(|| format!("Failed to open '{}'", self.folder))?;
         let mut moved = 0;
         let result = async {
             for id in &self.message_ids {
@@ -935,7 +936,7 @@ impl AsyncOp<usize> for Unarchive {
         }
         .await;
         // The command connection is expected to have the watched mailbox selected.
-        with_timeout(s.select(&self.mailbox)).await?;
+        with_timeout(s.select(encode(&self.mailbox))).await?;
         result.map(|_| moved)
     }
 }
@@ -1163,6 +1164,10 @@ mod tests {
         let (all, unseen) = cmds.folder_count(&account, "INBOX").await.unwrap().unwrap();
         assert!(all >= unseen);
         assert_eq!(cmds.folder_count(&account, "Projekte").await.unwrap(), Some((0, 0)));
+        // Names beyond ASCII: created, listed and opened as plain text.
+        assert_eq!(cmds.resolve_folder(&account, "Büro & Köln", true).await.unwrap().as_deref(), Some("Büro & Köln"));
+        assert!(cmds.list_folders(&account).await.unwrap().contains(&"Büro & Köln".to_string()));
+        assert_eq!(cmds.folder_count(&account, "Büro & Köln").await.unwrap(), Some((0, 0)));
         // The command connection still has the watched mailbox selected.
         assert!(cmds.folder_mails(&account, "INBOX", 5).await.is_ok());
     }

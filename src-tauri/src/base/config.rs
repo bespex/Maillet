@@ -242,6 +242,8 @@ pub fn load_config() -> Result<AppConfig> {
         })?;
     }
 
+    readable_folders(&mut config);
+
     if rule_store::needs_migration(&config.accounts) {
         std::fs::copy(&path, path.with_extension("json.bak")).context("Failed to back up config.json")?;
         rule_store::migrate(&mut config.accounts, &mut config.rules);
@@ -250,6 +252,18 @@ pub fn load_config() -> Result<AppConfig> {
         tracing::info!("Moved rules to {} ({} rules)", rules_path.display(), config.rules.len());
     }
     Ok(config)
+}
+
+/// Folder names stored as the server writes them (`Entw&APw-rfe`, up to 0.7.3) become plain text.
+fn readable_folders(config: &mut AppConfig) {
+    use crate::mail::utf7::decode;
+    for a in config.accounts.iter_mut().filter(|a| !a.is_graph()) {
+        a.mailbox = decode(&a.mailbox);
+        a.archive_folder = decode(&a.archive_folder);
+    }
+    for c in config.categories.iter_mut().flatten() {
+        c.folder = decode(&c.folder);
+    }
 }
 
 /// Reads config.json. An unreadable file is never overwritten: it is kept as `config.json.broken`
@@ -587,11 +601,11 @@ pub const ALL_ACTIONS: [&str; 6] = ["archive", "keep", "file", "delete", "read",
 pub const DEFAULT_ACTIONS: [&str; 4] = ["archive", "keep", "file", "noise"];
 
 /// Keeps the user's order, drops unknown names and duplicates. Older settings are carried over:
-/// "task" (made a task) is now "keep", "pin" is gone (keeping replaces it).
+/// keeping replaces both "task" (made a task) and "pin".
 pub fn clean_actions(actions: Vec<String>) -> Vec<String> {
     let mut clean: Vec<String> = vec![];
     for a in actions {
-        let a = if a == "task" { "keep".to_string() } else { a };
+        let a = if a == "task" || a == "pin" { "keep".to_string() } else { a };
         if ALL_ACTIONS.contains(&a.as_str()) && !clean.contains(&a) {
             clean.push(a);
         }
@@ -761,9 +775,17 @@ mod tests {
         let old = ["archive", "task", "file", "pin", "noise", "read"].map(String::from).to_vec();
         assert_eq!(clean_actions(old), ["archive", "keep", "file", "noise", "read"]);
         assert_eq!(clean_actions(vec!["keep".into(), "task".into(), "x".into()]), ["keep"]);
+        assert_eq!(clean_actions(vec!["archive".into(), "pin".into()]), ["archive", "keep"]);
     }
 
     use super::*;
+
+    #[test]
+    fn test_stored_folder_names_become_readable() {
+        let mut cfg = AppConfig { accounts: vec![AccountConfig { archive_folder: "B&APw-ro".into(), ..Default::default() }], ..Default::default() };
+        readable_folders(&mut cfg);
+        assert_eq!((cfg.accounts[0].archive_folder.as_str(), cfg.accounts[0].mailbox.as_str()), ("Büro", "INBOX"));
+    }
 
     fn temp_dir(name: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("maillet-test-{name}-{}", std::process::id()));

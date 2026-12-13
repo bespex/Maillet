@@ -498,9 +498,14 @@ function render() {
   // Rebuilding the view replaces its elements: the card or row that had the focus gets it back.
   const had = document.activeElement && document.activeElement.closest && document.activeElement.closest('#view [data-id], #view [data-key], #view [data-i]');
   const sel = had && (had.dataset.id ? `[data-id="${CSS.escape(had.dataset.id)}"]` : had.dataset.key ? `[data-key="${CSS.escape(had.dataset.key)}"]` : `[data-i="${had.dataset.i}"]`);
+  // Ein Eingabefeld der Ansicht (neuer Ordner, Ordnersuche) behält Text, Fokus und Cursor.
+  const typing = document.activeElement && document.activeElement.closest('#view input[id]');
+  const typed = typing && { id: typing.id, value: typing.value, at: typing.selectionStart, end: typing.selectionEnd };
   $('#view').innerHTML = S.accounts && !S.accounts.length ? onboarding() : S.view === 'kept' ? keptView(d) : S.view === 'boxes' ? boxesView(d) : S.view === 'inbox' ? inboxView(d) : home(d, total);
   tickCodes();
   if (sel) { const again = $('#view').querySelector(`${sel}[tabindex]`); if (again) again.focus({ preventScroll: true }); }
+  const field = typed && document.getElementById(typed.id);
+  if (field) { field.value = typed.value; field.focus({ preventScroll: true }); field.setSelectionRange(typed.at, typed.end); }
 }
 
 // Strg+1 … Strg+3 zählen die sichtbaren Reiter von links.
@@ -529,8 +534,10 @@ const byDate = dir => (a, b) => dir * ((a.date || 0) - (b.date || 0));
 function blickLists(d) {
   const keptIds = new Set((d.kept || []).map(m => m.id));
   const listed = d.mails.filter(m => (S.filter === 'all' || m.account_id === S.filter) && !keptIds.has(m.id) && !m.flagged);
-  const people = listed.filter(m => !m.bulk).sort(byDate(1)), noise = listed.filter(m => m.bulk).sort(byDate(-1));
-  const want = getFocusKey(), i = want ? people.findIndex(m => mailKey(m) === want) : -1;
+  // Was man selbst in den Fokus nimmt, steht dort, auch wenn es als Rauschen gilt.
+  const want = getFocusKey(), quiet = m => m.bulk && mailKey(m) !== want;
+  const people = listed.filter(m => !quiet(m)).sort(byDate(1)), noise = listed.filter(quiet).sort(byDate(-1));
+  const i = want ? people.findIndex(m => mailKey(m) === want) : -1;
   if (i > 0) people.unshift(...people.splice(i, 1));
   return { people, noise };
 }
@@ -687,6 +694,7 @@ function inboxView(d) {
   const list = S.inbox;
   return `<div class="inbox-head">${back}<div class="hero"><h1>${esc(title)}</h1><p>${esc(where)} · ${t('inbox.summary', { n: list.length, u: list.filter(m => !m.seen).length, d: S.inboxDays })}</p></div></div>
     ${folder ? `<div class="folder-note">${t('inbox.folder_note')}</div>` : ''}
+    ${(S.inboxErrors || []).map(e => `<div class="folder-note">${esc(e)}</div>`).join('')}
     <div class="cards">${list.map(card).join('') || empty(t('inbox.empty', { d: S.inboxDays }))}</div>
     ${S.inboxMore ? `<div class="more"><button class="btn" data-act="inboxMore">${t('inbox.load_more', { d: S.inboxBase })}</button></div>` : ''}`;
 }
@@ -725,6 +733,7 @@ async function refreshInbox() {
     // Mails aus anderen Ordnern: nur lesen (ihre UID gehört nicht zum Posteingang).
     S.inbox = folder ? page.mails.map(m => ({ ...m, folder })) : page.mails;
     S.inboxMore = page.has_older;
+    S.inboxErrors = page.errors || [];
   } catch (e) { toast(String(e), true); }
   if (S.view === 'inbox') render();
 }
@@ -1126,10 +1135,14 @@ async function toggleKeep(id) {
 async function takeFocus(id) {
   const m = mailById(id);
   if (!m || m.folder) return;
+  // Sehr alte Mails stehen nicht in „Im Blick“ (die Liste ist begrenzt).
+  if (!S.data.mails.some(x => x.id === id)) { toast(t('toast.focus_old'), true); return; }
   if (isKept(id)) {
     try { await invoke('set_kept', { id, kept: false }); } catch (e) { toast(String(e), true); return; }
     S.data.kept = (S.data.kept || []).filter(p => p.id !== id);
+    S.data.mails.forEach(x => { if (x.id === id) x.flagged = false; });
   }
+  if (S.filter !== 'all' && S.filter !== m.account_id) S.filter = 'all';
   setFocusKey(mailKey(m));
   if (S.view !== 'home') { closeReader(); S.view = 'home'; }
   render(); renderReader();
@@ -1671,7 +1684,7 @@ function moveFocus(key) {
 let hoverId = null;
 document.addEventListener('mouseover', e => { const c = e.target.closest && e.target.closest('.mcard[data-id], .nrow[data-id]'); hoverId = c ? c.dataset.id : null; });
 const KEY_ACTIONS = { e: 'archive', k: 'keep', f: 'file', i: 'focus', u: 'read', n: 'noise', Delete: 'delete' };
-document.addEventListener('input', e => { if (e.target.id === 'fsearch') { S.boxQuery = e.target.value; const pos = e.target.selectionStart; render(); const i = document.getElementById('fsearch'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } } });
+document.addEventListener('input', e => { if (e.target.id === 'fsearch') { S.boxQuery = e.target.value; render(); } });
 document.addEventListener('keydown', e => {
   if (e.target && e.target.id === 'fnew') {
     if (e.key === 'Escape') { e.preventDefault(); S.newFolder = null; render(); } else if (e.key === 'Enter') { e.preventDefault(); const v = e.target.value.trim(); if (v) createFolder(S.newFolder, v); }
