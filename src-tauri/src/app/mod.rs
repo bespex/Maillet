@@ -3,6 +3,7 @@
 mod attachments;
 mod compose;
 mod shortcut;
+mod tidy;
 mod tray;
 mod updates;
 pub mod windows;
@@ -39,8 +40,6 @@ pub struct AppState {
     pipeline: OnceLock<Arc<Pipeline>>,
     /// Desktop notifications for new mails on/off.
     notifications: Arc<std::sync::atomic::AtomicBool>,
-    /// Tray counts only mails from people.
-    tray_people_only: Arc<std::sync::atomic::AtomicBool>,
     /// The user's person/bulk corrections per sender.
     kinds: Arc<crate::mail::classify::SenderKinds>,
     /// Mails waiting to be sent (undoable).
@@ -562,7 +561,6 @@ fn get_app_status(app: AppHandle, state: State<AppState>, statuses: State<status
         "api": api.status(),
         "shortcut": app.state::<shortcut::ShortcutStatus>().get(),
         "notifications": state.notifications.load(std::sync::atomic::Ordering::Relaxed),
-        "tray_people_only": state.tray_people_only.load(std::sync::atomic::Ordering::Relaxed),
         "inbox_days": cfg.inbox_days.unwrap_or(INBOX_DAYS),
         "actions": cfg.actions.clone().map(config::clean_actions).unwrap_or_else(|| config::DEFAULT_ACTIONS.map(String::from).to_vec()),
         "all_actions": config::ALL_ACTIONS,
@@ -644,13 +642,10 @@ async fn set_shortcut(app: AppHandle, keys: String) -> Result<shortcut::Status, 
     Ok(status)
 }
 
+/// The window tells how many mails "In view" shows per account; the tray counts the same.
 #[tauri::command]
-async fn set_tray_people_only(app: AppHandle, enabled: bool) -> Result<(), String> {
-    let state = app.state::<AppState>();
-    state.tray_people_only.store(enabled, std::sync::atomic::Ordering::Relaxed);
-    state.store.touch();
-    let shared = state.config.clone();
-    async_runtime::spawn_blocking(move || config::set_tray_people_only(&shared, enabled)).await.map_err(|e| e.to_string())?.map_err(err)
+fn report_blick(app: AppHandle, counts: std::collections::HashMap<String, usize>) {
+    app.state::<AppState>().store.report_blick(counts);
 }
 
 /// Marks a sender as person (`bulk = false`), bulk mail (`true`) or back to automatic (`None`).
@@ -1177,7 +1172,8 @@ async fn run_with_reconnect(watch: Watch) {
 /// Tooltip: total and per account, plus connection problems.
 fn tray_tooltip(app: &AppHandle) -> String {
     let snap = app.state::<AppState>().store.snapshot();
-    let total: usize = snap.accounts.iter().map(|a| a.unread_total).sum();
+    let counts = app.state::<AppState>().store.blick_counts();
+    let total: usize = counts.values().sum();
     let errors = app.state::<status::StatusStore>().all().into_iter().filter(|s| s.state == "error").count();
     use crate::base::i18n::t;
     let mut text = match total {
@@ -1185,12 +1181,8 @@ fn tray_tooltip(app: &AppHandle) -> String {
         1 => t("tip.one", &[]),
         n => t("tip.n", &[("n", &n.to_string())]),
     };
-    let state = app.state::<AppState>();
-    if state.tray_people_only.load(std::sync::atomic::Ordering::Relaxed) {
-        text = t("tip.people", &[("p", &state.store.unread_people().to_string()), ("n", &total.to_string())]);
-    }
     if snap.accounts.len() > 1 && total > 0 {
-        let parts: Vec<String> = snap.accounts.iter().filter(|a| a.unread_total > 0).map(|a| format!("{} {}", a.account, a.unread_total)).collect();
+        let parts: Vec<String> = snap.accounts.iter().filter_map(|a| counts.get(&a.account_id).filter(|&&n| n > 0).map(|n| format!("{} {n}", a.account))).collect();
         text += &format!(" ({})", parts.join(", "));
     }
     if errors > 0 {
@@ -1208,7 +1200,7 @@ fn spawn_store_listener(app: AppHandle, tray: Option<tray::TrayHandle>) {
                 return;
             }
             let state = app.state::<AppState>();
-            let count = if state.tray_people_only.load(std::sync::atomic::Ordering::Relaxed) { state.store.unread_people() } else { state.store.unread_total() };
+            let count = state.store.blick_total();
             if let Some(tray) = &tray {
                 tray::update(tray, count, tray_tooltip(&app)).await;
             }
@@ -1233,7 +1225,6 @@ pub fn run() {
     crate::base::i18n::set_language(config.language.as_deref().unwrap_or(crate::base::i18n::DEFAULT));
     let (rules, _) = watch::channel(config.rules.clone());
     let notifications = Arc::new(std::sync::atomic::AtomicBool::new(config.notifications.unwrap_or(true)));
-    let tray_people_only = Arc::new(std::sync::atomic::AtomicBool::new(config.tray_people_only.unwrap_or(false)));
     let kinds = Arc::new(crate::mail::classify::SenderKinds::new(config::sender_kinds(&config)));
     let state = AppState {
         config: Arc::new(Mutex::new(config)),
@@ -1244,7 +1235,6 @@ pub fn run() {
         commands: Arc::new(Commands::default()),
         pipeline: OnceLock::new(),
         notifications,
-        tray_people_only,
         kinds,
         outbox: Arc::new(Default::default()),
     };
@@ -1264,9 +1254,9 @@ pub fn run() {
         .manage(windows::MainWindowState::default())
         .manage(attachments::AttachmentCache::default())
         .invoke_handler(tauri::generate_handler![
-            list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, set_tray_people_only, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
+            list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, report_blick, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
             get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, find_provider, list_providers, restart_imap,
-            compose::send_mail, compose::cancel_send, compose::start_answer, compose::save_draft, compose::read_draft, compose::discard_draft, compose::list_outgoing, compose::set_expected, compose::set_send_wait,
+            tidy::old_scan, tidy::old_archive, tidy::old_restore, tidy::old_choose, tidy::tidy_old_inbox, compose::send_mail, compose::cancel_send, compose::start_answer, compose::save_draft, compose::read_draft, compose::discard_draft, compose::list_outgoing, compose::set_expected, compose::set_send_wait,
             get_status, get_log, clear_log,
             get_rules, save_rule, delete_rule, move_rule, export_rules, preview_import, apply_import, test_rule, suggest_code_rule, test_rule_on_mail,
             get_default_rules, get_catalog, get_api_settings, set_api_settings, regenerate_api_token,

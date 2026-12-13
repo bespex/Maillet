@@ -497,6 +497,44 @@ impl Graph {
         Ok(moved)
     }
 
+    /// The inbox mails without a star received before day `cutoff` (days since 1970-01-01, UTC),
+    /// oldest first, and the size of the inbox.
+    pub async fn old_inbox(&self, account: &AccountConfig, cutoff: i64) -> Result<(usize, Vec<u32>)> {
+        let total = self.get(account, "/me/mailFolders/inbox?$select=totalItemCount").await?.get("totalItemCount").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let url = format!("/me/mailFolders/inbox/messages?$select=id,flag&$filter=receivedDateTime lt {}&$orderby=receivedDateTime asc&$top=100", iso_day(cutoff));
+        let items = self.list(account, &url, usize::MAX).await?;
+        let mut uids = vec![];
+        for v in items.iter().filter(|v| v.pointer("/flag/flagStatus").and_then(Value::as_str) != Some("flagged")) {
+            uids.push(self.uid_for(&account.id, &str_field(v, "id").unwrap_or_default()).await);
+        }
+        Ok((total, uids))
+    }
+
+    /// Moves these inbox mails to the archive, read state untouched. Returns the folder and the
+    /// Message-IDs to find them again.
+    pub async fn archive_old(&self, account: &AccountConfig, uids: &[u32]) -> Result<(String, Vec<String>)> {
+        let mut message_ids = vec![];
+        for uid in uids {
+            let id = self.graph_id(&account.id, *uid).await?;
+            let mail = self.get(account, &format!("/me/messages/{id}?$select=internetMessageId")).await?;
+            self.move_id(account, &id, "archive").await?;
+            message_ids.extend(str_field(&mail, "internetMessageId"));
+        }
+        Ok(("Archive".into(), message_ids))
+    }
+
+    /// Mails moved by [`Self::archive_old`] back to the inbox, read state untouched.
+    pub async fn restore_old(&self, account: &AccountConfig, message_ids: &[String]) -> Result<usize> {
+        let mut moved = 0;
+        for mid in message_ids {
+            let Some(mail) = self.find_by_message_id(account, mid).await? else { continue };
+            if self.move_id(account, &str_field(&mail, "id").unwrap_or_default(), "inbox").await.is_ok() {
+                moved += 1;
+            }
+        }
+        Ok(moved)
+    }
+
     /// For "Test connection": signs in and counts the unread inbox mails.
     pub async fn test_connection(&self, account: &AccountConfig) -> Result<String> {
         let inbox = self.get(account, "/me/mailFolders/inbox?$select=unreadItemCount,totalItemCount").await?;
@@ -678,7 +716,12 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
 /// ISO date-time (UTC midnight) of the day `days` days ago.
 fn iso_days_ago(days: u32) -> String {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs() as i64;
-    let mut z = now / 86_400 - days as i64 + 719_468;
+    iso_day(now / 86_400 - days as i64)
+}
+
+/// Days since 1970-01-01 → `YYYY-MM-DDT00:00:00Z`.
+fn iso_day(days_since_epoch: i64) -> String {
+    let mut z = days_since_epoch + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     z -= era * 146_097;
     let yoe = (z - z / 1460 + z / 36_524 - z / 146_096) / 365;

@@ -414,6 +414,11 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
       <div class="test-conn" id="test-conn"></div>
     </div>
 
+    <div class="card" id="acc-old-card">
+      <div class="head"><h3 data-t="set.accounts.old_inbox">Old inbox</h3><button class="btn-sm" onclick="tidyOld()" data-t="set.accounts.old_inbox_tidy">Tidy up…</button></div>
+      <div class="hint" data-t="set.accounts.old_inbox_hint">Moves the mails without a star that are older than a fixed day to the archive, or hides them. Asks in the Maillet window.</div>
+    </div>
+
     <div class="card" id="acc-tag-card">
       <div class="head"><h3 data-t="set.accounts.tag">Tag</h3><button class="link" id="acc-rules-link"></button></div>
       <div class="token-row">
@@ -617,8 +622,7 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
   <div class="card">
     <label class="check"><input type="checkbox" id="nt-enabled" onchange="setNotifications(this.checked)"> <span data-t="set.notifications.desktop_notification_for_new">Desktop notification for new mails from people</span></label>
     <div class="hint" style="margin-left:24px" data-t="set.notifications.newsletters_bulk_mail_and">Newsletters, bulk mail and login codes never notify. A click on the notification opens the mail; a burst of mails is collapsed into one notification.</div>
-    <label class="check" style="margin-top:10px"><input type="checkbox" id="nt-people" onchange="setTrayPeople(this.checked)"> <span data-t="set.notifications.tray_icon_counts_only">Tray icon counts only mails from people</span></label>
-    <div class="hint" style="margin-left:24px" data-t="set.notifications.otherwise_all_unread_mails">Otherwise all unread mails count, including newsletters.</div>
+    <div class="hint" data-t="set.notifications.tray_counts">The number on the tray icon counts the mails under “In view”, read or not. It is gone when everything is decided.</div>
   </div>
 </section>
 
@@ -956,6 +960,7 @@ async function openAccount(id) {
   onKindChange()
   document.getElementById('test-conn').innerHTML = ''
   document.getElementById('acc-tag-card').style.display = id ? '' : 'none'
+  document.getElementById('acc-old-card').style.display = id ? '' : 'none'
   document.getElementById('acc-delete-bar').style.display = id ? '' : 'none'
   if (id) {
     document.getElementById('f-tag').value = a.tag
@@ -1063,6 +1068,9 @@ async function saveAccount() {
   } catch(e) { showToast(t('set.js.error', { e }), 'error') }
 }
 
+function tidyOld() {
+  invoke('tidy_old_inbox', { accountId: editAccountId }).catch(e => showToast(t('set.js.error', { e }), 'error'))
+}
 async function renameTag() {
   const tag = document.getElementById('f-tag').value.trim()
   try {
@@ -1932,7 +1940,6 @@ async function loadPreferences() {
   const [i18n, st] = await Promise.all([invoke('get_i18n'), invoke('get_app_status')])
   document.getElementById('lang-seg').innerHTML = i18n.languages.map(l => `<button class="${l.code === i18n.language ? 'on' : ''}" aria-pressed="${l.code === i18n.language}" onclick="pickLanguage('${l.code}')">${esc(l.name)}</button>`).join('')
   document.getElementById('nt-enabled').checked = st.notifications
-  document.getElementById('nt-people').checked = st.tray_people_only
   showShortcut(st.shortcut)
   document.getElementById('inbox-days').value = st.inbox_days || 7
   showWindowForm(st.window_form || 'popup', st.sidebar_side || 'auto')
@@ -2151,9 +2158,6 @@ async function setLanguage(code) {
 }
 async function setNotifications(on) {
   try { await invoke('set_notifications', { enabled: on }); showToast(on ? t('set.js.nt_on') : t('set.js.nt_off'), 'success') } catch (e) { showToast(String(e), 'error') }
-}
-async function setTrayPeople(on) {
-  try { await invoke('set_tray_people_only', { enabled: on }); showToast(on ? t('set.js.tray_people') : t('set.js.tray_all'), 'success') } catch (e) { showToast(String(e), 'error') }
 }
 </script>
 <script type="module">

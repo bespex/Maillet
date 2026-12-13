@@ -1,12 +1,12 @@
-"""Creates test mails on the local Dovecot test server (see DEVELOPMENT.md). Usage: seed.py [initial|otp|person|newsletter|seen-first]"""
+"""Creates test mails on the local Dovecot test server (see DEVELOPMENT.md). Usage: seed.py [initial|otp|person|newsletter|seen-first|old]"""
 import imaplib, ssl, sys, time, email.utils
 ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
 M = imaplib.IMAP4_SSL('127.0.0.1', 31993, ssl_context=ctx)
 M.login('test@maillet.example', 'testpass')
-def put(raw, flags=''):
+def put(raw, flags='', when=None):
     # Real mails carry a Message-ID (Maillet uses it to undo archiving).
     raw = f"Message-ID: {email.utils.make_msgid(domain='maillet.example')}\n" + raw
-    M.append('INBOX', flags, imaplib.Time2Internaldate(time.time()), raw.replace('\n', '\r\n').encode())
+    M.append('INBOX', flags, imaplib.Time2Internaldate(when or time.time()), raw.replace('\n', '\r\n').encode())
 now = email.utils.formatdate(localtime=True)
 mode = sys.argv[1] if len(sys.argv) > 1 else 'initial'
 if mode == 'initial':
@@ -109,6 +109,27 @@ List-Unsubscribe: <mailto:off@saas.example>
 Content-Type: text/plain
 
 Entdecken Sie unsere neuesten Funktionen.
+""")
+elif mode == 'old':
+    # 60 mails 30 days old (every 5th read, every 10th starred) and 2 from today: the old inbox.
+    for i in range(60):
+        flags = ' '.join(f for f in ([r'\Seen'] if i % 5 == 0 else []) + ([r'\Flagged'] if i % 10 == 0 else []))
+        put(f"""From: Alt {i} <alt{i}@archiv.example>
+To: test@maillet.example
+Subject: Alter Eingang {i}
+Date: {email.utils.formatdate(time.time() - 30 * 86400)}
+Content-Type: text/plain
+
+Eine Mail aus dem Altbestand.
+""", f'({flags})', time.time() - 30 * 86400)
+    for i in range(2):
+        put(f"""From: Neu {i} <neu{i}@archiv.example>
+To: test@maillet.example
+Subject: Neuer Eingang {i}
+Date: {now}
+Content-Type: text/plain
+
+Eine Mail von heute.
 """)
 elif mode == 'seen-first':
     M.select('INBOX')

@@ -102,7 +102,7 @@ Jede tiefere Ebene ist einen Klick entfernt, und `Esc` führt immer eine Ebene z
 
 | Ebene | Wann | Inhalt |
 |---|---|---|
-| **1. Tray-Icon** | immer | Zustand auf einen Blick: neutral, neue Mail (Zahl), Verbindungsproblem. |
+| **1. Tray-Icon** | immer | Zustand auf einen Blick: neutral (alles entschieden), Zahl der Mails in „Im Blick“, Verbindungsproblem. |
 | **2. Desktop-Benachrichtigung** | bei Ereignis | Absender, Betreff und Aktionen. |
 | **3. Maillet-Fenster** | Klick aufs Icon | Ein Fenster mit den Ansichten *Im Blick · Gemerkt · Postfächer*. |
 | **4. Mail-Ansicht** | Klick auf eine Mail | Lesen und Entscheiden. `Esc` führt zurück. |

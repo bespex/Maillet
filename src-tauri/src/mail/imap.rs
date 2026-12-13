@@ -570,7 +570,34 @@ impl Commands {
         if account.is_graph() {
             return super::graph::shared().unarchive(account, message_ids, keep).await;
         }
-        self.run(account, Unarchive { folder: folder.to_string(), message_ids: message_ids.to_vec(), mailbox: account.mailbox.clone(), keep }).await
+        self.run(account, Unarchive { folder: folder.to_string(), message_ids: message_ids.to_vec(), mailbox: account.mailbox.clone(), keep, untouched: false }).await
+    }
+
+    /// The inbox mails without a star that were received before day `cutoff` (days since 1970-01-01,
+    /// UTC), oldest first, and the size of the whole inbox. Read or unread does not matter.
+    pub async fn old_inbox(&self, account: &AccountConfig, cutoff: i64) -> Result<(usize, Vec<u32>)> {
+        if account.is_graph() {
+            return super::graph::shared().old_inbox(account, cutoff).await;
+        }
+        self.run(account, OldUids { before: imap_date(cutoff) }).await
+    }
+
+    /// Moves these inbox mails to the archive folder, untouched: read stays read, unread stays
+    /// unread (unlike [`Self::archive`], which decides a mail). Returns the folder and the Message-IDs
+    /// that [`Self::restore_old`] needs to bring the mails back.
+    pub async fn archive_old(&self, account: &AccountConfig, uids: &[u32]) -> Result<(String, Vec<String>)> {
+        if account.is_graph() {
+            return super::graph::shared().archive_old(account, uids).await;
+        }
+        self.run(account, ArchiveOld { uids: uids.to_vec(), mailbox: account.mailbox.clone(), chosen: account.archive_folder.clone() }).await
+    }
+
+    /// Brings mails moved by [`Self::archive_old`] back to the inbox, with their read state.
+    pub async fn restore_old(&self, account: &AccountConfig, folder: &str, message_ids: &[String]) -> Result<usize> {
+        if account.is_graph() {
+            return super::graph::shared().restore_old(account, message_ids).await;
+        }
+        self.run(account, Unarchive { folder: folder.to_string(), message_ids: message_ids.to_vec(), mailbox: account.mailbox.clone(), keep: false, untouched: true }).await
     }
 
     /// Moves the mail to the trash (created as `Trash` if the server has none). Returns the folder,
@@ -632,12 +659,17 @@ async fn find_folder(s: &mut Session, want: &[NameAttribute<'static>], names: &[
 
 /// MOVE, or COPY + delete for servers without the MOVE extension.
 async fn move_to(s: &mut Session, uid: u32, folder: &str) -> Result<()> {
-    if with_timeout(s.uid_mv(uid.to_string(), encode(folder))).await.is_ok() {
+    move_set(s, &uid.to_string(), folder).await
+}
+
+/// Moves a UID set (`1,2,5`) in one go.
+async fn move_set(s: &mut Session, set: &str, folder: &str) -> Result<()> {
+    if with_timeout(s.uid_mv(set, encode(folder))).await.is_ok() {
         return Ok(());
     }
-    with_timeout(s.uid_copy(uid.to_string(), encode(folder))).await.with_context(|| format!("Failed to copy to '{folder}'"))?;
-    let _: Vec<_> = with_timeout(s.uid_store(uid.to_string(), "+FLAGS.SILENT (\\Deleted)")).await?.try_collect().await?;
-    let _: Vec<_> = with_timeout(s.uid_expunge(uid.to_string())).await?.try_collect().await?;
+    with_timeout(s.uid_copy(set, encode(folder))).await.with_context(|| format!("Failed to copy to '{folder}'"))?;
+    let _: Vec<_> = with_timeout(s.uid_store(set, "+FLAGS.SILENT (\\Deleted)")).await?.try_collect().await?;
+    let _: Vec<_> = with_timeout(s.uid_expunge(set)).await?.try_collect().await?;
     Ok(())
 }
 
@@ -1079,6 +1111,8 @@ struct Unarchive {
     mailbox: String,
     /// The mails were kept before: they get the star back.
     keep: bool,
+    /// Leave the read state alone (undo of tidying up the old inbox); otherwise they come back unread.
+    untouched: bool,
 }
 impl AsyncOp<usize> for Unarchive {
     async fn call(&self, s: &mut Session) -> Result<usize> {
@@ -1089,7 +1123,9 @@ impl AsyncOp<usize> for Unarchive {
                 let id = id.trim_matches(['<', '>']).replace('"', "");
                 let uids = with_timeout(s.uid_search(format!("HEADER Message-ID \"{id}\""))).await?;
                 for uid in uids {
-                    SetSeen(uid, false).call(s).await?;
+                    if !self.untouched {
+                        SetSeen(uid, false).call(s).await?;
+                    }
                     if self.keep {
                         SetFlag(uid, "\\Flagged", true).call(s).await?;
                     }
@@ -1103,6 +1139,42 @@ impl AsyncOp<usize> for Unarchive {
         // The command connection is expected to have the watched mailbox selected.
         with_timeout(s.select(encode(&self.mailbox))).await?;
         result.map(|_| moved)
+    }
+}
+
+struct OldUids {
+    /// IMAP date: mails received before it.
+    before: String,
+}
+impl AsyncOp<(usize, Vec<u32>)> for OldUids {
+    async fn call(&self, s: &mut Session) -> Result<(usize, Vec<u32>)> {
+        let total = with_timeout(s.uid_search("NOT DELETED")).await.context("SEARCH failed")?.len();
+        let mut old: Vec<u32> = with_timeout(s.uid_search(format!("NOT DELETED NOT FLAGGED BEFORE {}", self.before))).await.context("SEARCH failed")?.into_iter().collect();
+        old.sort_unstable();
+        Ok((total, old))
+    }
+}
+
+struct ArchiveOld {
+    uids: Vec<u32>,
+    mailbox: String,
+    chosen: String,
+}
+impl AsyncOp<(String, Vec<String>)> for ArchiveOld {
+    async fn call(&self, s: &mut Session) -> Result<(String, Vec<String>)> {
+        let folder = archive_folder(s, &self.mailbox, &self.chosen).await?;
+        let origin = |uid| Origin { account_id: "", account: "", uid_validity: 0, uid };
+        // Headers only; the Message-IDs let the mails be found again in the archive.
+        let mut message_ids = vec![];
+        for chunk in self.uids.chunks(FETCH_CHUNK) {
+            let set = chunk.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
+            let stream = with_timeout(s.uid_fetch(&set, "(UID BODY.PEEK[HEADER])")).await.context("FETCH failed")?;
+            let fetches: Vec<_> = tokio::time::timeout(COMMAND_TIMEOUT, stream.try_collect()).await.context("Server did not respond – connection lost")??;
+            message_ids.extend(fetches.iter().filter_map(|f| f.uid.and_then(|uid| parse::summarize(&origin(uid), f.header().unwrap_or(&[]), &[]).message_id)));
+        }
+        let set = self.uids.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
+        move_set(s, &set, &folder).await?;
+        Ok((folder, message_ids))
     }
 }
 
@@ -1210,6 +1282,65 @@ mod tests {
         assert_eq!(cmds.unarchive(&account, "Trash", &[tom_mid], false).await.unwrap(), 1);
         s.noop().await.unwrap();
         assert!(s.uid_search("ALL").await.unwrap().is_empty());
+        s.logout().await.ok();
+    }
+
+    #[test]
+    fn test_imap_date_of_a_day_number() {
+        assert_eq!(imap_date(0), "01-Jan-1970");
+        assert_eq!(imap_date(20_800), "13-Dec-2026");
+    }
+
+    /// Needs the local Dovecot test server with `seed.py old` (see DEVELOPMENT.md):
+    /// `cargo test old_inbox -- --ignored`. The mails are moved and brought back; nothing is lost.
+    #[tokio::test]
+    #[ignore]
+    async fn test_old_inbox_against_dovecot() {
+        let account = AccountConfig {
+            id: "t".into(),
+            label: "Test".into(),
+            server: "127.0.0.1".into(),
+            port: 31993,
+            allow_invalid_certs: true,
+            user: "test@maillet.example".into(),
+            pass: "testpass".into(),
+            ..Default::default()
+        };
+        let cmds = Commands::default();
+        let today = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64 / 86_400;
+        let mut s = connect(&account).await.unwrap();
+        s.select("INBOX").await.unwrap();
+        let unseen_before = s.uid_search("UNSEEN").await.unwrap().len();
+        let total_before = s.uid_search("ALL").await.unwrap().len();
+
+        // 60 mails from 30 days ago, 6 of them starred: 54 are old.
+        let (total, old) = cmds.old_inbox(&account, today - 14).await.unwrap();
+        assert_eq!(total, total_before);
+        assert_eq!(old.len(), 54, "old mails without a star: {old:?}");
+        // The cutoff is a fixed day: a day before the mails arrived, none are old.
+        assert!(cmds.old_inbox(&account, today - 40).await.unwrap().1.is_empty());
+        // Today's mails are never old.
+        assert!(!old.iter().any(|uid| *uid > total_before as u32));
+
+        let chunk = &old[..20];
+        let (folder, ids) = cmds.archive_old(&account, chunk).await.unwrap();
+        assert_eq!(folder, "Archive");
+        assert_eq!(ids.len(), 20, "every mail has a Message-ID");
+        s.noop().await.unwrap();
+        assert_eq!(s.uid_search("ALL").await.unwrap().len(), total_before - 20);
+        assert_eq!(cmds.old_inbox(&account, today - 14).await.unwrap().1.len(), 34, "the rest is still to move");
+        // Read stays read, unread stays unread, in the archive too.
+        s.select("Archive").await.unwrap();
+        let in_archive = s.uid_search("ALL").await.unwrap().len();
+        let unseen_archived = s.uid_search("UNSEEN").await.unwrap().len();
+        assert!(in_archive >= 20 && unseen_archived > 0 && unseen_archived < in_archive, "{unseen_archived} of {in_archive}");
+
+        // Undo: back in the inbox with their read state; starred and recent mails were never touched.
+        assert_eq!(cmds.restore_old(&account, &folder, &ids).await.unwrap(), 20);
+        s.select("INBOX").await.unwrap();
+        assert_eq!(s.uid_search("ALL").await.unwrap().len(), total_before);
+        assert_eq!(s.uid_search("UNSEEN").await.unwrap().len(), unseen_before, "the read state survived the round trip");
+        assert_eq!(cmds.old_inbox(&account, today - 14).await.unwrap().1.len(), 54);
         s.logout().await.ok();
     }
 

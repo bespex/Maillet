@@ -114,14 +114,14 @@ Voraussetzung: P7
 Prüfung: Eine Mail beantworten und erledigen, eine mit „Antwort erwartet“ senden und die Antwort als „ANTWORT DA“ wiederfinden; Gemerkt und „Gesendet“ stimmen mit Android überein.
 
 ## P10: Ehrlicher Eingang
-Status: offen
+Status: in Arbeit
 
 Ziel: „Im Blick“ zeigt jede unentschiedene Mail, die Zahl am Tray zählt dasselbe, und der Altbestand ist aus dem Weg.
 
 Voraussetzung: P4
 
-- [ ] T24 „Im Blick“ zeigt jede unentschiedene Mail, die Tray-Zahl zählt dasselbe
-- [ ] T25 Altbestand beim Einrichten aufräumen
+- [x] T24 „Im Blick“ zeigt jede unentschiedene Mail, die Tray-Zahl zählt dasselbe
+- [x] T25 Altbestand beim Einrichten aufräumen
 
 Prüfung: Eine Mail, die zehn Tage unentschieden liegt, steht noch da; ein großer Testeingang ist nach „Ins Archiv“ bis auf die letzten 14 Tage und Gemerktes leer; die Tray-Zahl ist null genau bei „Alles entschieden.“
 

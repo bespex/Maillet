@@ -16,8 +16,9 @@ Maillet is built in layers; dependencies only point downwards:
 - **Watcher:** one IMAP connection per account. On connect it loads the newest 200 unread mails (header plus the first 4 KB of the body for the preview, `BODY.PEEK`, so nothing is marked as read), then waits in **IDLE** ([RFC 2177](https://tools.ietf.org/html/rfc2177)). After every wake-up it re-syncs the unread list, so mails read or moved elsewhere disappear. IDLE is re-issued every 5 minutes; commands time out after 30 s; failed connections reconnect with exponential backoff (5 s … 5 min).
 - **Features:** mails arriving while Maillet runs go through the feature pipeline (`features::Feature`). A feature may ask for the full body; it is fetched once for all features. The OTP feature matches its rules and opens the code popup.
 - **Commands:** reading, marking and archiving use a second connection per account (the watcher sits in IDLE), kept for reuse for up to 4 minutes. *Erledigt* marks the mail as read and moves it to the `\Archive` folder, Gmail's `\All`, or a folder named *Archive*/*Archiv*. Deleting moves to `\Trash`.
+- **Old inbox:** `app/tidy.rs`. After setting up an account (and once after the update that brought it), a window asks about inbox mails without a star older than a fixed day: move them to the archive (`Commands::archive_old`, chunks of 200, read state untouched, undo by Message-ID with `restore_old`), hide them (`old_before` in the account), or show everything. The day is fixed in the account, it never moves.
 - **Microsoft 365:** `mail/graph.rs` offers the same operations through Microsoft Graph (device code sign-in, polling every minute, immutable ids mapped to numeric uids). `Commands` and the watcher pass Graph accounts on to it; the app does not distinguish. User guide: [docs/outlook.md](docs/outlook.md). `cargo test graph` runs it against a fake Graph server.
-- **Tray:** the number of unread mails is drawn into the icon; a left click opens the window at the icon. Built on StatusNotifierItem directly, because libappindicator does not report left clicks. On X11 the window activates itself like a pager would (`_NET_ACTIVE_WINDOW`), otherwise focus-stealing prevention keeps it unfocused. The click delivers the screen coordinates of the icon, so on X11 the window opens at the icon whether the panel is at the top or bottom (tested on Cinnamon/X11, 2026-11-11; KDE and GNOME still to test); under Wayland the compositor places it.
+- **Tray:** the number of mails under *In view* (inbox without star and without bulk mail, read or not, plus the inbox mails not loaded) is drawn into the icon. The window reports the number per account (`report_blick`), because only it knows exactly what it shows; until it has, the store counts the same rule itself (`MailStore::blick_counts`). It is zero exactly when the window says everything is decided; a left click opens the window at the icon. Built on StatusNotifierItem directly, because libappindicator does not report left clicks. On X11 the window activates itself like a pager would (`_NET_ACTIVE_WINDOW`), otherwise focus-stealing prevention keeps it unfocused. The click delivers the screen coordinates of the icon, so on X11 the window opens at the icon whether the panel is at the top or bottom (tested on Cinnamon/X11, 2026-11-11; KDE and GNOME still to test); under Wayland the compositor places it.
 - Bodies are decoded with `mail-parser` (multipart, quoted-printable, base64, charsets); cut-off MIME parts of the preview are closed before parsing.
 
 ## Translations
@@ -58,6 +59,8 @@ docker run -d --name maillet-imap -e USER_PASSWORD=testpass \
 python3 tests/dovecot/seed.py initial         # 4 unread mails, 1 read, folder "Archive"
 cargo test imap_commands -- --ignored         # preview, read/unread, archive, delete
 cargo test new_mail_against -- --ignored      # a mail that arrives while the command connection is open
+python3 tests/dovecot/seed.py old             # 60 mails from 30 days ago (some read, some starred) and 2 from today
+cargo test old_inbox -- --ignored             # tidying the old inbox: move in chunks, read state kept, undo
 docker rm -f maillet-imap
 ```
 
@@ -70,7 +73,7 @@ cargo test send_flow -- --ignored             # draft, undo, SMTP, copy in Sent,
 docker rm -f maillet-smtp
 ```
 
-To try the whole app against it, add an account *127.0.0.1:31993, SSL, accept self-signed certificate, user `test@maillet.example`, password `testpass`*; for sending add SMTP *127.0.0.1:31025, STARTTLS*. `seed.py otp` delivers a mail with a login code, `seed.py seen-first` marks a mail as read from "another client".
+To try the whole app against it, add an account *127.0.0.1:31993, SSL, accept self-signed certificate, user `test@maillet.example`, password `testpass`*; for sending add SMTP *127.0.0.1:31025, STARTTLS*. `seed.py otp` delivers a mail with a login code, `seed.py seen-first` marks a mail as read from "another client"; `seed.py old` makes an old inbox to tidy up (*Settings → Accounts → account → Old inbox*).
 
 ## Packaging & Releases
 

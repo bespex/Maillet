@@ -228,6 +228,20 @@ h1{font-size:20px;margin:0;letter-spacing:-.02em}
 /* Regel-Fenster: schwebt über der geöffneten Mail, ohne sie zu sperren. */
 #rulePane{position:absolute;right:12px;bottom:calc(var(--sth) + 12px);width:min(340px,calc(100% - 24px));max-height:calc(100% - var(--toph) - var(--sth) - 24px);overflow:auto;background:var(--sx-surface);border:1px solid var(--sx-line);border-radius:var(--sx-radius-l);box-shadow:var(--shadow-lg);z-index:25;font-size:13px;animation:pop .15s ease}
 #rulePane[hidden]{display:none}
+/* Altbestand aufräumen: eine Frage je Konto, über allem. */
+#tidy{position:absolute;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,var(--sx-ink) 35%,transparent)}
+#tidy[hidden]{display:none}
+.td-card{width:min(460px,100%);max-height:100%;overflow:auto;display:grid;gap:12px;padding:18px;background:var(--sx-surface);border:1px solid var(--sx-line);border-radius:var(--sx-radius-l);box-shadow:var(--shadow-lg);font-size:13px;animation:pop .15s ease}
+.td-card h2{font:inherit;font-weight:700;font-size:15px;margin:0}
+.td-card p{margin:0;color:var(--sx-ink-2)}
+.td-days{display:flex;align-items:center;gap:6px}
+.td-opt{display:grid;gap:3px;text-align:left;padding:10px 12px;border-radius:var(--sx-radius-l);background:var(--sx-surface);border:1px solid var(--sx-line)}
+.td-opt:hover:not(:disabled){border-color:var(--sx-ink-3)}
+.td-opt:disabled{opacity:.5}
+.td-opt b{font-size:13px}.td-opt span{font-size:12px;color:var(--sx-ink-3);font-weight:400}
+.td-opt.primary{border-color:var(--sx-accent-fill)}
+.td-bar{height:6px;border-radius:3px;background:var(--sx-line);overflow:hidden}.td-bar i{display:block;height:100%;background:var(--sx-accent-fill);transition:width .2s}
+.td-foot{display:flex;justify-content:flex-end;gap:8px}
 .rp-head{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-bottom:1px solid var(--sx-line)}
 .rp-body{display:grid;gap:9px;padding:10px 12px}
 .rp-code{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -490,6 +504,7 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
   <aside id="reader"></aside>
   <section id="compose" hidden></section>
   <div id="rulePane" hidden role="dialog"></div>
+  <div id="tidy" hidden role="dialog" aria-modal="true" aria-labelledby="tidyTitle"></div>
   <button id="selRule" hidden data-act="ruleSel"></button>
   <div id="toasts"></div>
   <div id="statusPop"></div>
@@ -606,12 +621,14 @@ async function refresh() {
     S.data = data; S.accounts = accounts; S.loading = false;
   } catch (e) { toast(String(e), true); }
   render();
+  maybeTidy();
 }
 
 function render() {
   const d = S.data || { accounts: [], mails: [], status: [] };
-  // Gezählt wird nur, was „Im Blick“ auch zeigt: ohne Gemerktes und ohne Rauschen.
-  const total = blickUnread(d, 'all');
+  // Gezählt wird, was „Im Blick“ zeigt, gelesen oder nicht: ohne Gemerktes und ohne Rauschen.
+  const total = blickCount(d, 'all');
+  reportBlick(d);
   const badge = $('#navBadge');
   badge.hidden = !total; badge.textContent = total > 99 ? '99+' : total;
   const kb = $('#keptBadge'), nKept = keptCount();
@@ -663,9 +680,13 @@ const mailKey = m => m.message_id || m.id;
 const getFocusKey = () => { try { return localStorage.getItem(FOCUS_KEY); } catch (e) { return null; } };
 const setFocusKey = k => { try { localStorage.setItem(FOCUS_KEY, k); } catch (e) { /* ohne Speicher gilt die Ankunft */ } };
 const byDate = dir => (a, b) => dir * ((a.date || 0) - (b.date || 0));
+// Altbestand: Mails ohne Stern, die vor dem festen Stichtag des Kontos eingetroffen sind (nach
+// „Liegen lassen, ausblenden“). Sie stehen nur als Zahl am Fuß und zählen nicht.
+const oldCutoff = id => { const a = (S.accounts || []).find(x => x.id === id); return a && a.old_before != null ? a.old_before * 86400 : null; };
+const isOld = m => { const c = oldCutoff(m.account_id); return c != null && !m.flagged && m.date != null && m.date < c; };
 function blickLists(d, acc = S.filter) {
   const keptIds = new Set((d.kept || []).map(m => m.id));
-  const listed = d.mails.filter(m => (acc === 'all' || m.account_id === acc) && !keptIds.has(m.id) && !m.flagged);
+  const listed = d.mails.filter(m => (acc === 'all' || m.account_id === acc) && !keptIds.has(m.id) && !m.flagged && !isOld(m));
   // Was man selbst in den Fokus nimmt, steht dort, auch wenn es als Rauschen gilt.
   const want = getFocusKey(), quiet = m => m.bulk && mailKey(m) !== want && !answerTo(m);
   const people = listed.filter(m => !quiet(m)).sort(byDate(1)), noise = listed.filter(quiet).sort(byDate(-1));
@@ -675,7 +696,37 @@ function blickLists(d, acc = S.filter) {
   people.splice(0, people.length, ...first, ...answers, ...people.filter(m => !answerTo(m)));
   return { people, noise };
 }
-const blickUnread = (d, acc) => blickLists(d, acc).people.filter(m => !m.seen).length;
+// Was noch auf eine Entscheidung wartet: die geladenen Mails in „Im Blick“ und die älteren, die nicht
+// geladen sind. Dieselbe Zahl steht am Tray-Symbol.
+// Geladen sind die neuesten Mails; was darüber hinaus im Eingang liegt, ist älter. Liegt es hinter dem
+// Stichtag des Kontos (oder hinter einer Mail, die schon dahinter liegt), ist es Altbestand.
+function olderStats(d, acc = S.filter) {
+  const out = { older: 0, old: 0 };
+  const keptIds = new Set((d.kept || []).map(m => m.id));
+  for (const a of d.accounts.filter(x => acc === 'all' || x.account_id === acc)) {
+    const loaded = d.mails.filter(m => m.account_id === a.account_id), kept = (d.kept || []).filter(m => m.account_id === a.account_id);
+    const unloaded = Math.max(0, (a.inbox_total || 0) - new Set([...loaded, ...kept].map(m => m.id)).size);
+    const hidden = loaded.filter(m => isOld(m) && !keptIds.has(m.id)).length;
+    const c = oldCutoff(a.account_id);
+    const behind = c != null && (hidden > 0 || (loaded.length > 0 && Math.min(...loaded.map(m => m.date || 0)) < c));
+    out.old += hidden + (behind ? unloaded : 0);
+    out.older += behind ? 0 : unloaded;
+  }
+  return out;
+}
+const olderCount = (d, acc) => olderStats(d, acc).older;
+const blickCount = (d, acc) => blickLists(d, acc).people.length + olderCount(d, acc);
+// Der Kern zählt am Tray genau das: je Konto gemeldet, nur wenn es sich ändert.
+let blickSent = '';
+function reportBlick(d) {
+  if (!S.data || !S.accounts) return;
+  const counts = {};
+  d.accounts.forEach(a => { counts[a.account_id] = blickCount(d, a.account_id); });
+  const key = JSON.stringify(counts);
+  if (key === blickSent) return;
+  blickSent = key;
+  invoke('report_blick', { counts }).catch(() => { blickSent = ''; });
+}
 function home(d) {
   const multi = d.accounts.length > 1;
   const { people, noise } = blickLists(d);
@@ -683,10 +734,10 @@ function home(d) {
   const mine = x => S.filter === 'all' || x.account_id === S.filter;
   const inInbox = d.accounts.filter(mine).reduce((a, x) => a + (x.inbox_total || 0), 0);
   // Geladen sind die neuesten Mails und die gemerkten; was darüber hinaus im Eingang liegt, ist älter.
-  const kept = (d.kept || []).filter(mine), older = inInbox - new Set([...d.mails.filter(mine), ...kept].map(m => m.id)).size;
+  const kept = (d.kept || []).filter(mine), older = olderCount(d), oldHidden = olderStats(d).old;
   const checking = S.loading || (!d.accounts.length && d.status.some(s => s.state === 'connecting'));
   const olderText = older > 0 ? t(older > 1 ? 'home.older' : 'home.older_one', { n: older }) : '';
-  const achips = multi ? `<div class="chips"><button class="chip ${S.filter === 'all' ? 'on' : ''}" data-act="filter" data-f="all">${t('home.all_accounts')}</button>${d.accounts.map(a => `<button class="chip ${S.filter === a.account_id ? 'on' : ''}" data-act="filter" data-f="${esc(a.account_id)}">${esc(a.account)}${(n => n ? ` <span class="faint">${n}</span>` : '')(blickUnread(d, a.account_id))}</button>`).join('')}</div>` : '';
+  const achips = multi ? `<div class="chips"><button class="chip ${S.filter === 'all' ? 'on' : ''}" data-act="filter" data-f="all">${t('home.all_accounts')}</button>${d.accounts.map(a => `<button class="chip ${S.filter === a.account_id ? 'on' : ''}" data-act="filter" data-f="${esc(a.account_id)}">${esc(a.account)}${(n => n ? ` <span class="faint">${n}</span>` : '')(blickCount(d, a.account_id))}</button>`).join('')}</div>` : '';
   const quiet = !focus && !S.codes.length;
   const noiseHead = `<div class="zone noise-head ${S.noiseOpen ? 'open' : ''}" data-act="noiseToggle" role="button" tabindex="0" aria-expanded="${S.noiseOpen}"><span class="twist">▸</span>${ic('mute', 'sm')}${t('home.noise')}<span class="faint">${noise.length}</span><span class="grow"></span>${S.noiseOpen ? `<button class="link" data-act="archiveNoise" title="${t('home.noise_all_tip')}">${t('home.noise_all')}</button>` : ''}</div>`;
   return `${achips}
@@ -697,6 +748,7 @@ function home(d) {
     kept.length ? `<button class="link" data-act="kept">${t(kept.length > 1 ? 'home.kept' : 'home.kept_one', { n: kept.length })}</button>` : '')) : ''}
     ${noise.length ? `${noiseHead}${S.noiseOpen ? `<div class="nlist">${noise.map(noiseRow).join('')}</div>` : ''}` : ''}
     ${olderText && !quiet ? `<div class="more">${olderText}</div>` : ''}
+    ${oldHidden ? `<div class="more">${t(oldHidden > 1 ? 'home.old' : 'home.old_one', { n: oldHidden })}</div>` : ''}
     `;
 }
 // Leerzustand der Übersicht: Begrüßung, Stand und (als Link) was noch unter Gemerkt liegt.
@@ -1876,6 +1928,79 @@ async function archiveNoise() {
     });
   } catch (e) { toast(String(e), true); }
 }
+/* ---- Altbestand aufräumen (Review M2): eine ausdrückliche Frage je Konto ---- */
+const TIDY_MIN = 50, TIDY_DAYS = [7, 14, 30];
+let TD = null;
+const tidySeen = new Set();
+const accountLabel = id => ((S.data && S.data.accounts.find(a => a.account_id === id)) || {}).account || id;
+function renderTidy() {
+  const box = $('#tidy');
+  if (!TD) { box.hidden = true; box.innerHTML = ''; return; }
+  const sc = TD.scan, busy = TD.phase === 'busy', num = n => n.toLocaleString(LOCALE()), title = t('tidy.title', { a: esc(accountLabel(TD.acc)), n: sc ? num(sc.total) : '…' });
+  const days = TIDY_DAYS.map(d => `<button class="chip ${TD.days === d ? 'on' : ''}" data-act="tidyDays" data-v="${d}" ${busy ? 'disabled' : ''}>${t('tidy.days', { d })}</button>`).join('');
+  let body;
+  if (busy) {
+    const pct = TD.of ? Math.round(100 * TD.done / TD.of) : 0;
+    body = `<p>${t('tidy.busy', { n: num(TD.done), m: num(TD.of) })}</p><div class="td-bar"><i style="width:${pct}%"></i></div>
+      <div class="td-foot"><button class="btn" data-act="tidyStop" ${TD.stop ? 'disabled' : ''}>${t('tidy.stop')}</button></div>`;
+  } else {
+    const none = sc && !sc.old;
+    body = `<p>${sc ? t(none ? 'tidy.none' : 'tidy.older', { n: num(sc.old), d: TD.days }) : t('tidy.scanning')}</p>
+      <div class="td-days"><span class="faint">${t('tidy.cutoff')}</span>${days}</div>
+      <button class="td-opt primary" data-act="tidyDo" data-v="archive" ${!sc || none ? 'disabled' : ''}><b>${t('tidy.archive')}</b><span>${t('tidy.archive_note')}</span></button>
+      <button class="td-opt" data-act="tidyDo" data-v="hide" ${!sc || none ? 'disabled' : ''}><b>${t('tidy.hide')}</b><span>${t('tidy.hide_note')}</span></button>
+      <button class="td-opt" data-act="tidyDo" data-v="all" ${sc ? '' : 'disabled'}><b>${t('tidy.all')}</b><span>${t('tidy.all_note')}</span></button>
+      <div class="td-foot"><button class="btn" data-act="tidyClose">${t('tidy.later')}</button></div>`;
+  }
+  box.innerHTML = `<div class="td-card"><h2 id="tidyTitle">${title}</h2>${body}</div>`;
+  box.hidden = false;
+}
+async function openTidy(acc, days = 14) {
+  TD = { acc, days, scan: null, phase: 'ask' };
+  renderTidy();
+  try {
+    const sc = await invoke('old_scan', { accountId: acc, days });
+    if (!TD || TD.acc !== acc || TD.days !== days) return sc;
+    TD.scan = sc; renderTidy();
+    return sc;
+  } catch (e) { closeTidy(); toast(String(e), true); }
+}
+function closeTidy() { TD = null; renderTidy(); setTimeout(maybeTidy, 300); }
+// Nach dem Einrichten und einmal nach dem Update: gibt es mehr als 50 alte Mails ohne Stern, fragt Maillet.
+async function maybeTidy() {
+  if (TD || !S.data || !S.accounts) return;
+  const a = S.accounts.find(x => !x.old_asked && !x.disabled && !tidySeen.has(x.id) && (S.data.accounts.find(i => i.account_id === x.id) || {}).inbox_total > TIDY_MIN);
+  if (!a) return;
+  tidySeen.add(a.id);
+  try {
+    const sc = await invoke('old_scan', { accountId: a.id, days: 14 });
+    if (sc.old > TIDY_MIN && !TD) { TD = { acc: a.id, days: 14, scan: sc, phase: 'ask' }; renderTidy(); } else if (!TD) maybeTidy();
+  } catch (e) { /* offline: beim nächsten Laden wieder */ tidySeen.delete(a.id); }
+}
+async function tidyDo(choice) {
+  if (!TD || !TD.scan) return;
+  const { acc, scan } = TD;
+  try {
+    if (choice === 'archive') {
+      TD.phase = 'busy'; TD.done = 0; TD.of = scan.old; TD.stop = false; TD.undo = [];
+      renderTidy();
+      while (TD && !TD.stop) {
+        const r = await invoke('old_archive', { accountId: acc, cutoff: scan.cutoff });
+        if (!r.moved) break;
+        TD.undo.push(r.undo); TD.done += r.moved; renderTidy();
+        if (!r.left) break;
+      }
+      const done = TD ? TD.done : 0, undo = TD ? TD.undo : [], stopped = TD && TD.stop;
+      S.accounts = await invoke('old_choose', { accountId: acc, before: null });
+      TD = null; renderTidy(); refresh();
+      if (done) toast(t(stopped ? 'tidy.stopped' : 'tidy.done', { n: done.toLocaleString(LOCALE()) }), false, { label: t('toast.undo'), run: () => invoke('old_restore', { items: undo }).then(n => { toast(t('toast.restored', { n })); refresh(); }).catch(e => toast(String(e), true)) }, 120000);
+      setTimeout(maybeTidy, 300);
+      return;
+    }
+    S.accounts = await invoke('old_choose', { accountId: acc, before: choice === 'hide' ? scan.cutoff : null });
+    closeTidy(); render();
+  } catch (e) { TD = null; renderTidy(); toast(String(e), true); refresh(); }
+}
 async function setKind(addr, bulk) {
   try {
     await invoke('set_sender_kind', { addr, bulk });
@@ -2205,6 +2330,10 @@ document.addEventListener('click', e => {
   if (C && ['home', 'kept', 'boxes', 'search'].includes(el.dataset.act)) { leaveCompose().then(ok => { if (ok) el.click(); }); return; }
   if (['home', 'kept', 'boxes'].includes(el.dataset.act)) closeSearch();
   switch (el.dataset.act) {
+    case 'tidyDays': if (TD && TD.phase === 'ask') openTidy(TD.acc, +el.dataset.v); break;
+    case 'tidyDo': tidyDo(el.dataset.v); break;
+    case 'tidyStop': if (TD) { TD.stop = true; renderTidy(); } break;
+    case 'tidyClose': closeTidy(); break;
     case 'search': toggleSearch(); break;
     case 'density': setDensity(el.dataset.v); break;
     case 'searchScope': Q.scope = el.dataset.v; renderHits(); $('#sq').focus(); break;
@@ -2326,6 +2455,7 @@ document.addEventListener('keydown', e => {
     else if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); sendCompose(C.finish); }
     return;
   }
+  if (e.key === 'Escape' && TD) { if (TD.phase === 'ask') closeTidy(); return; }
   if (e.key === 'Escape') { if (document.querySelector('.float')) closeFloat(); else if (S.rule) closeRulePane(); else if ($('#statusPop').classList.contains('show')) toggleStatus(false); else if (S.open) closeReader(); else if (Q) closeSearch(); else if (S.view === 'inbox') { S.view = 'boxes'; render(); } else invoke('hide_main'); return; }
   if (e.key === 'Enter' && S.rule && e.target.closest && e.target.closest('#rulePane input')) { e.preventDefault(); ruleSave(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('noise-head')) { e.preventDefault(); S.noiseOpen = !S.noiseOpen; render(); return; }
@@ -2407,6 +2537,8 @@ listen('tasks-changed', refreshTasks);
 // Klick auf eine Desktop-Benachrichtigung: diese Mail öffnen.
 listen('open-mail', async ev => { if (!await leaveCompose()) return; await refresh(); toggleStatus(false); openMail(ev.payload); });
 listen('auth-code', ev => addCode(ev.payload));
+listen('tidy-old', async ev => { if (TD) return; await refresh(); closeSearch(); openTidy(ev.payload); });
+listen('accounts-changed', () => soon('mails'));
 listen('main-shown', ev => {
   S.pinned = false; S.form = ev.payload; renderStatic();
   if (pending.mails || pending.status) soon('status');

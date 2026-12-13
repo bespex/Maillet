@@ -135,6 +135,11 @@
         g('Archive', [5210, 8904, 310][i], 0, [31, 64, 2][i], [mail(60 + i * 500, 'Lena Brandt', 'lena.brandt@example.net', 'Workshop agenda')]),
       ]
     }),
+    // Old inbox: 2 870 of 2 913 mails are older than the cutoff; the demo moves them in chunks of 700.
+    old_scan: ({ days }) => ({ total: 2913, old: 2870, cutoff: Math.floor(now / 86400000) - days }),
+    old_archive: (() => { let left = 2870; return ({ accountId }) => { const n = Math.min(700, left); left -= n; return new Promise(r => setTimeout(() => r({ moved: n, left, undo: { account_id: accountId, folder: 'Archive', message_ids: [] } }), 400)) } })(),
+    old_choose: () => accounts,
+    old_restore: () => 0,
     get_app_status: () => appStatus,
     get_accounts: () => accounts,
     get_rules: () => rules,
@@ -191,6 +196,10 @@
       await openRulePane()
     },
     home: () => {},
+    // The question about the old inbox, and the inbox after "Leave and hide".
+    tidy: () => openTidy('acc-work'),
+    'tidy-busy': async () => { await openTidy('acc-work'); document.querySelector('[data-act=tidyDo][data-v=archive]').click() },
+    'old-hidden': () => { S.accounts = S.accounts.map(a => ({ ...a, old_before: Math.floor(now / 86400000) + 1 })); render() },
     compose: async () => { document.querySelector('.mcard.focus [data-act=reply]').click() },
     kept: () => document.getElementById('navKept').click(),
     tasks: () => document.getElementById('navKept').click(),

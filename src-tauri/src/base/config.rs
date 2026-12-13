@@ -94,6 +94,14 @@ pub struct AccountConfig {
     /// Fixed on creation, kept on rename; assigns rules to this account.
     #[serde(default)]
     pub tag: String,
+    /// The old inbox was dealt with once (moved to the archive, hidden, or left alone); the question
+    /// about it is not asked again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub old_asked: bool,
+    /// "Leave and hide": inbox mails received before this day (days since 1970-01-01, UTC) are the
+    /// old inbox, listed only as a number at the foot. The day is fixed and never moves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub old_before: Option<i64>,
     /// Rules of versions up to 0.2.0, only read to move them to `rules.json`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<DetectionRule>,
@@ -139,6 +147,8 @@ impl Default for AccountConfig {
             address: String::new(),
             smtp: SmtpConfig::default(),
             tag: String::new(),
+            old_asked: false,
+            old_before: None,
             rules: vec![],
         }
     }
@@ -164,7 +174,7 @@ pub struct AppConfig {
     /// which also replaces unknown ones. Missing: the windows follow light/dark of the system.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub appearance: Option<serde_json::Value>,
-    /// The inbox view shows mails of the last N days; missing means 7.
+    /// Folders in the mailboxes view show the mails of the last N days first; missing means 7.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inbox_days: Option<u32>,
     /// Actions offered on mails, in the user's order (see [`ALL_ACTIONS`]);
@@ -186,9 +196,6 @@ pub struct AppConfig {
     /// Filing targets for the "File" action; missing means [`default_categories`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub categories: Option<Vec<Category>>,
-    /// Tray counts only mails from people (no bulk mail); missing means all.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tray_people_only: Option<bool>,
     /// The user's corrections of the person/bulk detection: address → `person` or `bulk`.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub senders: std::collections::BTreeMap<String, String>,
@@ -480,27 +487,44 @@ pub fn add_account(config: &SharedConfig, mut account: AccountConfig) -> Result<
     Ok(cfg.accounts.clone())
 }
 
+/// What the settings window may change of an account; everything else (tag, the answer about the
+/// old inbox) stays as it is.
+fn apply_edit(existing: &mut AccountConfig, mut account: AccountConfig) {
+    existing.label = std::mem::take(&mut account.label);
+    existing.server = std::mem::take(&mut account.server);
+    existing.port = account.port;
+    existing.security = account.security;
+    existing.allow_invalid_certs = account.allow_invalid_certs;
+    existing.user = std::mem::take(&mut account.user);
+    existing.mailbox = std::mem::take(&mut account.mailbox);
+    existing.disabled = account.disabled;
+    existing.archive_folder = account.archive_folder.trim().to_string();
+    existing.smtp = account.smtp.clone();
+    existing.address = account.address.trim().to_string();
+}
+
 pub fn update_account(
     config: &SharedConfig,
-    mut account: AccountConfig,
+    account: AccountConfig,
 ) -> Result<Vec<AccountConfig>> {
     let mut cfg = config.blocking_lock();
     if let Some(existing) = cfg.accounts.iter_mut().find(|a| a.id == account.id) {
         if !account.pass.is_empty() {
             store_password(&account.id, &account.pass)?;
         }
-        existing.label = std::mem::take(&mut account.label);
-        existing.server = std::mem::take(&mut account.server);
-        existing.port = account.port;
-        existing.security = account.security;
-        existing.allow_invalid_certs = account.allow_invalid_certs;
-        existing.user = std::mem::take(&mut account.user);
-        existing.mailbox = std::mem::take(&mut account.mailbox);
-        existing.disabled = account.disabled;
-        existing.archive_folder = account.archive_folder.trim().to_string();
-        existing.smtp = account.smtp.clone();
-        existing.address = account.address.trim().to_string();
+        apply_edit(existing, account);
     }
+    save_config(&cfg)?;
+    Ok(cfg.accounts.clone())
+}
+
+/// The answer to "what about the old inbox": `before` is the fixed day to hide everything older
+/// than, or `None` to show everything.
+pub fn set_old_choice(config: &SharedConfig, account_id: &str, before: Option<i64>) -> Result<Vec<AccountConfig>> {
+    let mut cfg = config.blocking_lock();
+    let account = cfg.accounts.iter_mut().find(|a| a.id == account_id).context("Account not found")?;
+    account.old_asked = true;
+    account.old_before = before;
     save_config(&cfg)?;
     Ok(cfg.accounts.clone())
 }
@@ -704,12 +728,6 @@ pub fn set_appearance(config: &SharedConfig, appearance: serde_json::Value) -> R
     save_config(&cfg)
 }
 
-pub fn set_tray_people_only(config: &SharedConfig, on: bool) -> Result<()> {
-    let mut cfg = config.blocking_lock();
-    cfg.tray_people_only = Some(on);
-    save_config(&cfg)
-}
-
 /// `None` removes the correction for this sender.
 pub fn set_sender_kind(config: &SharedConfig, addr: &str, bulk: Option<bool>) -> Result<()> {
     let mut cfg = config.blocking_lock();
@@ -851,6 +869,22 @@ mod tests {
         assert!(lone.with_extension("json.broken").exists());
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(lone.parent().unwrap());
+    }
+
+    #[test]
+    fn test_old_inbox_choice_is_kept_when_the_account_is_edited() {
+        let mut existing = AccountConfig { id: "a".into(), label: "Eins".into(), old_asked: true, old_before: Some(20_000), ..Default::default() };
+        // The settings window sends the account without the choice; it stays.
+        apply_edit(&mut existing, AccountConfig { id: "a".into(), label: "Zwei".into(), ..Default::default() });
+        assert_eq!((existing.label.as_str(), existing.old_asked, existing.old_before), ("Zwei", true, Some(20_000)));
+    }
+
+    #[test]
+    fn test_drops_removed_tray_people_only() {
+        // Until 0.7 the tray could count only people; now it counts what "In view" shows.
+        let cfg: AppConfig = serde_json::from_str(r#"{"accounts":[],"tray_people_only":true,"language":"de"}"#).unwrap();
+        assert_eq!(cfg.language.as_deref(), Some("de"));
+        assert!(!serde_json::to_string(&cfg).unwrap().contains("tray_people_only"), "the next save removes it");
     }
 
     #[test]

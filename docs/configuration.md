@@ -92,6 +92,8 @@ The API token is stored in the keyring (service `maillet`, username `api-token`)
 | `accounts[].user` | string | yes | `""` | IMAP login username |
 | `accounts[].mailbox` | string | no | `"INBOX"` | Mailbox to monitor |
 | `accounts[].tag` | string | no | auto | Unique tag assigning rules to this account |
+| `accounts[].old_asked` | bool | no | `false` | The question about the old inbox (mails older than a cutoff, without a star) was answered; it is not asked again |
+| `accounts[].old_before` | integer | no | – | After "Leave and hide": inbox mails received before this day (days since 1970-01-01, UTC) are the old inbox, shown only as a number at the foot of *In view*. The day is fixed |
 
 Versions up to 0.2.0 kept the rules in `accounts[].rules`. On first start they are moved to `rules.json`, each tagged with its account; identical rules are merged. The old file is kept as `config.json.bak`.
 

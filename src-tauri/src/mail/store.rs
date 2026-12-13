@@ -24,6 +24,16 @@ pub struct AccountMails {
     pub kept: Vec<MailSummary>,
 }
 
+impl AccountMails {
+    /// Mails in the inbox without a star and not from bulk senders, plus the ones not loaded
+    /// (older than the newest ones): all of them still wait for a decision.
+    fn undecided(&self) -> usize {
+        let loaded: std::collections::HashSet<&str> = self.mails.iter().chain(self.kept.iter()).map(|m| m.id.as_str()).collect();
+        let listed = self.mails.iter().filter(|m| !m.flagged && !m.bulk).count();
+        listed + self.inbox_total.saturating_sub(loaded.len())
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct AccountInfo {
     pub account_id: String,
@@ -42,13 +52,15 @@ pub struct Snapshot {
 
 pub struct MailStore {
     accounts: Mutex<HashMap<String, AccountMails>>,
+    /// What "In view" in the window shows per account, as the window last reported it.
+    blick: Mutex<Option<HashMap<String, usize>>>,
     /// Bumped on every change; tray and window listen to it.
     version: watch::Sender<u64>,
 }
 
 impl Default for MailStore {
     fn default() -> Self {
-        Self { accounts: Mutex::default(), version: watch::channel(0).0 }
+        Self { accounts: Mutex::default(), blick: Mutex::default(), version: watch::channel(0).0 }
     }
 }
 
@@ -96,6 +108,22 @@ impl MailStore {
         if !seen {
             acc.unread_total = acc.unread_total.saturating_sub(1);
         }
+        drop(accounts);
+        self.changed();
+    }
+
+    /// Like [`Self::remove`] for many mails of one account, with a single notification.
+    pub fn remove_many(&self, account_id: &str, uids: &[u32]) {
+        let mut accounts = self.accounts.lock().unwrap();
+        let Some(acc) = accounts.get_mut(account_id) else { return };
+        let gone: std::collections::HashSet<u32> = uids.iter().copied().collect();
+        let listed: Vec<&MailSummary> = acc.mails.iter().chain(acc.kept.iter()).filter(|m| gone.contains(&m.uid)).collect();
+        let distinct: std::collections::HashMap<u32, bool> = listed.iter().map(|m| (m.uid, m.seen)).collect();
+        // The inbox holds more mails than are listed: all of them left, listed or not.
+        acc.inbox_total = acc.inbox_total.saturating_sub(uids.len());
+        acc.unread_total = acc.unread_total.saturating_sub(distinct.values().filter(|seen| !**seen).count());
+        acc.mails.retain(|m| !gone.contains(&m.uid));
+        acc.kept.retain(|m| !gone.contains(&m.uid));
         drop(accounts);
         self.changed();
     }
@@ -158,9 +186,28 @@ impl MailStore {
         self.changed();
     }
 
-    /// Unread mails from people among the listed ones (bulk mail excluded).
-    pub fn unread_people(&self) -> usize {
-        self.accounts.lock().unwrap().values().flat_map(|a| a.mails.iter()).filter(|m| !m.bulk && !m.seen).count()
+    /// The window reports how many mails "In view" shows per account. Only the window knows it
+    /// exactly (answers to one's own mails and the mail in focus count there even from bulk senders).
+    pub fn report_blick(&self, counts: HashMap<String, usize>) {
+        let changed = self.blick.lock().unwrap().replace(counts.clone()) != Some(counts);
+        if changed {
+            self.changed();
+        }
+    }
+
+    /// Mails per account that await a decision: the number on the tray icon. As reported by the
+    /// window; until it has reported, the same rule applied to the loaded mails.
+    pub fn blick_counts(&self) -> HashMap<String, usize> {
+        let accounts = self.accounts.lock().unwrap();
+        let reported = self.blick.lock().unwrap();
+        match reported.as_ref() {
+            Some(counts) => accounts.keys().map(|id| (id.clone(), counts.get(id).copied().unwrap_or_else(|| accounts[id].undecided()))).collect(),
+            None => accounts.iter().map(|(id, a)| (id.clone(), a.undecided())).collect(),
+        }
+    }
+
+    pub fn blick_total(&self) -> usize {
+        self.blick_counts().values().sum()
     }
 
     pub fn clear(&self) {
@@ -170,10 +217,6 @@ impl MailStore {
 
     pub fn find(&self, id: &str) -> Option<MailSummary> {
         self.accounts.lock().unwrap().values().flat_map(|a| a.mails.iter().chain(a.kept.iter())).find(|m| m.id == id).cloned()
-    }
-
-    pub fn unread_total(&self) -> usize {
-        self.accounts.lock().unwrap().values().map(|a| a.unread_total).sum()
     }
 
     /// Counts per account, sorted by name – without copying the mails.
@@ -229,6 +272,10 @@ mod tests {
         }
     }
 
+    fn unread_total(store: &MailStore) -> usize {
+        store.account_infos().iter().map(|a| a.unread_total).sum()
+    }
+
     #[test]
     fn test_counts_snapshot_and_remove() {
         let store = MailStore::default();
@@ -245,14 +292,14 @@ mod tests {
         assert!(rx.has_changed().unwrap());
         rx.mark_unchanged();
 
-        assert_eq!(store.unread_total(), 6);
+        assert_eq!(unread_total(&store), 6);
         let snap = store.snapshot();
         assert_eq!(snap.mails.iter().map(|m| m.uid).collect::<Vec<_>>(), vec![3, 9, 1]);
         assert_eq!(snap.accounts[0].account, "Arbeit");
         assert_eq!(snap.accounts[0].inbox_total, 8);
 
         store.remove("a", 3);
-        assert_eq!(store.unread_total(), 5);
+        assert_eq!(unread_total(&store), 5);
         assert_eq!(store.snapshot().accounts[0].inbox_total, 7);
         assert!(store.find("a:1:3").is_none());
         assert!(rx.has_changed().unwrap());
@@ -272,25 +319,52 @@ mod tests {
     fn test_read_mails_stay_listed() {
         let store = MailStore::default();
         store.set_account("a", "Arbeit", 2, 2, vec![mail("a", 1, 100), mail("a", 2, 200)], vec![]);
-        assert_eq!(store.unread_people(), 2);
+        assert_eq!(store.blick_total(), 2);
 
         store.set_seen("a", 1, true);
         let snap = store.snapshot();
         assert_eq!(snap.mails.len(), 2, "read, but still in the inbox");
         assert!(snap.mails.iter().find(|m| m.uid == 1).unwrap().seen);
-        assert_eq!(store.unread_total(), 1);
-        assert_eq!(store.unread_people(), 1);
+        assert_eq!(unread_total(&store), 1);
+        assert_eq!(store.blick_total(), 2, "a read mail still awaits its decision");
 
         // Twice is no change; back to unread counts again.
         store.set_seen("a", 1, true);
-        assert_eq!(store.unread_total(), 1);
+        assert_eq!(unread_total(&store), 1);
         store.set_seen("a", 1, false);
-        assert_eq!(store.unread_total(), 2);
+        assert_eq!(unread_total(&store), 2);
 
         // Leaving the inbox as a read mail does not touch the unread count.
         store.set_seen("a", 2, true);
         store.remove("a", 2);
-        assert_eq!(store.unread_total(), 1);
+        assert_eq!(unread_total(&store), 1);
         assert_eq!(store.snapshot().accounts[0].inbox_total, 1);
+    }
+
+    #[test]
+    fn test_blick_counts_what_awaits_a_decision() {
+        let store = MailStore::default();
+        let mut bulk = mail("a", 2, 200);
+        bulk.bulk = true;
+        let mut starred = mail("a", 3, 300);
+        starred.flagged = true;
+        let mut read = mail("a", 4, 400);
+        read.seen = true;
+        // 4 loaded + 1 kept-only + 6 older ones not loaded: inbox_total 11.
+        let kept_only = mail("a", 9, 90);
+        store.set_account("a", "Arbeit", 3, 11, vec![mail("a", 1, 100), bulk, starred.clone(), read], vec![starred, kept_only]);
+        // 1 (unread person) + 1 (read person) + 11 - 5 distinct loaded = 7 not loaded... the bulk mail is loaded, so not counted.
+        assert_eq!(store.blick_total(), 2 + (11 - 5));
+        let mut rx = store.subscribe();
+        rx.mark_unchanged();
+        // The window knows better (an answer from a bulk sender counts there).
+        store.report_blick(HashMap::from([("a".to_string(), 9)]));
+        assert_eq!(store.blick_total(), 9);
+        assert!(rx.has_changed().unwrap());
+        rx.mark_unchanged();
+        store.report_blick(HashMap::from([("a".to_string(), 9)]));
+        assert!(!rx.has_changed().unwrap(), "the same report is no change");
+        store.report_blick(HashMap::from([("a".to_string(), 0)]));
+        assert_eq!(store.blick_total(), 0);
     }
 }
