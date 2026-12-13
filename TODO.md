@@ -12,13 +12,6 @@
 
 ## Geplante Aufgaben & Anpassungen
 <!-- Konkrete Features, Refactorings und umsetzbare Arbeitspakete -->
-- [ ] T13 SMTP-Versand im Mail-Kern
-  - Warum: Der Desktop kann bisher nur lesen.
-  - Fertig, wenn: eine SMTP-Bibliothek (z. B. `lettre`, mit rustls) sendet eine Text-Mail mit Kopfzeilen `In-Reply-To`/`References` bei Antworten; selbst signierte Zertifikate nur nach der vorhandenen Kontoeinstellung; Fehler kommen verständlich zurück.
-- [ ] T14 Ablauf „Senden“ wie Android (A24)
-  - Fertig, wenn: die Mail liegt zuerst als Entwurf auf dem Server, nach einer einstellbaren Wartezeit (0 bis 60 s, Standard 10) wird gesendet, „Rückgängig“ bricht ab und der Entwurf bleibt; danach Kopie in „Gesendet“ (Dienste, die selbst ablegen, wie Gmail: keine zweite Kopie, Suche über die Message-ID) und der Entwurf ist aufgeräumt; „Senden & erledigt“ archiviert die Ursprungsmail erst nach erfolgreichem Senden; Zitat „Am … schrieb …:“.
-- [ ] T15 Tests des Sende-Kerns
-  - Fertig, wenn: Nachrichtenbau (Header, Zitat, Umlaute, Betreff mit „Re:“/„Fwd:“) und der Ablauf T14 gegen einen lokalen SMTP-Testserver neben dem Dovecot in `tests/` laufen (mit `--ignored` wie die vorhandenen Dovecot-Tests).
 - [ ] T16 Seite „Neue Mail“ im Fenster
   - Fertig, wenn: eine Seite mit An, Cc, Betreff, Text (bekommt den Rest), Absenderkonto (bei mehreren Konten), dem Schalter „Antwort erwartet“ (Standard aus), den Knöpfen „Senden & erledigt“ (Hauptaktion) und „Senden“ und ⋯ mit „Verwerfen“; `Esc` speichert den Entwurf und führt zurück; ✎ „Neue Mail“ in der Kopfleiste, im Tray-Menü und per `Strg+N`; Konten ohne SMTP-Daten bieten das Einrichten an.
 - [ ] T17 Antworten, Weiterleiten, Entwurf weiterschreiben

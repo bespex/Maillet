@@ -391,6 +391,10 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
           <input id="f-smtp-user" placeholder="" data-t-ph="set.accounts.smtp_user_same" autocomplete="off">
         </div>
       </div>
+      <div class="form-group">
+        <label data-t="set.accounts.sender_address">Sender address</label>
+        <input id="f-address" type="email" placeholder="same as username" data-t-ph="set.accounts.sender_same" autocomplete="off">
+      </div>
       <div class="grid-2">
         <div class="form-group">
           <label data-t="set.accounts.mailbox">Mailbox</label>
@@ -799,6 +803,8 @@ function applyLoginRule() {
   if (!provPicked || editAccountId) return
   const u = document.getElementById('f-user')
   if (!u.value.includes('@')) return
+  // The login is then no address any more: mails still need one to be sent from.
+  if (provPicked.auth.username === 'local-part') document.getElementById('f-address').value = u.value.trim()
   u.value = provPicked.auth.username === 'local-part' ? u.value.trim().split('@')[0] : u.value.trim()
 }
 
@@ -916,6 +922,7 @@ async function openAccount(id) {
   document.getElementById('f-smtp-port').value = sm.port || 465
   document.getElementById('f-smtp-security').value = sm.security || 'ssl'
   document.getElementById('f-smtp-user').value = sm.user || ''
+  document.getElementById('f-address').value = a.address || ''
   smtpHead(id ? '' : undefined)
   if (id) suggestSmtp(a)
   document.getElementById('acc-title').textContent = id ? (a.label || t('set.js.edit_account')) : t('set.accounts.add_account_2')
@@ -1023,6 +1030,7 @@ function accountForm() {
     pass: document.getElementById('f-pass').value,
     mailbox: document.getElementById('f-mailbox').value || 'INBOX',
     archive_folder: document.getElementById('f-archive').value.trim(),
+    address: document.getElementById('f-address').value.trim(),
     smtp: { server: document.getElementById('f-smtp-server').value.trim(), port: parseInt(document.getElementById('f-smtp-port').value) || 465, security: document.getElementById('f-smtp-security').value, user: document.getElementById('f-smtp-user').value.trim() },
     disabled: document.getElementById('f-disabled').checked,
   }

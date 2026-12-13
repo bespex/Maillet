@@ -22,6 +22,7 @@ The fields:
 | **Accept self-signed certificate** | Only for local servers such as the Proton Mail Bridge. Leave it off otherwise. |
 | **Username** | Usually your full email address. |
 | **SMTP server**, **Port**, **Encryption**, **SMTP username** | For sending mail. Filled from the list; always encrypted (SSL/TLS or STARTTLS). The username is only needed if it differs from the one above; the password is the same. Accounts set up earlier get the server suggested from the list when you open them. |
+| **Sender address** | The address your mails are sent from. Only needed if the username is not an address. |
 | **Password** | Your mail password or an *app password* (see below). It's stored in the system keyring. |
 
 **Test connection** logs in and opens the mailbox before you save, reports how many mails it contains and, if an SMTP server is set, signs in there too. After saving, the account card shows the connection status.

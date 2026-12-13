@@ -8,6 +8,7 @@ pub mod parse;
 pub mod providers;
 pub mod roles;
 pub mod sanitize;
+pub mod send;
 pub mod smtp;
 pub mod store;
 pub mod utf7;

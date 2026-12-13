@@ -85,6 +85,9 @@ pub struct AccountConfig {
     /// Graph only: `organizations`, `common`, `consumers` or a tenant ID.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub tenant: String,
+    /// Sender address when the login name is not one (e.g. iCloud). Empty = the login name.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub address: String,
     /// Outgoing server; not set for Graph accounts (they only read and decide).
     #[serde(default, skip_serializing_if = "is_unset")]
     pub smtp: SmtpConfig,
@@ -101,6 +104,15 @@ fn is_unset(s: &SmtpConfig) -> bool {
 }
 
 impl AccountConfig {
+    /// The address mails are sent from.
+    pub fn sender_address(&self) -> anyhow::Result<String> {
+        let a = if self.address.trim().is_empty() { self.user.trim() } else { self.address.trim() };
+        if !a.contains('@') {
+            anyhow::bail!("Enter the sender address in the account settings");
+        }
+        Ok(a.to_string())
+    }
+
     /// The login name for SMTP.
     pub fn smtp_login(&self) -> &str {
         if self.smtp.user.trim().is_empty() { &self.user } else { &self.smtp.user }
@@ -124,6 +136,7 @@ impl Default for AccountConfig {
             kind: AccountKind::Imap,
             client_id: String::new(),
             tenant: String::new(),
+            address: String::new(),
             smtp: SmtpConfig::default(),
             tag: String::new(),
             rules: vec![],
@@ -164,6 +177,9 @@ pub struct AppConfig {
     /// Edge of the sidebar: `auto` (missing: the half of the screen with the tray icon), `left`, `right`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sidebar_side: Option<String>,
+    /// Seconds a written mail waits before it leaves, to undo sending; missing means [`SEND_WAIT`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub send_wait: Option<u32>,
     /// Opening a mail marks it as read; missing means on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mark_read_on_open: Option<bool>,
@@ -180,6 +196,10 @@ pub struct AppConfig {
     #[serde(skip)]
     pub rules: Vec<DetectionRule>,
 }
+
+/// Seconds to undo sending, and the longest wait to choose.
+pub const SEND_WAIT: u32 = 10;
+pub const MAX_SEND_WAIT: u32 = 60;
 
 pub const DEFAULT_API_PORT: u16 = 6870;
 
@@ -479,6 +499,7 @@ pub fn update_account(
         existing.disabled = account.disabled;
         existing.archive_folder = account.archive_folder.trim().to_string();
         existing.smtp = account.smtp.clone();
+        existing.address = account.address.trim().to_string();
     }
     save_config(&cfg)?;
     Ok(cfg.accounts.clone())

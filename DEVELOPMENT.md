@@ -60,7 +60,16 @@ cargo test imap_commands -- --ignored         # preview, read/unread, archive, d
 docker rm -f maillet-imap
 ```
 
-To try the whole app against it, add an account *127.0.0.1:31993, SSL, accept self-signed certificate, user `test@maillet.example`, password `testpass`*. `seed.py otp` delivers a mail with a login code, `seed.py seen-first` marks a mail as read from "another client".
+**Sending** needs an SMTP test server next to it (smtp4dev: takes every mail, delivers none, lists them on port 31080):
+
+```bash
+docker run -d --name maillet-smtp -e ServerOptions__TlsMode=StartTls \
+  -p 127.0.0.1:31025:25 -p 127.0.0.1:31080:80 rnwood/smtp4dev
+cargo test send_flow -- --ignored             # draft, undo, SMTP, copy in Sent, draft removed
+docker rm -f maillet-smtp
+```
+
+To try the whole app against it, add an account *127.0.0.1:31993, SSL, accept self-signed certificate, user `test@maillet.example`, password `testpass`*; for sending add SMTP *127.0.0.1:31025, STARTTLS*. `seed.py otp` delivers a mail with a login code, `seed.py seen-first` marks a mail as read from "another client".
 
 ## Packaging & Releases
 

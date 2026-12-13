@@ -87,15 +87,15 @@ Voraussetzung: P5 (Lader T7)
 Prüfung: Je ein Konto bei einem Dienst mit `password` und einem mit `app-password` ist ohne Handeingabe von Servern eingerichtet; IMAP und SMTP werden geprüft.
 
 ## P7: Senden im Kern
-Status: offen
+Status: in Arbeit
 
 Ziel: Der Mail-Kern sendet über SMTP, mit Entwurf, Wartezeit, Rückgängig und Kopie in „Gesendet“.
 
 Voraussetzung: P6
 
-- [ ] T13 SMTP-Versand im Mail-Kern
-- [ ] T14 Ablauf „Senden“ wie Android (A24)
-- [ ] T15 Tests des Sende-Kerns
+- [x] T13 SMTP-Versand im Mail-Kern
+- [x] T14 Ablauf „Senden“ wie Android (A24)
+- [x] T15 Tests des Sende-Kerns
 
 Prüfung: Tests gegen den lokalen SMTP-Testserver laufen; eine Mail geht an ein echtes Postfach und liegt danach in „Gesendet“.
 

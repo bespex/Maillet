@@ -438,6 +438,34 @@ impl Commands {
         self.run(account, FolderCount(folder.to_string())).await.map(Some)
     }
 
+    /// The folder of a role (`drafts`, `sent`, …): by the server's flag, else by the usual names;
+    /// created with the role's English name when the account has none.
+    pub async fn role_folder(&self, account: &AccountConfig, role: &str) -> Result<String> {
+        let raw = self.list_folder_infos(account).await?;
+        let list = super::roles::current();
+        let found = super::roles::classify(&list, &raw, &account.mailbox, "en").into_iter().find(|f| f.role.as_deref() == Some(role) && f.selectable);
+        if let Some(f) = found {
+            return Ok(f.path);
+        }
+        let name = list.roles.iter().find(|r| r.id == role).map(|r| r.display.en.clone()).context("Unknown folder role")?;
+        self.resolve_folder(account, &name, true).await?.with_context(|| format!("Folder '{name}' could not be created"))
+    }
+
+    /// Stores a message in `folder` with the given flags, e.g. `(\\Seen \\Draft)`.
+    pub async fn append(&self, account: &AccountConfig, folder: &str, flags: &str, raw: &[u8]) -> Result<()> {
+        self.run(account, Append { folder: folder.to_string(), flags: flags.to_string(), raw: raw.to_vec() }).await
+    }
+
+    /// Whether `folder` holds a mail with this Message-ID.
+    pub async fn has_message_id(&self, account: &AccountConfig, folder: &str, message_id: &str) -> Result<bool> {
+        self.run(account, FindMessageId { folder: folder.to_string(), message_id: message_id.to_string(), remove: false, mailbox: account.mailbox.clone() }).await
+    }
+
+    /// Removes the mail with this Message-ID from `folder` for good (used for the finished draft).
+    pub async fn remove_message_id(&self, account: &AccountConfig, folder: &str, message_id: &str) -> Result<()> {
+        self.run(account, FindMessageId { folder: folder.to_string(), message_id: message_id.to_string(), remove: true, mailbox: account.mailbox.clone() }).await.map(|_| ())
+    }
+
     /// The subfolder `child` of `parent` (full name), created on request.
     pub async fn resolve_child(&self, account: &AccountConfig, parent: &str, child: &str, create: bool) -> Result<Option<String>> {
         if account.is_graph() {
@@ -701,6 +729,47 @@ impl AsyncOp<(u32, u32)> for FolderCount {
     }
 }
 
+struct Append {
+    folder: String,
+    flags: String,
+    raw: Vec<u8>,
+}
+impl AsyncOp<()> for Append {
+    async fn call(&self, s: &mut Session) -> Result<()> {
+        with_timeout(s.append(encode(&self.folder), Some(&self.flags), None, &self.raw)).await.with_context(|| format!("Failed to store the mail in '{}'", self.folder))
+    }
+}
+
+/// Looks for a Message-ID in a folder; with `remove` the hits are deleted and expunged.
+struct FindMessageId {
+    folder: String,
+    message_id: String,
+    remove: bool,
+    mailbox: String,
+}
+impl AsyncOp<bool> for FindMessageId {
+    async fn call(&self, s: &mut Session) -> Result<bool> {
+        let id = self.message_id.trim_matches(['<', '>']).replace('"', "");
+        let result = async {
+            with_timeout(s.select(encode(&self.folder))).await.with_context(|| format!("Failed to open '{}'", self.folder))?;
+            let uids = with_timeout(s.uid_search(format!("NOT DELETED HEADER Message-ID \"{id}\""))).await?;
+            if self.remove {
+                for uid in &uids {
+                    let _: Vec<_> = with_timeout(s.uid_store(uid.to_string(), "+FLAGS.SILENT (\\Deleted)")).await?.try_collect().await?;
+                    // Servers without UIDPLUS refuse this; the mail is marked as deleted, which hides it.
+                    if let Ok(gone) = with_timeout(s.uid_expunge(uid.to_string())).await {
+                        let _: std::result::Result<Vec<_>, _> = gone.try_collect().await;
+                    }
+                }
+            }
+            Ok::<_, anyhow::Error>(!uids.is_empty())
+        }
+        .await;
+        with_timeout(s.select(encode(&self.mailbox))).await?;
+        result
+    }
+}
+
 struct ListFolders;
 impl AsyncOp<Vec<String>> for ListFolders {
     async fn call(&self, s: &mut Session) -> Result<Vec<String>> {
@@ -795,7 +864,7 @@ impl AsyncOp<(Vec<MailSummary>, bool)> for FolderMails {
             return Ok((vec![], false));
         };
         let result = async {
-            let query = self.since.as_ref().map_or("ALL".to_string(), |d| format!("SINCE {d}"));
+            let query = self.since.as_ref().map_or("NOT DELETED".to_string(), |d| format!("NOT DELETED SINCE {d}"));
             let mut uids: Vec<u32> = with_timeout(s.uid_search(&query)).await?.into_iter().collect();
             // More mails in the folder than found since the date: older ones exist.
             // Saves a second SEARCH round trip.

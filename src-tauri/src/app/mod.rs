@@ -42,6 +42,8 @@ pub struct AppState {
     tray_people_only: Arc<std::sync::atomic::AtomicBool>,
     /// The user's person/bulk corrections per sender.
     kinds: Arc<crate::mail::classify::SenderKinds>,
+    /// Mails waiting to be sent (undoable).
+    outbox: Arc<crate::mail::send::Outbox>,
 }
 
 impl AppState {
@@ -722,6 +724,66 @@ async fn test_connection(account: AccountConfig) -> Result<String, String> {
     Ok(msg)
 }
 
+#[derive(serde::Serialize)]
+struct Queued {
+    /// Seconds left to undo.
+    wait: u32,
+    /// Message-ID of the draft on the server.
+    draft: String,
+}
+
+/// Sends a mail: once this returns it lies on the server as a draft and leaves when the wait set by
+/// the user is over; before that every mistake comes back as an error. `job` is chosen by the window,
+/// which hears the rest as `send-state` events. `done` is the id of the inbox mail this answers: it is
+/// archived once the mail has left.
+#[tauri::command]
+async fn send_mail(app: AppHandle, state: State<'_, AppState>, account_id: String, mail: crate::mail::send::Outgoing, job: String, done: Option<String>) -> Result<Queued, String> {
+    use crate::mail::send::SendState;
+    let account = account_by_id(&state, &account_id).await?;
+    if account.is_graph() || !account.smtp.is_set() {
+        return Err(crate::base::i18n::t("send.no_smtp", &[]));
+    }
+    let wait = state.config.lock().await.send_wait.unwrap_or(config::SEND_WAIT).min(config::MAX_SEND_WAIT);
+    let (commands, outbox) = (state.commands.clone(), state.outbox.clone());
+    let prepared = outbox.prepare(&commands, &account, &mail, &job).await.map_err(err)?;
+    let queued = Queued { wait, draft: prepared.message_id().to_string() };
+    async_runtime::spawn(async move {
+        let emit = |st: SendState| {
+            // The window may be closed by now: what went wrong is told on the desktop too.
+            let notice = match &st {
+                SendState::Failed { error, uncertain } => Some((if *uncertain { "send.uncertain" } else { "send.failed" }, error)),
+                SendState::Incomplete { error } => Some(("send.incomplete", error)),
+                _ => None,
+            };
+            if let Some((key, e)) = notice {
+                crate::base::notify::show(format!("Maillet – {}", mail.subject), crate::base::i18n::t(key, &[("e", e)]));
+            }
+            let mut v = serde_json::to_value(&st).unwrap_or_default();
+            v["job"] = job.clone().into();
+            let _ = app.emit("send-state", v);
+        };
+        if !outbox.finish(&commands, &account, &prepared, wait, &job, &emit).await {
+            return;
+        }
+        let Some(mail_id) = done else { return };
+        let state = app.state::<AppState>();
+        let archived = match locate(&state, &mail_id).await {
+            Ok((acc, uid)) => commands.archive(&acc, uid).await.map(|_| state.store.remove(&acc.id, uid)).map_err(err),
+            Err(e) => Err(e),
+        };
+        if let Err(e) = archived {
+            emit(SendState::Incomplete { error: crate::base::i18n::t("send.not_archived", &[("e", &e)]) });
+        }
+    });
+    Ok(queued)
+}
+
+/// Undo: stops a mail that is still waiting. False if it has gone already.
+#[tauri::command]
+async fn cancel_send(state: State<'_, AppState>, job: String) -> Result<bool, String> {
+    Ok(state.outbox.cancel(&job).await)
+}
+
 /// The service behind an address, for filling in the account form. Searched locally.
 #[tauri::command]
 fn find_provider(address: String) -> Option<crate::mail::providers::Provider> {
@@ -1192,6 +1254,7 @@ pub fn run() {
         notifications,
         tray_people_only,
         kinds,
+        outbox: Arc::new(Default::default()),
     };
 
     tauri::Builder::default()
@@ -1210,7 +1273,7 @@ pub fn run() {
         .manage(attachments::AttachmentCache::default())
         .invoke_handler(tauri::generate_handler![
             list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, set_tray_people_only, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
-            get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, find_provider, list_providers, restart_imap,
+            get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, send_mail, cancel_send, find_provider, list_providers, restart_imap,
             get_status, get_log, clear_log,
             get_rules, save_rule, delete_rule, move_rule, export_rules, preview_import, apply_import, test_rule, suggest_code_rule, test_rule_on_mail,
             get_default_rules, get_catalog, get_api_settings, set_api_settings, regenerate_api_token,
