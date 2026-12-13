@@ -3,7 +3,7 @@
 <!-- Status: [ ] offen, [~] in Arbeit, [x] erledigt. Etappen in Reihenfolge der Umsetzung. -->
 
 Ziel: Maillet nutzt den gemeinsamen Rahmen der be-spex-Tray-Apps (`../kit/ROADMAP.md` K9, entschieden mit dem Nutzer am 2026-11-26) und hat eine eigene Suche. Es ändert sich, wo Werkzeuge stehen und wie sie bedient werden, nicht der Inhalt.
-Stand: 2026-11-27
+Stand: 2026-12-13
 
 ## P0: Layout des Rahmens
 Status: erledigt
@@ -15,7 +15,7 @@ Ziel: Hinweise, Kartenwerkzeuge und Bausteine folgen K9.
 Voraussetzung: „An Tasqlet“ (Kit K7) für die Kartenwerkzeuge, `ui-v0.1.0` des Kits für die Bausteine
 
 - [ ] **Hinweis-Banner** unter der Kopfleiste für Kontofehler (Anmeldung fehlgeschlagen, Schlüsselbund gesperrt) und fehlendes Tray, mit einer Aktion; heute nur im Status-Popup und rot in der Statusleiste.
-- [ ] **Kartenwerkzeuge** nach K9: Erledigt bleibt der Knopf in der Ecke; die übrigen in der Reihenfolge Weitergeben, Umwandeln (Aufgabe), Ablegen, Rest unter `…`.
+- [x] **Kartenwerkzeuge** nach K9: ersetzt durch das gemeinsame Bedienkonzept, Umsetzung in P4 (Erledigt, Merken, Ablegen, Antworten; „Umwandeln (Aufgabe)“ entfällt).
 - [ ] Bausteine aus `@bespex/ui` (Kopie unter `dist/kit`).
 
 Prüfung: Banner, Kartenwerkzeuge und Bausteine entsprechen K9; Abnahme gemeinsam mit Tasqlet nach K9.
@@ -39,3 +39,93 @@ Voraussetzung: P1, P2
 - [ ] Suche über die geladenen Mails (Absender, Betreff, Vorschau), mit `von:`, `konto:`, `hat:anhang`, `vor:`.
 
 Prüfung: Suchen mit jedem Filter liefert die passenden Mails, Esc führt zurück.
+
+---
+
+Ab hier: Angleichung an Maillet Android (Entscheidung mit dem Nutzer am 2026-12-13, Konzept `../kit/docs/bedienkonzept/KONZEPT.md`, Android A30/A31). Gleiche Begriffe, Merken statt Aufgabe und Anpinnen, Postfächer als Kacheln, Schreiben und Senden. Die Kürzel P bleiben (im Projekt eingeführt). Reihenfolge: P4 bis P9; P3 (Suche) läuft unabhängig, nur Gemerkt ist dort als Bereich dazu zu nehmen.
+
+## P4: Begriffe und Merken
+Status: in Arbeit
+
+Ziel: Reiter Im Blick · Gemerkt · Postfächer; Merken (Stern) ersetzt Aufgabe und Anpinnen; Fokus-Karte, „Danach“, Aktionen an jeder Zeile.
+
+Voraussetzung: keine
+
+- [~] T1 Reiter „Im Blick“ und „Gemerkt“, gleiche Begriffe wie Android
+- [x] T2 Im Blick: Fokus-Karte, „Danach“, Rauschen am Fuß
+- [x] T3 Merken ersetzt Aufgabe und Anpinnen
+- [x] T4 Aktionen an jeder Zeile
+- [x] T5 Gemerkt: „Zu erledigen“, „Wartet auf Antwort“, Altbestand
+- [x] T6 Einstellungen → Actions migrieren
+
+Prüfung: Ein Tag Alltag ohne `Tasks`-Ordner und ohne Pin; Altbestand aus `Tasks` bleibt sichtbar, bis er erledigt ist; Wörter wie in Android.
+
+## P5: Ordnerrollen und Postfächer
+Status: offen
+
+Ziel: Gleiche Ordnernamen wie am Handy; Postfächer als Kacheln.
+
+Voraussetzung: P4
+
+- [ ] T7 Lader für Datendateien aus `Data`
+- [ ] T8 Ordnerrollen aus `../Data/folder-roles/v1/`
+- [ ] T9 Reiter „Postfächer“ als Kacheln
+
+Prüfung: Dieselben Konten zeigen am Desktop und in Android dieselben Namen (Gmail, IONOS, Fastmail, Proton Bridge geprüft).
+
+## P6: Mail-Dienste aus der Anbieterliste
+Status: offen
+
+Ziel: Konten werden über die Liste der Mail-Dienste eingerichtet, mit IMAP und SMTP; Outlook bleibt lesen und entscheiden.
+
+Voraussetzung: P5 (Lader T7)
+
+- [ ] T10 Anbieterliste aus `../Data/mail-providers/v1/`
+- [ ] T11 „Konto hinzufügen“ beginnt mit der Wahl des Mail-Dienstes
+- [ ] T12 SMTP-Einstellungen je Konto
+
+Prüfung: Je ein Konto bei einem Dienst mit `password` und einem mit `app-password` ist ohne Handeingabe von Servern eingerichtet; IMAP und SMTP werden geprüft.
+
+## P7: Senden im Kern
+Status: offen
+
+Ziel: Der Mail-Kern sendet über SMTP, mit Entwurf, Wartezeit, Rückgängig und Kopie in „Gesendet“.
+
+Voraussetzung: P6
+
+- [ ] T13 SMTP-Versand im Mail-Kern
+- [ ] T14 Ablauf „Senden“ wie Android (A24)
+- [ ] T15 Tests des Sende-Kerns
+
+Prüfung: Tests gegen den lokalen SMTP-Testserver laufen; eine Mail geht an ein echtes Postfach und liegt danach in „Gesendet“.
+
+## P8: Schreiben in der Oberfläche
+Status: offen
+
+Ziel: Neue Mail, Antworten, Weiterleiten, Entwurf weiterschreiben, „Senden & erledigt“, „Antwort erwartet“.
+
+Voraussetzung: P7
+
+- [ ] T16 Seite „Neue Mail“ im Fenster
+- [ ] T17 Antworten, Weiterleiten, Entwurf weiterschreiben
+- [ ] T18 Einstellung Wartezeit vor dem Senden
+- [ ] T19 „Antwort erwartet“, „Wartet auf Antwort“, „Antwort da“
+
+Prüfung: Eine Mail beantworten und erledigen, eine mit „Antwort erwartet“ senden und die Antwort als „ANTWORT DA“ wiederfinden; Gemerkt und „Gesendet“ stimmen mit Android überein.
+
+## P9: Doku und Release
+Status: offen
+
+Ziel: Dokumentation, Screenshots und Version 0.8.0 passen zum neuen Stand.
+
+Voraussetzung: P4 bis P8
+
+- [ ] T20 Bedienkonzept und Doku nachziehen
+- [ ] T21 Version 0.8.0 vorbereiten
+
+Prüfung: Praxistest in Popup und Seitenleiste; Android und Desktop lesen sich in den Begriffen gleich.
+
+## Später
+
+- Gelesen oder ungelesen, neu oder schon länger da: Konzept für „Im Blick“ neu besprechen (TODO T22), erst nach P9.
+- Schreiben ausbauen und Senden über Outlook (Ideen I1), Schnellantworten, Delegieren, Antwortschuld (I2).
