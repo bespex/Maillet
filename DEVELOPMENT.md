@@ -57,6 +57,7 @@ docker run -d --name maillet-imap -e USER_PASSWORD=testpass \
   -p 127.0.0.1:31143:31143 -p 127.0.0.1:31993:31993 dovecot/dovecot:latest
 python3 tests/dovecot/seed.py initial         # 4 unread mails, 1 read, folder "Archive"
 cargo test imap_commands -- --ignored         # preview, read/unread, archive, delete
+cargo test new_mail_against -- --ignored      # a mail that arrives while the command connection is open
 docker rm -f maillet-imap
 ```
 

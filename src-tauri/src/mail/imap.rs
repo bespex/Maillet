@@ -41,6 +41,9 @@ const FETCH_CHUNK: usize = 50;
 /// A command connection unused for this long is replaced by a new one.
 const COMMAND_SESSION_MAX_IDLE: Duration = Duration::from_secs(4 * 60);
 
+/// Max time for a kept command connection to show that it is alive; then a new one is opened.
+const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
+
 type Session = async_imap::Session<tokio_native_tls::TlsStream<TcpStream>>;
 
 /// What the mail core asks of the features layer, without knowing any feature.
@@ -323,8 +326,12 @@ pub struct Commands {
 
 impl Commands {
     async fn checkout(&self, account: &AccountConfig) -> Result<Session> {
-        if let Some((session, used)) = self.sessions.lock().await.remove(&account.id) {
-            if used.elapsed() < COMMAND_SESSION_MAX_IDLE {
+        let kept = self.sessions.lock().await.remove(&account.id);
+        if let Some((mut session, used)) = kept {
+            // NOOP first: a server tells a connection about mail that arrived meanwhile only with its
+            // next command. Without it, a new mail was "no longer there" when opened for the first time.
+            // It also shows a connection that died, before a command is lost on it.
+            if used.elapsed() < COMMAND_SESSION_MAX_IDLE && matches!(tokio::time::timeout(PROBE_TIMEOUT, session.noop()).await, Ok(Ok(()))) {
                 return Ok(session);
             }
         }
@@ -1336,6 +1343,43 @@ mod tests {
         assert_eq!(cmds.folder_count(&account, "Büro & Köln").await.unwrap(), Some((0, 0)));
         // The command connection still has the watched mailbox selected.
         assert!(cmds.folder_mails(&account, "INBOX", 5).await.is_ok());
+    }
+
+    /// Needs the local Dovecot test server (see DEVELOPMENT.md): `cargo test new_mail_against -- --ignored`
+    ///
+    /// A mail that arrives while the command connection is open: the server tells that connection
+    /// only with the next command, so the first one on the new mail must not miss it.
+    #[tokio::test]
+    #[ignore]
+    async fn test_new_mail_against_dovecot() {
+        let account = AccountConfig {
+            id: "t".into(),
+            label: "Test".into(),
+            server: "127.0.0.1".into(),
+            port: 31993,
+            allow_invalid_certs: true,
+            user: "test@maillet.example".into(),
+            pass: "testpass".into(),
+            mailbox: "INBOX".into(),
+            ..Default::default()
+        };
+        let cmds = Commands::default();
+        cmds.keep_warm(&account).await.unwrap();
+        let mut other = connect(&account).await.unwrap();
+        for action in ["archive", "read"] {
+            let raw = format!("From: a@b.example\r\nSubject: New {action}\r\nMessage-ID: <new-{action}-{}@b.example>\r\n\r\nHello\r\n", uuid::Uuid::new_v4());
+            other.append("INBOX", None, None, raw.as_bytes()).await.unwrap();
+            other.select("INBOX").await.unwrap();
+            let uid = other.uid_search("ALL").await.unwrap().into_iter().max().unwrap();
+            if action == "read" {
+                assert_eq!(cmds.content(&account, uid).await.expect("first opening").text.trim(), "Hello");
+            } else {
+                cmds.archive(&account, uid).await.unwrap();
+                other.noop().await.unwrap();
+                assert!(!other.uid_search("ALL").await.unwrap().contains(&uid), "left the inbox");
+            }
+        }
+        other.logout().await.ok();
     }
 
     #[test]
