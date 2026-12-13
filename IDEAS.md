@@ -2,7 +2,7 @@
 
 <!-- Entwürfe. Nicht ohne ausdrückliche Freigabe umsetzen. -->
 
-Die Bedienregeln, denen jede Idee folgen muss, stehen in `docs/Bedienkonzept.md`. Verworfen (2026-12-02): Termin aus Mail, Wisch-Gesten, Themen, Wissen, Zustandskarten, KI-Assistenz, Anbindungen, lokale Ablage, Triage-Modus, Fokus-Modus und Briefings, Smart-Karten, Spickzettel, Konversationen, Newsletter-Zentrale, verfallende Anzeigen, Aufgabenausbau (Fristen, Teilaufgaben), „Später“, Windows- und macOS-Builds.
+Die Bedienregeln, denen jede Idee folgen muss, stehen in `docs/Bedienkonzept.md`. Verworfen (2026-12-02): Termin aus Mail, Wisch-Gesten, Themen, Wissen, Zustandskarten, KI-Assistenz, Anbindungen, lokale Ablage, Triage-Modus, Fokus-Modus und Briefings, Smart-Karten, Spickzettel, Konversationen, Newsletter-Zentrale, verfallende Anzeigen, Aufgabenausbau (Fristen, Teilaufgaben), „Später“, Windows- und macOS-Builds. Entfallen (2026-12-13, Merken ersetzt Aufgabe und Anpinnen): Pin mit Ablauf (B9).
 
 ## Suche (F1)
 Eine Suchseite für alles (`Strg+F`, Esc zurück), erst über die geladenen Mails (P3 der Roadmap), danach als Suche auf dem Server (IMAP `SEARCH`, Microsoft Graph).
@@ -17,9 +17,9 @@ Jede Mail bekommt automatisch eine Gruppe: Menschen, Maschinen oder Rauschen. Er
 - Erstkontakt-Hinweis: Absender, die zum ersten Mal schreiben, markieren (schützt auch vor Phishing).
 
 ## A2 Regeln für Gruppen
-Regeln, die beim Sortieren entstehen: Nach „Mail → Rauschen“ fragt Maillet „Immer: @bahn.example → Rauschen?“, ein Klick legt die Regel an und wendet sie auf vorhandene Mails an. Bedingungen: Absender, Domain, Empfänger, Betreff, Mailingliste (`List-Id`), Anhang. Aktionen: Gruppe ändern, Lautstärke ändern, anpinnen.
+Regeln, die beim Sortieren entstehen: Nach „Mail → Rauschen“ fragt Maillet „Immer: @bahn.example → Rauschen?“, ein Klick legt die Regel an und wendet sie auf vorhandene Mails an. Bedingungen: Absender, Domain, Empfänger, Betreff, Mailingliste (`List-Id`), Anhang. Aktionen: Gruppe ändern, Lautstärke ändern, merken.
 - Vorschau beim Anlegen: „Diese Regel betrifft 23 vorhandene Mails“.
-- Weitere Aktionen: automatisch erledigt, automatisch Aufgabe (z. B. Jira „Dir zugewiesen“).
+- Weitere Aktionen: automatisch erledigt, automatisch gemerkt (z. B. Jira „Dir zugewiesen“).
 - Regel-Pflege: Regeln, die nie greifen, zum Löschen vorschlagen; Widersprüche anzeigen.
 - Regeln aus Mustern vorschlagen („Du hast 5 Mails von diesem Absender zu Rauschen gezogen. Regel anlegen?“).
 
@@ -30,17 +30,14 @@ Mails desselben Systems als eine Karte („Jira · 7 Updates“), aufgeklappt ei
 B7: private, lokale Notiz an der Mail („Habe Malte am Telefon gesagt, dass Punkt 2 geht“), auch in der Suche.
 B8: *Anhang sichern in …* mit Ordnerwahl; dazu ein Belege-Ordner, in den Rechnungs-PDFs automatisch nach `~/Belege/{Jahr}` gehen.
 
-## B9 Pin mit Ablauf
-„Angepinnt bis Freitag“ löst sich von selbst.
-
 ## E1, E5 Benachrichtigungen
 Drei Lautstärken (laut: Menschen, Codes, VIPs; leise: Maschinen; stumm: Rauschen), einstellbar nach Absender, Ordner und Ruhezeiten. Aktionen an der Benachrichtigung (Öffnen, Erledigt, bei Codes Kopieren), damit sich viele Mails erledigen lassen, ohne Maillet zu öffnen.
 
 ## F2 Personen
-Klick auf einen Absender zeigt alles mit dieser Person: Mails, Aufgaben, letzte Antwort. Dazu Kontakt aus der Signatur (B4): Maillet erkennt die Signatur und schlägt vor „Kontakt anlegen: Name, Rolle, Firma, Telefon“.
+Klick auf einen Absender zeigt alles mit dieser Person: Mails, Gemerktes, letzte Antwort. Dazu Kontakt aus der Signatur (B4): Maillet erkennt die Signatur und schlägt vor „Kontakt anlegen: Name, Rolle, Firma, Telefon“.
 
 ## I1 Board mit festen Plätzen
-Rechte Zone der Übersicht mit Karten, die immer an derselben Stelle stehen (Angepinnt, Konten); Karten verschieben, entfernen, hinzufügen. Board-Karten zählen nicht in Badges und Fortschritt. Dazu: auswählen, welche Board-Karten im Tray-Popup erscheinen.
+Rechte Zone der Übersicht mit Karten, die immer an derselben Stelle stehen (Gemerkt, Konten); Karten verschieben, entfernen, hinzufügen. Board-Karten zählen nicht in Badges und Fortschritt. Dazu: auswählen, welche Board-Karten im Tray-Popup erscheinen.
 
 ## Akzentfarbe aus dem Desktop-Theme
 Die Akzentfarbe des Desktops übernehmen.

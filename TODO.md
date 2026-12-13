@@ -1,10 +1,14 @@
 # TODO
 
-<!-- Nächste Kennungen: T23, I3. Ältere Einträge ohne Kennung bleiben im alten Format. -->
+<!-- Nächste Kennungen: T24, I3. Ältere Einträge ohne Kennung bleiben im alten Format. -->
 
 ## Offene Punkte & Prüfungen
 <!-- Fragestellungen, offene Entscheidungen und notwendige Abklärungen -->
+- [ ] T23 Review vom 2026-12-13 entscheiden (Ziele: Übersicht, Abschließen, Belohnung, leerer Eingang)
+  - Zu entscheiden: Zahl am Tray, Vorgabe für den Altbestand, neuer Name für „Rauschen“ (Vorschlag „Nebenbei“), „Heute entschieden“, Brücke zu Tasqlet. Aufgaben entstehen erst danach.
+  - Siehe: docs/Review.md
 - [ ] T22 Gelesen oder ungelesen, neu oder schon länger da: Was zeigt „Im Blick“? Konzept erst nach P4 bis P9 besprechen.
+  - Vorschlag mit Befund aus dem Quelltext: docs/Review.md, Abschnitt M1 (und M2 für den Altbestand).
   - Heute zeigt der Desktop den ganzen Eingang (gelesene gedämpft), Android nur „neue“ Mails der letzten Tage (einstellbar „Nur neue / Alle“). Die Zahl am Tray-Symbol zählt ungelesene Menschen-Mails, das Konzept sagt „Mails in Im Blick“. Das Thema bewusst hinten.
 - [ ] OTP-Teile (Regeln, Katalog, lokale API): als Modul in Maillet weiterführen oder als eigenes Produkt pflegen?
   - Modul: Vorteil: eine App, ein Postfach-Zugang, gemeinsame Regeln und Tray; Codes erscheinen direkt im Eingang. Nachteil: Maillet trägt Katalog, lokale API und Pflege der Regeln mit, auch für Nutzer, die nur Mail wollen.
@@ -16,7 +20,8 @@
   - Warum: gebaut und gegen den lokalen Testserver geprüft; der Alltag mit echten Diensten fehlt.
   - Fertig, wenn: wie bei Android gegen echte Server geprüft (Gmail und ein IONOS-/Fastmail-Konto, Android-T25): Stern an der gesendeten Kopie auch dort, wo der Dienst selbst ablegt, „ANTWORT DA“ in Im Blick, Ende des Sterns mit der Entscheidung über die Antwort.
 - [ ] T20 Bedienkonzept und Doku nachziehen
-  - Fertig, wenn: `docs/Bedienkonzept.md` (Fluss und Bestand ohne „Angepinntes“, Begriffe, Reiter, Verben `E K F U N Entf Z R`, Abschnitt 3.3 neu), `docs/Aktionen.md`, `docs/accounts.md`, README, Screenshots (`docs/screenshots/make.py`) und `IDEAS.md` (Anpinnen-Stellen B9, A2, I1) entsprechen dem Stand; die Abweichung von Abschnitt 3.3 des gemeinsamen Konzepts (T4) ist im Kit eingetragen.
+  - Stand: `docs/Bedienkonzept.md`, `docs/Aktionen.md` und `IDEAS.md` sind am 2026-12-13 nachgezogen.
+  - Fertig, wenn: auch `docs/accounts.md`, `docs/outlook.md`, README und Screenshots (`docs/screenshots/make.py`, Bild des Aufgaben-Boards) dem Stand entsprechen; die Abweichung von Abschnitt 3.3 des gemeinsamen Konzepts (T4) ist im Kit eingetragen.
 - [ ] T21 Version 0.8.0 vorbereiten
   - Fertig, wenn: Versionsnummer, Changelog/Release-Texte und `../Maillet-Android/CLAUDE.md`-Verweis „Desktop-Vorlage“ stimmen und ein Praxistest (Popup und Seitenleiste) bestanden ist.
 - [ ] Code-Regel aus geöffneter Mail (Entwurf in `.scratch/entwurf-code-regel-aus-mail.md`), offene Teile nach Ansehen und Speichern:

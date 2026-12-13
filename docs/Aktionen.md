@@ -2,11 +2,13 @@
 
 Konzept für eine flexible Werkzeugleiste pro Mail. Ergänzt das [Bedienkonzept](Bedienkonzept.md), Abschnitt 5.
 
+> **Stand 2026-12-13:** nachgezogen auf das gemeinsame Bedienkonzept. **Merken** (Stern, Taste `K`) ersetzt die Aktionen Aufgabe und Anpinnen; dazu kamen **In den Fokus nehmen** (`I`), **Antworten** (`R`) und **Weiterleiten** (`W`). Die Aktionen gibt es an der Fokus-Karte, an jeder Zeile und in der Mail-Ansicht. Kategorien, Ablage-Wähler und die Einstellungsseite gelten unverändert.
+
 ---
 
 ## 1. Ausgangslage
 
-Die Zahl der Aktionen wächst: Anpinnen, Erledigt, Gelesen, Noise, Aufgabe, Info, Löschen. Bald kommt Antworten dazu. Die Werkzeugleiste der Karte hat aber nur wenige Plätze, und Nutzer arbeiten verschieden:
+Die Zahl der Aktionen wächst: Erledigt, Merken, Ablegen, Gelesen, Rauschen, Löschen, Antworten, Weiterleiten. Die Werkzeugleiste der Karte hat aber nur wenige Plätze, und Nutzer arbeiten verschieden:
 
 - **Durchgangsstation:** Jede Mail verlässt den Eingang (archivieren, ablegen, löschen). „Gelesen“ braucht hier niemand.
 - **Lager:** Mails bleiben im Eingang, gelesen oder ungelesen. Ablegen ist selten.
@@ -21,9 +23,9 @@ Aktionen unterscheiden sich darin, **was mit der Mail passiert**. Das ordnet die
 
 | Art | Wirkung | Aktionen |
 |---|---|---|
-| **Ausgänge** | Die Mail verlässt den Eingang. | Erledigt, Aufgabe, Ablegen (in eine Kategorie), Löschen |
-| **Markierungen** | Die Mail bleibt, ihr Zustand ändert sich. | Anpinnen, Gelesen/Ungelesen, Noise/Person |
-| **Werkzeuge** | Etwas Neues entsteht, die Mail bleibt. | Antworten (künftig) |
+| **Ausgänge** | Die Mail verlässt den Eingang. | Erledigt, Ablegen (in eine Kategorie), Löschen |
+| **Markierungen** | Die Mail bleibt, ihr Zustand ändert sich. | Merken (Stern), In den Fokus nehmen, Gelesen/Ungelesen, Rauschen/Mensch |
+| **Werkzeuge** | Etwas Neues entsteht, die Mail bleibt. | Antworten, Weiterleiten |
 
 Die L-Form der Karte bekommt damit eine Bedeutung:
 
@@ -48,9 +50,9 @@ Eine Kategorie ist ein Ablageziel:
 
 Regeln:
 
-- **Ordnernamen sind englisch,** unabhängig von der Sprache der Oberfläche: `Tasks`, `Info`, `Receipts`, `Travel`. So lesen sie sich in jedem Mailprogramm gleich. Ein vorhandener Ordner kann trotzdem gewählt werden, z. B. `Rechnungen`.
+- **Ordnernamen sind englisch,** unabhängig von der Sprache der Oberfläche: `Info`, `Receipts`, `Travel`. So lesen sie sich in jedem Mailprogramm gleich. Ein vorhandener Ordner kann trotzdem gewählt werden, z. B. `Rechnungen`.
 - **Der Ordner wird beim ersten Ablegen angelegt,** bei Proton automatisch unter `Folders/`.
-- **Aufgaben bleiben eine eigene Aktion.** Sie haben einen Ablauf (Open, In Progress, Done) und ein Board. Eine Kategorie ist dagegen nur ein Ort.
+- **Merken ist kein Ablegen.** Eine gemerkte Mail bleibt mit Stern im Eingang und steht unter Gemerkt, bis über sie entschieden ist. Eine Kategorie ist dagegen ein Ort, an dem die Mail bleibt.
 - **Erledigt bleibt eine eigene Aktion.** Das Archiv ist der Standard-Ausgang für alles, was keinen besonderen Platz braucht.
 - Vorschläge beim ersten Einrichten: Info, Receipts, Travel. Nichts davon ist Pflicht.
 
@@ -60,16 +62,15 @@ Regeln:
 
 ```
                  ┌──────────────────────────────┬────┐
-  Jana Wolff     │ ● Info  │ Ablegen ▾ │ ☐ │ ✓  │ ☆  │   ← Ausgänge
+  Jana Wolff     │ ↩ │ Ablegen ▾ │ ✓        │ ☆  │   ← Ausgänge, Antworten
   Work · 14:40   └──────────────────────────────┤    │
-  Atlas: Review der Spezifikation               │ 👁 │   ← Markierungen
+  Atlas: Review der Spezifikation               │ 👁 │   ← Markierungen (☆ Merken)
   Könntest du bis Freitag …                     │ 🔇 │
                                                 └────┘
 ```
 
 - **Erledigt** sitzt immer ganz rechts in der Ecke: der häufigste Ausgang an der festen Stelle.
-- Daneben **Aufgabe**, dann **Ablegen ▾**.
-- **Zuletzt benutzte Kategorie als Direktknopf:** Wer zehn Rechnungen hintereinander ablegt, klickt zehnmal auf „● Receipts“ und nicht jedes Mal auf „Ablegen ▾“ und dann auf das Ziel. Der Knopf zeigt Farbpunkt und Name.
+- Daneben **Ablegen ▾** und **Antworten**. **Merken** steht als Stern bei den Markierungen, weil die Mail im Eingang bleibt.
 - **Höchstens vier Ausgänge und drei Markierungen** sind direkt sichtbar. Was der Nutzer zusätzlich eingeschaltet hat, liegt hinter `⋯` am Ende der waagerechten Leiste.
 - Was ausgeschaltet ist, erscheint nirgends (Einstellung „Mail actions“).
 - Die Leiste erscheint beim Überfahren oder bei Tastaturfokus, wie bisher.
@@ -105,11 +106,11 @@ Ein Klick auf **Ablegen ▾** (oder die Taste `F`) öffnet ein kleines Popover d
 In der Mail-Ansicht ist Platz für Beschriftungen. Die Reihenfolge entspricht der Karte:
 
 ```
-  [ ✓ Done ]  [ ☐ Task ]  [ ● Info │ ▾ ]   ☆  👁  🗑  ⋯
+  [ ✓ Done ]  [ ↩ Reply ]  [ ☆ Keep ]  [ File ▾ ]   👁  🗑  ⋯
 ```
 
 - **Erledigt** als Hauptknopf (Akzentfarbe).
-- **Ablegen als geteilter Knopf:** links die zuletzt benutzte Kategorie (ein Klick), rechts `▾` für den Wähler.
+- **Ablegen** öffnet den Wähler; ein Direktknopf für die zuletzt benutzte Kategorie wurde auf Wunsch weggelassen.
 - Markierungen und seltene Aktionen nur als Symbole, mit Tooltip.
 
 ---
@@ -121,13 +122,14 @@ Englische Buchstaben, weil die Oberfläche englisch ist. Sie wirken auf die geö
 | Taste | Aktion |
 |---|---|
 | `E` | Done (archivieren) |
-| `T` | Task |
+| `K` | Keep: merken (Stern) oder Merken aufheben |
 | `F` | File: Ablage-Wähler öffnen, dann `1`–`9` |
 | `1`–`9` | direkt in Kategorie 1–9 ablegen |
-| `P` | Pin |
+| `I` | In den Fokus nehmen |
 | `U` | Read / Unread |
 | `N` | Noise / Person |
 | `Del` | Delete |
+| `R` / `W` | Reply / Forward |
 | `Z` | Undo |
 
 ---
@@ -160,4 +162,4 @@ Englische Buchstaben, weil die Oberfläche englisch ist. Sie wirken auf die geö
 
 **Durchgangsstation als Modell (2026-11-25):** Maillet folgt der ersten Arbeitsweise aus Abschnitt 1. Die Startseite zeigt den ganzen Eingang, gelesen oder nicht; „Gelesen“ ist nicht mehr voreingestellt, bleibt aber wählbar. Eine Wahl „Lager“ gibt es bewusst nicht.
 
-**Stand:** Schritte 1–4 sind umgesetzt. Abweichungen: kein Direktknopf für die zuletzt benutzte Kategorie (auf Wunsch weggelassen); Done fest in der Ecke, die Liste in den Einstellungen liest sich oben nach unten = links nach rechts; Umsortieren mit ↑/↓ statt Ziehen; Kategorien haben eine Farbe, aber noch kein Symbol.
+**Stand:** Schritte 1–4 sind umgesetzt; seit 2026-12-13 mit Merken statt Aufgabe und Anpinnen (ROADMAP P4). Abweichungen: kein Direktknopf für die zuletzt benutzte Kategorie (auf Wunsch weggelassen); Done fest in der Ecke, die Liste in den Einstellungen liest sich oben nach unten = links nach rechts; Umsortieren mit ↑/↓ statt Ziehen; Kategorien haben eine Farbe, aber noch kein Symbol.

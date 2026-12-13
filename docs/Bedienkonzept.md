@@ -1,6 +1,6 @@
 # Maillet – Bedienkonzept
 
-> **Stand 2026-12-02:** bereinigt nach den Entscheidungen vom selben Tag (Themen, Wissen, Ablage, Zustandskarten, KI, Fokus, Triage und weitere Ideen sind verworfen, siehe [IDEAS.md](../IDEAS.md)). Tasten und Reiter entsprechen der App.
+> **Stand 2026-12-13:** entspricht dem gemeinsamen Bedienkonzept mit Tasqlet und den Apps für Android (`../kit/docs/bedienkonzept/KONZEPT.md`): Merken ersetzt Aufgabe und Anpinnen, die Reiter heißen Im Blick, Gemerkt und Postfächer. Tasten und Reiter entsprechen der App. Offene Vorschläge stehen in [Review.md](Review.md).
 
 Dieses Dokument beschreibt, **wie** Maillet bedient wird: die Grundhaltung, das mentale Modell und die Regeln, nach denen jede Funktion gestaltet wird. Welche Funktionen es gibt oder geben könnte, steht in [ROADMAP.md](../ROADMAP.md) und [IDEAS.md](../IDEAS.md).
 
@@ -29,7 +29,7 @@ Maillet ist bewusst **kein vollständiger Mail-Client mit allem**. Es ist schlan
 | 7 | **Schrittweise Tiefe** | Der erste Tag braucht kein Handbuch. Regeln und Kürzel entdeckt man, wenn man sie braucht. |
 | 8 | **Lokal und privat** | Keine Cloud-Dienste außer den eigenen Mailservern, keine Bilder aus dem Netz, keine Telemetrie. |
 | 9 | **Fluss und Bestand trennen** | Was erscheint, um abgearbeitet zu werden, lebt woanders als das, was dauerhaft da ist. |
-| 10 | **Einfach bleiben** | Aufgaben sind Mails in Ordnern auf dem Server, ohne Fristen und Planung. Maillet baut kein Projektmanagement nach. |
+| 10 | **Einfach bleiben** | Was noch zu tun ist, ist eine Mail mit Stern auf dem Server, ohne Fristen und Planung. Maillet baut kein Projektmanagement nach. |
 
 ---
 
@@ -39,47 +39,58 @@ Maillet ist bewusst **kein vollständiger Mail-Client mit allem**. Es ist schlan
 
 ```
             ┌───────────────────────────────────────────────┐
-            │                  EINGANG                       │
-            │  automatisch vorsortiert: Menschen · Maschinen │
-            │  · Rauschen, Codes als betonte Karte           │
+            │                  IM BLICK                      │
+            │  die älteste Mail ist IM FOKUS, die anderen    │
+            │  stehen unter DANACH; Rauschen eingeklappt am  │
+            │  Fuß, Codes als betonte Karte                  │
             └───────────────────────┬───────────────────────┘
                                     │  sichten
                                     ▼
-          ┌──────────────── eine Entscheidung ────────────────┐
-          │                                                   │
-   ┌──────┴──────┐                ┌─────────────┐     ┌───────┴──────┐
-   │  TUN        │                │  ABLEGEN    │     │  ERLEDIGT    │
-   │  → Aufgabe  │                │  → Ordner   │     │  → Archiv    │
-   └─────────────┘                └─────────────┘     └──────────────┘
-
-   Nebenweg:  📌 Anpinnen (bleibt griffbereit)
+      ┌──────────────────── eine Entscheidung ────────────────────┐
+      │                │                  │                       │
+ ┌────┴──────┐   ┌─────┴──────┐    ┌──────┴──────┐        ┌───────┴──────┐
+ │ ERLEDIGT  │   │ ABLEGEN    │    │ LÖSCHEN     │        │ MERKEN       │
+ │ → Archiv  │   │ → Ordner   │    │ → Papierkorb│        │ → Stern,     │
+ └───────────┘   └────────────┘    └─────────────┘        │   GEMERKT    │
+                                                          └───────┬──────┘
+   Antworten gehört zur Entscheidung: „Senden & erledigt“         │ öffnen und
+   schließt die Mail ab. Mit „Antwort erwartet“ bekommt die       ▼ wieder entscheiden
+   gesendete Mail den Stern und steht unter „Wartet auf Antwort“.
 ```
 
-Die Verbindung zur Mail bleibt immer erhalten: Eine Aufgabe ist die Mail selbst in einem Ordner auf dem Server.
+Der Zustand liegt auf dem Server: Der Stern ist das IMAP-Kennzeichen `\Flagged`, Erledigtes und Abgelegtes liegt in Ordnern. Lokal merkt sich Maillet nur, welche Mail im Fokus ist.
 
 ### 3.2 Begriffe
 
 | Begriff | Bedeutung |
 |---|---|
 | **Konto** | Ein Postfach (IMAP oder Outlook/Graph). |
-| **Gruppe** | Automatische Grobeinteilung jeder Mail: *Menschen*, *Maschinen*, *Rauschen*. Steuert Aufmerksamkeit. |
-| **Regel** | Erkennt Codes und Login-Links, später auch Gruppen. Entsteht aus dem Katalog oder aus einer geöffneten Mail. |
-| **Aufgabe** | Eine Mail in einem Aufgaben-Ordner auf dem Server (*Offen, In Arbeit, Erledigt*). |
-| **Ablegen** | Die Mail in einen Ordner auf dem Server verschieben. |
-| **Anpinnen** | Die Mail bleibt sichtbar, unabhängig vom Eingang. |
+| **Im Blick** | Die Startseite: die Mails im Eingang ohne Stern. |
+| **Im Fokus** | Die oberste Karte auf „Im Blick“, genau eine. Ohne Zutun die älteste Mail; „In den Fokus nehmen“ wählt eine andere. |
+| **Danach** | Die übrigen Mails der Startseite, als Zeilen. |
+| **Gemerkt** | Mails mit Stern, in zwei Abschnitten: „Zu erledigen“ (Eingang) und „Wartet auf Antwort“ (Gesendet). |
+| **Merken** | Setzt den Stern. Die Mail bleibt im Eingang und steht unter Gemerkt statt in „Im Blick“. |
+| **Erledigt** | Archiviert die Mail auf dem Server. |
+| **Ablegen** | Verschiebt die Mail in einen Ordner auf dem Server (eine Kategorie). |
+| **Wartet auf Antwort** | Eine gesendete Mail mit Stern. Kommt die Antwort, steht sie als „Antwort da“ ganz oben in „Im Blick“. |
+| **Gruppe** | Automatische Grobeinteilung jeder Mail: *Menschen* oder *Rauschen*. Steuert Aufmerksamkeit. |
+| **Rauschen** | Newsletter und Massenmails. Sie stehen eingeklappt am Fuß von „Im Blick“ und zählen nirgends. |
+| **Regel** | Erkennt Codes und Login-Links. Entsteht aus dem Katalog oder aus einer geöffneten Mail. |
 | **Fluss** | Alles, was erscheint, um abgearbeitet zu werden und wieder zu verschwinden. |
-| **Bestand** | Alles, was dauerhaft sichtbar bleibt (Angepinntes, Konten). |
+| **Bestand** | Alles, was dauerhaft da ist. |
+
+Altbestand: Mails im Ordner `Tasks` aus der Zeit der Aufgaben bleiben unter Gemerkt sichtbar (Kennzeichen „AUS TASKS“), bis sie erledigt sind.
 
 ### 3.3 Fluss und Bestand
 
 | | **Fluss** | **Bestand** |
 |---|---|---|
 | Zweck | erscheint, um abgearbeitet zu werden | bleibt, um nachzuschlagen |
-| Beispiele | neue Mails, Rauschen, Codes | Angepinntes |
+| Beispiele | Im Blick, Gemerkt, Rauschen, Codes | Postfächer mit ihren Ordnern, Konten |
 | Zielzustand | **leer** | **stabil** |
-| Zähler | ja: Badge, „Ziel: 0“ | nein: erzeugt keinen Druck |
+| Zähler | Im Blick: ja, Ziel ist 0. Gemerkt: eine leise Zahl. Rauschen: zählt nicht | nein: erzeugt keinen Druck |
 
-Was dauerhaft gebraucht wird, steht nicht zwischen dem, was abgearbeitet werden soll.
+Was dauerhaft gebraucht wird, steht nicht zwischen dem, was abgearbeitet werden soll. Gemerktes gehört zum Fluss: Es ist aufgehoben, nicht abgelegt, und soll wieder verschwinden.
 
 ---
 
@@ -131,9 +142,9 @@ Alle Bearbeitung läuft über dieselben Aktionen. Sie sind überall gleich benan
 | Taste | Aktion | Wirkung |
 |---|---|---|
 | `E` | **Erledigt** | Archiviert auf dem Server. |
-| `T` | **Aufgabe** | Macht aus der Mail eine Aufgabe. |
+| `K` | **Merken** | Setzt den Stern oder nimmt ihn weg; die Mail steht unter Gemerkt. |
 | `F` | **Ablegen** | Ordnerwahl; `1`–`9` wählen ein Ziel direkt (Einstellungen → Actions). |
-| `P` | **Anpinnen** | Umschalten. |
+| `I` | **In den Fokus nehmen** | Macht die Mail zur obersten Karte von „Im Blick“; ein Stern fällt dabei weg. |
 | `U` | **Gelesen / ungelesen** | Umschalten. |
 | `N` | **Rauschen / Mensch** | Schaltet den Absender zwischen Rauschen und Mensch um. |
 | `Entf` | **Löschen** | Löscht die Mail. |
