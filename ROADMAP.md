@@ -42,7 +42,7 @@ Prüfung: Suchen mit jedem Filter liefert die passenden Mails, Esc führt zurüc
 
 ---
 
-Ab hier: Angleichung an Maillet Android (Entscheidung mit dem Nutzer am 2026-12-13, Konzept `../kit/docs/bedienkonzept/KONZEPT.md`, Android A30/A31). Gleiche Begriffe, Merken statt Aufgabe und Anpinnen, Postfächer als Kacheln, Schreiben und Senden. Die Kürzel P bleiben (im Projekt eingeführt). Reihenfolge: P4 bis P9; P3 (Suche) läuft unabhängig, nur Gemerkt ist dort als Bereich dazu zu nehmen.
+Ab hier: Angleichung an Maillet Android (Entscheidung mit dem Nutzer am 2026-12-13, Konzept `../kit/docs/bedienkonzept/KONZEPT.md`, Android A30/A31). Gleiche Begriffe, Merken statt Aufgabe und Anpinnen, Postfächer als Kacheln, Schreiben und Senden. Die Kürzel P bleiben (im Projekt eingeführt). Reihenfolge: P4 bis P8, dann P10 bis P12 aus dem Review vom 2026-12-13 (`docs/Review.md`), zuletzt P9; P3 (Suche) läuft unabhängig, nur Gemerkt ist dort als Bereich dazu zu nehmen.
 
 ## P4: Begriffe und Merken
 Status: in Arbeit
@@ -113,12 +113,50 @@ Voraussetzung: P7
 
 Prüfung: Eine Mail beantworten und erledigen, eine mit „Antwort erwartet“ senden und die Antwort als „ANTWORT DA“ wiederfinden; Gemerkt und „Gesendet“ stimmen mit Android überein.
 
+## P10: Ehrlicher Eingang
+Status: offen
+
+Ziel: „Im Blick“ zeigt jede unentschiedene Mail, die Zahl am Tray zählt dasselbe, und der Altbestand ist aus dem Weg.
+
+Voraussetzung: P4
+
+- [ ] T24 „Im Blick“ zeigt jede unentschiedene Mail, die Tray-Zahl zählt dasselbe
+- [ ] T25 Altbestand beim Einrichten aufräumen
+
+Prüfung: Eine Mail, die zehn Tage unentschieden liegt, steht noch da; ein großer Testeingang ist nach „Ins Archiv“ bis auf die letzten 14 Tage und Gemerktes leer; die Tray-Zahl ist null genau bei „Alles entschieden.“
+
+## P11: Wörter
+Status: offen
+
+Ziel: „Nebenbei“ und die Meldungen lesen sich wie im gemeinsamen Bedienkonzept.
+
+Voraussetzung: P10
+
+- [ ] T26 „Nebenbei“ statt „Rauschen“
+- [ ] T27 Wortlaut der Meldungen
+
+Prüfung: Alle Meldungen einmal ausgelöst und mit der Tabelle in `docs/Review.md` (M8) verglichen, deutsch und englisch.
+
+## P12: Warten und Belohnung
+Status: offen
+
+Ziel: Wartendes und Gemerktes altert sichtbar und lässt sich abschließen; der leere Eingang ist der große Moment.
+
+Voraussetzung: P10, P11, T19 (P8)
+
+- [ ] T28 Alter bei Wartendem und Gemerktem
+- [ ] T29 Nachhaken und „Nicht mehr erwarten“
+- [ ] T30 Leerer Eingang als großer Moment
+- [ ] T31 „Heute entschieden“
+
+Prüfung: Eine wartende Mail nachhaken und abschließen; den Eingang mit zwanzig Mails bis „Alles entschieden.“ durcharbeiten.
+
 ## P9: Doku und Release
 Status: offen
 
 Ziel: Dokumentation, Screenshots und Version 0.8.0 passen zum neuen Stand.
 
-Voraussetzung: P4 bis P8
+Voraussetzung: P4 bis P8, P10, P11 (P12 kann auch nach 0.8.0 kommen)
 
 - [ ] T20 Bedienkonzept und Doku nachziehen
 - [ ] T21 Version 0.8.0 vorbereiten
@@ -127,5 +165,4 @@ Prüfung: Praxistest in Popup und Seitenleiste; Android und Desktop lesen sich i
 
 ## Später
 
-- Gelesen oder ungelesen, neu oder schon länger da: Konzept für „Im Blick“ neu besprechen (TODO T22), erst nach P9.
 - Schreiben ausbauen und Senden über Outlook (Ideen I1), Schnellantworten, Delegieren, Antwortschuld (I2).

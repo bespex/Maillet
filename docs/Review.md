@@ -6,9 +6,12 @@ Quelltext beider Apps, wo das Verhalten nicht in der Doku steht. Das Gegenstück
 `../Tasqlet/docs/Review.md`; die Kennungen sind in beiden Dateien eigene (hier `M…`, dort `R…`).
 Bilder zu den Vorschlägen: `../.scratch/review-vorschau/index.html` (lokal, nicht im Repository).
 
+Die Empfehlungen sind am 2026-12-13 **angenommen**: Wo unten Varianten stehen, gilt die empfohlene; die anderen
+bleiben als Begründung stehen. Was beide Apps betrifft, steht im gemeinsamen Bedienkonzept (dort 0.1 und 9).
+
 **Nichts davon ist gebaut**, außer wo „gibt es schon“ steht. Dieses Dokument ist die Vorlage für die Umsetzung.
-Aufgaben in `TODO.md` und Etappen in `ROADMAP.md` entstehen erst nach Freigabe; neue Entscheidungen für Android
-kommen in `../Maillet-Android/docs/ENTSCHEIDUNGEN.md`.
+Die Aufgaben stehen in `TODO.md` (T24 bis T31), die Etappen in `ROADMAP.md` (P10 bis P12), für Android dort in E8;
+neue Entscheidungen für Android kommen in `../Maillet-Android/docs/ENTSCHEIDUNGEN.md`.
 
 ## Die Ziele
 
@@ -24,21 +27,21 @@ Darüber steht: einfach und einheitlich zu bedienen, am Desktop und am Handy.
 
 | Nr. | Thema | Ziel | Stand |
 |---|---|---|---|
-| M1 | Was „Im Blick“ zeigt, und wozu die Tage dienen | 4 | **Umsetzen**, drei Teilfragen zu entscheiden |
+| M1 | Was „Im Blick“ zeigt, und wozu die Tage dienen | 4 | **Umsetzen** |
 | M2 | Altbestand beim Einrichten | 4 | **Umsetzen** |
-| M3 | Der Begriff „Rauschen“, und Aufräumen in einem Zug | 4 | **Umsetzen**, Begriff zu entscheiden |
+| M3 | Der Begriff „Rauschen“, und Aufräumen in einem Zug | 4 | **Umsetzen**, Begriff „Nebenbei“ |
 | M4 | Warten mit Alter, Nachhaken | 4 | **Umsetzen** |
 | M5 | Gemerktes altert sichtbar | 1, 4 | **Umsetzen** |
 | M6 | Belohnung: wenig für die Mail, viel für den leeren Eingang | 3 | **Umsetzen** |
-| M7 | Die Spur: „Heute entschieden“ | 3 | **Umsetzen**, berührt §10 des Bedienkonzepts |
+| M7 | Die Spur: „Heute entschieden“ | 3 | **Umsetzen**, §10 des Bedienkonzepts ergänzen |
 | M8 | Wortlaut der Meldungen | 3 | **Umsetzen** |
-| M9 | Brücke von Maillet nach Tasqlet | 1 | Diskutieren |
+| M9 | Brücke von Maillet nach Tasqlet | 1 | Jetzt nur die Faustregel (A), Übergabe (B) später |
 | M10 | Widerspruch: Zähler mit „Ziel 0“ | 1, 3 | in Maillet stimmig; Folge für das Tray in M1 |
 | M11 | Veraltete Doku | – | Konzepte am 2026-12-13 nachgezogen, Rest in T20 |
 
-### Was du noch entscheiden musst
+### Entschieden am 2026-12-13
 
-| Nr. | Frage | Empfehlung |
+| Nr. | Frage | Entscheidung |
 |---|---|---|
 | M1 | Was zählt die Zahl am Tray-Symbol? | A: die Mails in „Im Blick“, gelesen oder nicht |
 | M1 | Bleibt die Einstellung „Tage“ am Desktop? | ja, aber nur für die Ordner in Postfächer und ehrlich benannt |
@@ -46,7 +49,9 @@ Darüber steht: einfach und einheitlich zu bedienen, am Desktop und am Handy.
 | M3 | Wie heißt „Rauschen“ künftig? | **Nebenbei** |
 | M5 | Woraus ergibt sich das Alter von Gemerktem? | aus dem Eingang der Mail, nicht aus dem Zeitpunkt des Merkens |
 | M7 | Darf Maillet „Heute entschieden: n“ zeigen? | ja; §10 „keine Punkte, Ranglisten, Streaks“ bleibt, bekommt aber einen klärenden Satz |
-| M9 | Den Fall überhaupt betrachten? | ja, aber später und nur am Desktop |
+| M9 | Den Fall überhaupt betrachten? | ja, aber später und nur am Desktop; jetzt die Faustregel |
+| M4 | Farbe beim Warten? | ein bernsteinfarbener Punkt als Zustand, wie in Tasqlet; nie nach Alter gefärbt |
+| M8 | Wie lang dürfen Betreffs in Meldungen sein? | etwa 40 Zeichen, in beiden Apps |
 
 ---
 
@@ -100,7 +105,7 @@ bisher eingestellten Tage“. Wer nur bestätigt, sieht dasselbe wie vorher, abe
 **4. Desktop.** `inbox_days` bleibt, was es ist: das Ladefenster der Ordner in Postfächer. Die Einstellung zieht
 unter die Überschrift „Postfächer“ und heißt „Ordner zeigen zuerst die Mails der letzten N Tage“. Variante: die
 Einstellung streichen und fest 30 Tage mit „Ältere laden“ nehmen. Ich würde sie behalten, sie ist gebaut und
-schadet nicht.
+schadet nicht. **Entschieden:** sie bleibt.
 
 **5. Die Zahl am Tray-Symbol.**
 
@@ -231,11 +236,11 @@ Eine offene Sache, die nie endet, widerspricht Ziel 2. Das UI-Konzept für Andro
 
 **Vorschlag.**
 
-- **Alter an der Zeile:** „An ‹Empfänger› · wartet seit 9 Tagen“. Stufen: „seit heute“, „seit gestern“, „seit n
+- **Alter an der Zeile:** „An ‹Empfänger› · ● wartet seit 9 Tagen“; der Punkt ist bernsteinfarben wie in Tasqlet (R2). Stufen: „seit heute“, „seit gestern“, „seit n
   Tagen“, ab acht Wochen „seit n Wochen“. Gerechnet ab dem Sendedatum.
 - **Reihenfolge:** was am längsten wartet, zuerst.
-- **Ein Alter ist keine Frist.** Es wird nichts eingefärbt, nichts gemeldet und nichts hervorgehoben, auch nicht
-  nach vier Wochen. Sonst käme die Frist durch die Hintertür.
+- **Ein Alter ist keine Frist.** Der Punkt nennt nur den Zustand und sieht immer gleich aus. Nach Alter wird nichts
+  eingefärbt, nichts gemeldet und nichts hervorgehoben, auch nicht nach vier Wochen. Sonst käme die Frist durch die Hintertür.
 - **Zwei Ausgänge an jeder wartenden Mail**, an der Zeile und in der geöffneten Mail:
 
 | Aktion | Symbol | Wirkung |
@@ -263,7 +268,7 @@ Stern, und „Nicht mehr erwarten“ schließt die Sache ab.
 - Im Abschnitt „Zu erledigen“ führt das **Alter** die Zeile unter dem Betreff an: „seit 12 Tagen · Jana Wolff ·
   Arbeit“.
 - Der Kopf des Abschnitts nennt das älteste: „Zu erledigen · 5 · älteste seit 23 Tagen“.
-- Wie in M4: keine Farbe, keine Meldung, keine Grenze.
+- Keine Farbe, auch kein Punkt (der gehört dem Warten, M4), keine Meldung, keine Grenze.
 - **Woraus sich das Alter ergibt:** aus dem Eingang der Mail. IMAP kennt keinen Zeitpunkt für das Setzen des
   Sterns. Ein lokal gemerkter Zeitpunkt wäre genauer, ginge aber zwischen den Geräten verloren und bräche den
   Grundsatz „Zustand auf dem Server“. Das Eingangsdatum ist auch die ehrlichere Zahl: So lange ist die Sache
@@ -314,12 +319,12 @@ endet sichtbar anders als die neunzehn davor.
 
 **Abgrenzung.** `docs/Bedienkonzept.md` §10 sagt: „Keine Punkte, Ranglisten oder Streaks. Maillet soll entlasten,
 nicht antreiben.“ Das bleibt. Dazu kommt der Satz: „Die Zahl der heute entschiedenen Mails ist Bestätigung, kein
-Ziel.“ Ohne deine Zustimmung dazu wird M7 nicht gebaut; M6 funktioniert auch ohne die Zahl.
+Ziel.“ So entschieden am 2026-12-13; der Satz kommt mit dem Bau ins Bedienkonzept.
 
 ## M8 Wortlaut der Meldungen
 
 **Regel (wie Tasqlet R10).** Eine Meldung nennt die Sache und bestätigt die Handlung. Den Ablageort nennt sie nur,
-wenn man ihn gerade selbst gewählt hat. Kein Wort aus der Technik. Betreffs werden auf etwa 32 Zeichen gekürzt.
+wenn man ihn gerade selbst gewählt hat. Kein Wort aus der Technik. Betreffs werden auf etwa 40 Zeichen gekürzt.
 
 | Anlass | heute (Desktop / Android) | künftig |
 |---|---|---|
@@ -334,7 +339,7 @@ wenn man ihn gerade selbst gewählt hat. Kein Wort aus der Technik. Betreffs wer
 
 Wo eine Mail liegt, zeigt weiterhin der Tooltip von „Erledigt“ und die Einstellung des Kontos.
 
-## M9 Brücke von Maillet nach Tasqlet (zu diskutieren)
+## M9 Brücke von Maillet nach Tasqlet
 
 **Die Frage.** Eine gemerkte Mail ist eine offene Aufgabe, die nicht in Tasqlet steht. Wer beide Apps nutzt, hat
 zwei Übersichten. Ist das ein Fall, den die Apps lösen sollen?
@@ -355,7 +360,7 @@ zwei Apps zu führen wäre doppelte Buchführung.
 Offen bei B: Der Rückweg (Maillet müsste eine archivierte Mail über `maillet://message/<id>` öffnen können, heute
 kennt es nur geladene Mails). Am Handy gibt es keinen Aufruf zwischen den Apps.
 
-**Meine Empfehlung:** Jetzt Variante A, also die Faustregel in beide Konzepte schreiben. Variante B später und nur
+**Entschieden:** Jetzt Variante A, die Faustregel steht im gemeinsamen Bedienkonzept (9.4). Variante B später und nur
 am Desktop, zusammen mit K7 des Kits.
 
 ## M10 Widerspruch: Zähler mit „Ziel 0“
@@ -392,8 +397,8 @@ aus diesem Review.
 | 1 | M1 Definition und Tray-Zahl, zusammen mit M2 Altbestand | Kern beider Apps; am Handy hängt M1 an M2 |
 | 2 | M3 Begriff und „Alles erledigen“ am Handy, M8 Wortlaut | Texte, klein |
 | 3 | M4 Alter und Nachhaken, M5 Alter unter Gemerkt | Oberfläche und Senden |
-| 4 | M6 Belohnung, M7 Spur | Oberfläche; M7 nach deiner Entscheidung |
-| offen | M9 | nach dem Gespräch |
+| 4 | M6 Belohnung, M7 Spur | Oberfläche |
+| später | M9, Variante B | mit K7 des Kits |
 
 Paket 1 zuerst: Ohne es stimmt das Versprechen „Alles entschieden.“ am Handy nicht, und die Belohnung aus Paket 4
 würde etwas feiern, das nicht wahr ist.
