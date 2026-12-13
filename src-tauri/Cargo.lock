@@ -2536,7 +2536,7 @@ dependencies = [
 
 [[package]]
 name = "maillet"
-version = "0.7.3"
+version = "0.7.4"
 dependencies = [
  "ammonia",
  "anyhow",
