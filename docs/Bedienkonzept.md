@@ -143,7 +143,7 @@ Alle Bearbeitung läuft über dieselben Aktionen. Sie sind überall gleich benan
 | `Strg+N` | **Neue Mail** | Beim Schreiben: `Esc` sichert den Entwurf und führt zurück, `Strg+Enter` löst die Hauptaktion aus. |
 | `Z` / `Strg+Z` | **Rückgängig** | Nimmt die letzte Aktion zurück, auch eine gesendete Mail, solange die Wartezeit läuft (Einstellungen → Actions). |
 
-Dazu: `Strg+1` bis `Strg+3` und `Strg+Tab` wechseln die Reiter, die Pfeiltasten bewegen den Fokus zwischen Karten, `Enter` öffnet, `Esc` schließt die oberste Ebene.
+Dazu: `Strg+1` bis `Strg+3` und `Strg+Tab` wechseln die Reiter, die Pfeiltasten bewegen den Fokus zwischen Karten, `Enter` öffnet, `Esc` schließt die oberste Ebene. Die Rücktaste drückt das sichtbare Zurück-Symbol (Mail-Ansicht, Ordner, Schreiben); ohne Symbol tut sie nichts, in Textfeldern löscht sie wie gewohnt.
 
 ### 5.2 Zwei Wege zu jeder Aktion
 

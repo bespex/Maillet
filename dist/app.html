@@ -912,7 +912,7 @@ function boxesView(d) {
     cards = own.filter(f => (f.parent || '') === path).map(card);
     if (here && here.selectable) cards.unshift(`<button class="fcard" data-act="boxOpen" data-acc="${esc(box.account_id)}" data-folder="${esc(here.path)}">${ic('folder', 'sm')}<span class="nm">${t('boxes.this')}</span></button>`);
   }
-  const crumb = !q && path ? (() => { const here = own.find(f => f.path === path); return `<div class="crumb"><button class="ib sm" data-act="boxUp" data-acc="${esc(box.account_id)}" title="${t('app.back')}">${ic('back', 'sm')}</button>${esc(here ? here.label : path)}</div>`; })() : '';
+  const crumb = !q && path ? (() => { const here = own.find(f => f.path === path); return `<div class="crumb"><button class="ib sm" data-act="boxUp" data-acc="${esc(box.account_id)}" title="${t('boxes.up')}">${ic('back', 'sm')}</button>${esc(here ? here.label : path)}</div>`; })() : '';
   const newCard = S.newFolder === box.account_id
     ? `<div class="fcard new">${ic('folder', 'sm')}<input id="fnew" placeholder="${t('boxes.new_ph')}" spellcheck="false" maxlength="80"></div>`
     : `<button class="fcard new" data-act="boxNew" data-acc="${esc(box.account_id)}">+ <span class="nm">${t('boxes.new')}</span></button>`;
@@ -2286,7 +2286,22 @@ let hoverId = null;
 document.addEventListener('mouseover', e => { const c = e.target.closest && e.target.closest('.mcard[data-id], .nrow[data-id]'); hoverId = c ? c.dataset.id : null; });
 const KEY_ACTIONS = { e: 'archive', k: 'keep', f: 'file', i: 'focus', u: 'read', n: 'noise', Delete: 'delete' };
 document.addEventListener('input', e => { if (e.target.id === 'fsearch') { S.boxQuery = e.target.value; render(); } });
+/* Das sichtbare Zurück-Symbol der obersten Ebene; die Rücktaste drückt es. Ohne Symbol tut sie nichts,
+   anders als Esc, das am Ende das Fenster ausblendet. */
+function backButton() {
+  if (document.querySelector('.float') || S.rule) return null;
+  if (C) return $('#compose [data-act="cpBack"]');
+  if (S.open) return $('#reader [data-act="close"]');
+  return Q ? null : $('#view [data-act="boxes"], #view [data-act="boxUp"]');
+}
 document.addEventListener('keydown', e => {
+  // Im Textfeld löscht die Rücktaste; gedrückt gehalten geht sie nur eine Ebene zurück.
+  if (e.key === 'Backspace' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && !(e.target.closest && e.target.closest('input,textarea,select,[contenteditable]'))) {
+    e.preventDefault();
+    const b = e.repeat ? null : backButton();
+    if (b) b.click();
+    return;
+  }
   if (e.target && e.target.id === 'fnew') {
     if (e.key === 'Escape') { e.preventDefault(); S.newFolder = null; render(); } else if (e.key === 'Enter') { e.preventDefault(); const v = e.target.value.trim(); if (v) createFolder(S.newFolder, v); }
     return;
