@@ -610,7 +610,8 @@ async function refresh() {
 
 function render() {
   const d = S.data || { accounts: [], mails: [], status: [] };
-  const total = d.accounts.reduce((a, x) => a + x.unread_total, 0);
+  // Gezählt wird nur, was „Im Blick“ auch zeigt: ohne Gemerktes und ohne Rauschen.
+  const total = blickUnread(d, 'all');
   const badge = $('#navBadge');
   badge.hidden = !total; badge.textContent = total > 99 ? '99+' : total;
   const kb = $('#keptBadge'), nKept = keptCount();
@@ -630,7 +631,7 @@ function render() {
   // Ein Eingabefeld der Ansicht (neuer Ordner, Ordnersuche) behält Text, Fokus und Cursor.
   const typing = document.activeElement && document.activeElement.closest('#view input[id]');
   const typed = typing && { id: typing.id, value: typing.value, at: typing.selectionStart, end: typing.selectionEnd };
-  $('#view').innerHTML = S.accounts && !S.accounts.length ? onboarding() : S.view === 'kept' ? keptView(d) : S.view === 'boxes' ? boxesView(d) : S.view === 'inbox' ? inboxView(d) : home(d, total);
+  $('#view').innerHTML = S.accounts && !S.accounts.length ? onboarding() : S.view === 'kept' ? keptView(d) : S.view === 'boxes' ? boxesView(d) : S.view === 'inbox' ? inboxView(d) : home(d);
   tickCodes();
   $('#brand').setAttribute('aria-expanded', !!Q);
   renderHits();
@@ -662,9 +663,9 @@ const mailKey = m => m.message_id || m.id;
 const getFocusKey = () => { try { return localStorage.getItem(FOCUS_KEY); } catch (e) { return null; } };
 const setFocusKey = k => { try { localStorage.setItem(FOCUS_KEY, k); } catch (e) { /* ohne Speicher gilt die Ankunft */ } };
 const byDate = dir => (a, b) => dir * ((a.date || 0) - (b.date || 0));
-function blickLists(d) {
+function blickLists(d, acc = S.filter) {
   const keptIds = new Set((d.kept || []).map(m => m.id));
-  const listed = d.mails.filter(m => (S.filter === 'all' || m.account_id === S.filter) && !keptIds.has(m.id) && !m.flagged);
+  const listed = d.mails.filter(m => (acc === 'all' || m.account_id === acc) && !keptIds.has(m.id) && !m.flagged);
   // Was man selbst in den Fokus nimmt, steht dort, auch wenn es als Rauschen gilt.
   const want = getFocusKey(), quiet = m => m.bulk && mailKey(m) !== want && !answerTo(m);
   const people = listed.filter(m => !quiet(m)).sort(byDate(1)), noise = listed.filter(quiet).sort(byDate(-1));
@@ -674,30 +675,32 @@ function blickLists(d) {
   people.splice(0, people.length, ...first, ...answers, ...people.filter(m => !answerTo(m)));
   return { people, noise };
 }
-function home(d, total) {
+const blickUnread = (d, acc) => blickLists(d, acc).people.filter(m => !m.seen).length;
+function home(d) {
   const multi = d.accounts.length > 1;
   const { people, noise } = blickLists(d);
   const [focus, ...rest] = people;
-  const inInbox = d.accounts.reduce((a, x) => a + (x.inbox_total || 0), 0);
-  const shown = d.accounts.reduce((a, x) => a + (S.filter === 'all' || x.account_id === S.filter ? (x.inbox_total || 0) : 0), 0);
-  const listed = people.length + noise.length;
-  const summary = S.loading || (!d.accounts.length && d.status.some(s => s.state === 'connecting'))
-    ? t('home.checking')
-    : inInbox ? `${inInbox > 1 ? t('home.summary', { n: inInbox }) : t('home.summary_one')}${noise.length ? t('home.of_noise', { n: noise.length }) : ''}${total ? t('home.of_unread', { n: total }) : ''}.` : t('home.none');
-  const achips = multi ? `<div class="chips"><button class="chip ${S.filter === 'all' ? 'on' : ''}" data-act="filter" data-f="all">${t('home.all_accounts')}</button>${d.accounts.map(a => `<button class="chip ${S.filter === a.account_id ? 'on' : ''}" data-act="filter" data-f="${esc(a.account_id)}">${esc(a.account)}${a.unread_total ? ` <span class="faint">${a.unread_total}</span>` : ''}</button>`).join('')}</div>` : '';
+  const mine = x => S.filter === 'all' || x.account_id === S.filter;
+  const inInbox = d.accounts.filter(mine).reduce((a, x) => a + (x.inbox_total || 0), 0);
+  // Geladen sind die neuesten Mails und die gemerkten; was darüber hinaus im Eingang liegt, ist älter.
+  const kept = (d.kept || []).filter(mine), older = inInbox - new Set([...d.mails.filter(mine), ...kept].map(m => m.id)).size;
+  const checking = S.loading || (!d.accounts.length && d.status.some(s => s.state === 'connecting'));
+  const olderText = older > 0 ? t(older > 1 ? 'home.older' : 'home.older_one', { n: older }) : '';
+  const achips = multi ? `<div class="chips"><button class="chip ${S.filter === 'all' ? 'on' : ''}" data-act="filter" data-f="all">${t('home.all_accounts')}</button>${d.accounts.map(a => `<button class="chip ${S.filter === a.account_id ? 'on' : ''}" data-act="filter" data-f="${esc(a.account_id)}">${esc(a.account)}${(n => n ? ` <span class="faint">${n}</span>` : '')(blickUnread(d, a.account_id))}</button>`).join('')}</div>` : '';
   const quiet = !focus && !S.codes.length;
   const noiseHead = `<div class="zone noise-head ${S.noiseOpen ? 'open' : ''}" data-act="noiseToggle" role="button" tabindex="0" aria-expanded="${S.noiseOpen}"><span class="twist">▸</span>${ic('mute', 'sm')}${t('home.noise')}<span class="faint">${noise.length}</span><span class="grow"></span>${S.noiseOpen ? `<button class="link" data-act="archiveNoise" title="${t('home.noise_all_tip')}">${t('home.noise_all')}</button>` : ''}</div>`;
   return `${achips}
     <div class="cards"><div id="codes"></div></div>
     ${focus ? `<div class="focus-wrap">${focusCard(focus)}</div>` : ''}
     ${rest.length ? `<div class="zone">${t('home.then')}<span class="grow"></span><span class="faint">${rest.length}</span>${densitySwitch()}</div><div class="nlist">${rest.map(thenRow).join('')}</div>` : ''}
-    ${quiet ? (S.loading ? skeleton() : greetEmpty(t('home.empty'), summary)) : ''}
+    ${quiet ? (S.loading ? skeleton() : greetEmpty(checking ? t('home.checking') : olderText || t(inInbox ? 'home.empty' : 'home.none'),
+    kept.length ? `<button class="link" data-act="kept">${t(kept.length > 1 ? 'home.kept' : 'home.kept_one', { n: kept.length })}</button>` : '')) : ''}
     ${noise.length ? `${noiseHead}${S.noiseOpen ? `<div class="nlist">${noise.map(noiseRow).join('')}</div>` : ''}` : ''}
-    ${shown > listed ? `<div class="more">${t('home.more', { shown: listed, total: shown })}</div>` : ''}
+    ${olderText && !quiet ? `<div class="more">${olderText}</div>` : ''}
     `;
 }
-// Leerzustand der Übersicht: die Begrüßung, die früher oben stand, mit dem Stand des Eingangs.
-const greetEmpty = (text, summary) => `<div class="empty"><div class="big">🌿</div><b>${greet()}.</b><p>${esc(text)}</p><p class="faint">${summary}</p></div>`;
+// Leerzustand der Übersicht: Begrüßung, Stand und (als Link) was noch unter Gemerkt liegt.
+const greetEmpty = (text, note) => `<div class="empty"><div class="big">🌿</div><b>${greet()}.</b><p>${esc(text)}</p>${note ? `<p>${note}</p>` : ''}</div>`;
 // Die große Karte: mit der Marke „IM FOKUS“ und beschrifteten Knöpfen.
 function focusCard(m) {
   const codes = (m.findings || []).filter(f => f.feature === 'otp');
