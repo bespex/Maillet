@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -46,7 +47,7 @@ import java.time.format.DateTimeFormatter
  */
 @Composable
 fun EmptyInbox(m: Moment?, animate: Boolean, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(top = 56.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         if (m != null) Stamp(m.icon, animate)
         val text = m?.text() ?: listOf(stringResource(R.string.all_decided))
         Text(text[0], fontWeight = FontWeight.Light, fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.3).sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 26.dp))

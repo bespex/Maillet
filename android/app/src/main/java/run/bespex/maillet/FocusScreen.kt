@@ -2,7 +2,11 @@ package run.bespex.maillet
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,13 +70,19 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
     LaunchedEffect(moment) { if (moment) impulse() }
 
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = model::refresh, modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+        val screen = maxHeight
+        var headHeight by remember { mutableStateOf(0.dp) }
+        val density = androidx.compose.ui.platform.LocalDensity.current
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+            Box(Modifier.onSizeChanged { headHeight = with(density) { it.height.toDp() } }) {
             Header(stringResource(R.string.nav_focus), null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (news.isNotEmpty()) Rolling(news.size) { n -> Text(pluralStringResource(R.plurals.n_open, n, n), color = mq.muted, fontSize = 13.sp) }
                     if (news.isNotEmpty() && decided > 0) Text(" · ", color = mq.muted, fontSize = 13.sp)
                     if (decided > 0) Text(stringResource(R.string.decided_today, decided), color = mq.muted, fontSize = 13.sp)
                 }
+            }
             }
             if (accounts.isEmpty()) {
                 Column(Modifier.padding(top = 40.dp)) {
@@ -85,7 +95,8 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
                 val label = accounts.firstOrNull { it.id == id }?.label ?: id
                 Notice("$label: $msg")
             }
-            if (empty) EmptyInbox(remember { EmptyMoments.pick(ctx, model.prefs) }, animate = moment && !reduced)
+            // Centred on the screen below the head, also vertically.
+            if (empty) EmptyInbox(remember { EmptyMoments.pick(ctx, model.prefs) }, animate = moment && !reduced, modifier = Modifier.heightIn(min = (screen - headHeight - 24.dp).coerceAtLeast(0.dp)))
             news.firstOrNull()?.let { h ->
                 key(h.key) {
                     // Right brings it forward: done. Left puts it away: keep.
@@ -114,6 +125,7 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
                 Fold(stringResource(R.string.label_old, state.old), oldOpen) { model.setOldOpen(!oldOpen) }
                 if (oldOpen) MailList(model, v.old, onOpen) { rowSwipes(model, it) }
             }
+        }
         }
     }
 }

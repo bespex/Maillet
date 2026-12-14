@@ -80,10 +80,12 @@ object EmptyMoments {
         }
     }
 
-    /** One of today's moments; a saying returns only when the others of the day have had their turn. */
+    /** One of today's moments, fixed for the day; a saying returns only when the others of the day have had their turn. */
     fun pick(c: Context, prefs: Prefs, day: LocalDate = LocalDate.now()): Moment? {
         val pool = list(c)?.on(day).orEmpty()
         if (pool.isEmpty()) return null
+        val kept = prefs.momentToday?.split(' ', limit = 2)
+        if (kept?.getOrNull(0) == day.toString()) pool.firstOrNull { it.id == kept[1] }?.let { return it }
         var seen = prefs.momentsSeen
         var left = pool.filter { it.id !in seen }
         if (left.isEmpty()) {
@@ -91,7 +93,10 @@ object EmptyMoments {
             seen = seen - pool.map { it.id }.toSet()
             left = pool.filter { it.id != last }.ifEmpty { pool }
         }
-        return left.random().also { prefs.momentsSeen = (seen + it.id).takeLast(400) }
+        return left.random().also {
+            prefs.momentsSeen = (seen + it.id).takeLast(400)
+            prefs.momentToday = "$day ${it.id}"
+        }
     }
 
     private fun cacheFile(c: Context) = File(c.cacheDir, "empty-moments.json")

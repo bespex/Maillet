@@ -34,6 +34,11 @@ class Prefs(context: Context) {
         get() = p.getString("momentsSeen", null)?.split(' ')?.filter { it.isNotEmpty() }.orEmpty()
         set(v) = p.edit().putString("momentsSeen", v.joinToString(" ")).apply()
 
+    /** The saying chosen for the empty inbox, as `<day> <id>`; it stays for that day. */
+    var momentToday: String?
+        get() = p.getString("momentToday", null)
+        set(v) = p.edit().putString("momentToday", v).apply()
+
     /** The mail taken into focus (`Item.key`); lives on this phone only and may be lost without harm (A30). */
     var focusKey: String?
         get() = p.getString("focusKey", null)

@@ -27,7 +27,7 @@ Allgemeine Sprüche haben weder Ort noch Wissen. Die App spricht hier selbst, al
 2. **Kernzeit** (`mix`): 10. Januar bis 10. Februar und 10. Juli bis 10. August, gemischt mit den allgemeinen. In beiden Fenstern ist irgendwo Hochsommer und irgendwo tiefster Winter.
 3. **Sonst:** die allgemeinen Sprüche.
 
-Es zählt nur das Datum des Geräts; eine Region wird nicht ermittelt. Ein Spruch kommt erst wieder, wenn die anderen des Tages dran waren (das merkt sich das Gerät), und bleibt stehen, solange der Eingang leer ist.
+Es zählt nur das Datum des Geräts; eine Region wird nicht ermittelt. Ein Spruch kommt erst wieder, wenn die anderen des Tages dran waren (das merkt sich das Gerät), und bleibt für den ganzen Tag derselbe, auch beim Wechsel zwischen den Seiten und nach einem Neustart; ein neuer Tag zieht neu.
 
 ## Daten
 
