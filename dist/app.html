@@ -109,7 +109,7 @@ main{display:flex;flex-direction:column;min-width:0;flex:1;min-height:0}
 .brand{flex:none;display:grid;place-items:center;padding:0 4px;border-radius:var(--sx-radius-l)}
 .brand:hover{background:var(--sx-hover)}
 /* Die Zeichnung hat ihren Strich unter dem Namen: so steht der Name auf der Höhe des Umschalters. */
-.brand svg{display:block;height:32px;width:auto;aspect-ratio:388/112;transform:translateY(2px)}
+.brand svg{display:block;height:32px;width:auto;aspect-ratio:372/112;transform:translateY(2px)}
 .brand .name{fill:var(--sx-ink)}
 .brand .mark{fill:none;stroke:var(--sx-accent);stroke-width:6.5;stroke-linecap:round}
 .tabs{display:flex;gap:2px;padding:3px;min-width:0;background:var(--sx-field);border:1px solid var(--sx-line);border-radius:calc(var(--sx-radius-l) + 3px)}
@@ -490,10 +490,10 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
   <header class="top sx-chrome">
     <div class="side" data-tauri-drag-region>
       <button class="brand" id="brand" data-act="search" aria-expanded="false">
-        <!-- ../kit/docs/bedienkonzept/logo/maillet.svg: der Name in der Textfarbe, Lupe und Strich im Akzent -->
-        <svg viewBox="0 0 388 112" aria-hidden="true">
-          <g class="mark"><circle cx="328.8" cy="45" r="23"/><path d="M345.1 61.3L362.1 78.3"/><path d="M183.9 80H290.5"/></g>
-          <path class="name" d="M31.07 64 17.91 28.94H17.69Q17.86 30.68 17.97 33.62Q18.08 36.56 18.08 39.75V64H13.43V24.02H20.88L33.2 56.78H33.42L45.97 24.02H53.36V64H48.38V39.42Q48.38 36.5 48.52 33.65Q48.66 30.79 48.77 29H48.54L35.22 64ZM98.31 64 93.5 51.62H77.65L72.89 64H67.79L83.42 23.85H87.95L103.52 64ZM87.5 35.05Q87.34 34.6 86.94 33.42Q86.55 32.25 86.19 30.99Q85.82 29.73 85.6 29.06Q85.21 30.79 84.7 32.44Q84.2 34.1 83.86 35.05L79.33 47.14H91.98ZM129.26 64H114.82V61.09L119.52 60.02V28.05L114.82 26.93V24.02H129.26V26.93L124.56 28.05V60.02L129.26 61.09ZM145.99 64V24.02H151.03V59.52H168.5V64ZM184.34 64V24.02H189.38V59.52H206.85V64ZM245.02 64H222.68V24.02H245.02V28.44H227.72V40.93H244.02V45.3H227.72V59.58H245.02ZM275.47 64H270.43V28.44H257.94V24.02H287.9V28.44H275.47Z"/>
+        <!-- ../kit/docs/bedienkonzept/logo/maillet.svg: der Name in der Textfarbe, Lupe vor dem Namen und Strich unter MAIL im Akzent -->
+        <svg viewBox="0 0 372 112" aria-hidden="true">
+          <g class="mark"><circle cx="34" cy="45" r="23"/><path d="M50.3 61.3L66 77"/><path d="M84.7 80H233.2"/></g>
+          <path class="name" transform="translate(68 0)" d="M31.07 64 17.91 28.94H17.69Q17.86 30.68 17.97 33.62Q18.08 36.56 18.08 39.75V64H13.43V24.02H20.88L33.2 56.78H33.42L45.97 24.02H53.36V64H48.38V39.42Q48.38 36.5 48.52 33.65Q48.66 30.79 48.77 29H48.54L35.22 64ZM98.31 64 93.5 51.62H77.65L72.89 64H67.79L83.42 23.85H87.95L103.52 64ZM87.5 35.05Q87.34 34.6 86.94 33.42Q86.55 32.25 86.19 30.99Q85.82 29.73 85.6 29.06Q85.21 30.79 84.7 32.44Q84.2 34.1 83.86 35.05L79.33 47.14H91.98ZM129.26 64H114.82V61.09L119.52 60.02V28.05L114.82 26.93V24.02H129.26V26.93L124.56 28.05V60.02L129.26 61.09ZM145.99 64V24.02H151.03V59.52H168.5V64ZM184.34 64V24.02H189.38V59.52H206.85V64ZM245.02 64H222.68V24.02H245.02V28.44H227.72V40.93H244.02V45.3H227.72V59.58H245.02ZM275.47 64H270.43V28.44H257.94V24.02H287.9V28.44H275.47Z"/>
         </svg>
       </button>
     </div>
