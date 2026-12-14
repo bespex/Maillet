@@ -31,7 +31,7 @@ Es zählt nur das Datum des Geräts; eine Region wird nicht ermittelt. Ein Spruc
 
 ## Daten
 
-Datensatz `empty-moments/v1/moments.json` für das Repository `Data`, gelesen wie Mail-Dienste und Ordnerrollen (A26). Die neueste gültige von drei Fassungen gilt: frisch geladen, zuletzt geladen, mitgeliefert. Schlägt das Laden fehl oder ist die Datei kaputt, ändert sich nichts; ist gar keine lesbar, steht nur „Alles entschieden.“ da.
+Datensatz `empty-moments/v1/moments.json` im Repository `Data` (Pflege: dortiges `empty-moments/README.md`), gelesen wie Mail-Dienste und Ordnerrollen (A26). Die neueste gültige von drei Fassungen gilt: frisch geladen, zuletzt geladen, mitgeliefert. Schlägt das Laden fehl oder ist die Datei kaputt, ändert sich nichts; ist gar keine lesbar, steht nur „Alles entschieden.“ da.
 
 - `icons`: Motive als SVG-Pfade im 24er-Raster, ein neues Motiv braucht also kein Release.
 - `always`: allgemeine Sprüche.

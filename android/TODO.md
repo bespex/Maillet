@@ -9,9 +9,6 @@
 
 ## Aufgaben
 
-- [ ] T33 Sprüche des leeren Eingangs im Repository `Data` veröffentlichen
-  - Warum: Beide Apps fragen dort schon nach neueren Sprüchen, finden aber noch nichts und zeigen die mitgelieferten (A42). Erst danach lassen sie sich ohne Release ändern.
-  - Fertig, wenn: `empty-moments/v1/` mit Schema, Prüfregeln und README auf `main` liegt und eine Änderung dort in der App ankommt.
 - [ ] T34 Weitere Sprüche für den leeren Eingang
   - Warum: Acht Entwürfe sind ohne belegte Quelle zurückgehalten (unter anderem Osterkrimis in Oslo, Riesenomelett in Bessières, Rollschuhmesse in Caracas); es fehlen Thanksgiving, Nikolaus, Maibaum, Oktoberfest. Bewegliche Feste sind bis 2030 gepflegt.
   - Siehe: docs/LEERER-EINGANG.md

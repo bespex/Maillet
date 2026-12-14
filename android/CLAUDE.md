@@ -31,7 +31,7 @@ Stand (2026-12-14): Das gemeinsame Bedienkonzept ist umgesetzt (A30, A31; Im Bli
 - Der Release-Schlüssel liegt lokal in `~/.config/maillet-dev/` (`release.jks`, `release.env`), im Repository als
   Secrets `MAILLET_KEYSTORE_B64`, `MAILLET_KEYSTORE_PASSWORD`, `MAILLET_KEY_ALIAS`, `MAILLET_KEY_PASSWORD`. Nie ausgeben,
   nie ins Repository. Lokal bauen: `set -a; . ~/.config/maillet-dev/release.env; set +a; ./gradlew assembleRelease`.
-- Die mitgelieferte Anbieterliste `app/src/main/assets/mail-providers.json` vor dem Release aus `../Data/mail-providers/v1/` erneuern, ebenso `empty-moments.json` aus `../Data/empty-moments/v1/`, sobald der Datensatz dort liegt.
+- Die mitgelieferte Anbieterliste `app/src/main/assets/mail-providers.json` vor dem Release aus `../Data/mail-providers/v1/` erneuern, ebenso `empty-moments.json` aus `../Data/empty-moments/v1/`.
 - Die Release-APK hat eine andere Signatur als die Debug-APK: Auf einem Handy mit Debug-Stand erst deinstallieren (löscht Konten).
 
 ## Sprache
