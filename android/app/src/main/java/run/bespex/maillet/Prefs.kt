@@ -29,6 +29,11 @@ class Prefs(context: Context) {
     fun decidedToday(): Int = if (p.getString("decidedDay", null) == java.time.LocalDate.now().toString()) p.getInt("decidedCount", 0) else 0
     fun bumpDecided(delta: Int) = p.edit().putString("decidedDay", java.time.LocalDate.now().toString()).putInt("decidedCount", (decidedToday() + delta).coerceAtLeast(0)).apply()
 
+    /** The sayings of the empty inbox already shown on this phone, oldest first. */
+    var momentsSeen: List<String>
+        get() = p.getString("momentsSeen", null)?.split(' ')?.filter { it.isNotEmpty() }.orEmpty()
+        set(v) = p.edit().putString("momentsSeen", v.joinToString(" ")).apply()
+
     /** The mail taken into focus (`Item.key`); lives on this phone only and may be lost without harm (A30). */
     var focusKey: String?
         get() = p.getString("focusKey", null)

@@ -1,6 +1,6 @@
 # TODO
 
-<!-- Nächste Kennungen: T32, I2. -->
+<!-- Nächste Kennungen: T35, I4. -->
 
 ## Offene Punkte
 <!-- Fragestellungen, offene Entscheidungen, notwendige Abklärungen -->
@@ -8,6 +8,13 @@
   - Warum: E6 meldet im Takt oder sofort; offen sind Ruhezeiten (nachts keine Meldung) und der Dienst, der nach einem Neustart erst mit dem nächsten Öffnen der App wieder läuft (Android erlaubt den Start dieser Dienstart beim Hochfahren nicht).
 
 ## Aufgaben
+
+- [ ] T33 Sprüche des leeren Eingangs im Repository `Data` veröffentlichen
+  - Warum: Beide Apps fragen dort schon nach neueren Sprüchen, finden aber noch nichts und zeigen die mitgelieferten (A42). Erst danach lassen sie sich ohne Release ändern.
+  - Fertig, wenn: `empty-moments/v1/` mit Schema, Prüfregeln und README auf `main` liegt und eine Änderung dort in der App ankommt.
+- [ ] T34 Weitere Sprüche für den leeren Eingang
+  - Warum: Acht Entwürfe sind ohne belegte Quelle zurückgehalten (unter anderem Osterkrimis in Oslo, Riesenomelett in Bessières, Rollschuhmesse in Caracas); es fehlen Thanksgiving, Nikolaus, Maibaum, Oktoberfest. Bewegliche Feste sind bis 2030 gepflegt.
+  - Siehe: docs/LEERER-EINGANG.md
 
 - [ ] T24 Postausgang-Streifen in „Postfächer“
   - Warum: Das Bedienkonzept (A30) zeigt den Postausgang als Streifen nur bei Inhalt; die App hat noch keinen Postausgang (siehe T14).

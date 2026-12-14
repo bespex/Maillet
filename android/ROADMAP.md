@@ -75,5 +75,6 @@ Voraussetzung: Maillet Desktop P10 bis P12, je Aufgabe die entsprechende Etappe
 - [x] T29 „Nebenbei“ mit „Alles erledigen“, Wortlaut der Meldungen
 - [x] T30 Warten und Gemerktes mit Alter, Nachhaken
 - [x] T31 Leerer Eingang als großer Moment, „Heute entschieden“
+- [x] T32 Gemeinsamer leerer Abschluss und Desktop-Leser angleichen
 
 Prüfung: Dieselben Konten zeigen an Handy und Desktop dieselben Mails in „Im Blick“; Wörter und Meldungen sind gleich.

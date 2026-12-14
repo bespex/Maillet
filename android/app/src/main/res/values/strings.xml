@@ -174,7 +174,6 @@
     <string name="act_chase">Nudge</string>
     <string name="act_stop_waiting">Stop expecting</string>
     <string name="decided_today">%1$d decided today</string>
-    <string name="inbox_empty">The inbox is empty.</string>
     <string name="no_recipient">No recipient</string>
     <string name="density_compact">Compact: one line</string>
     <string name="density_normal">Normal: two lines</string>

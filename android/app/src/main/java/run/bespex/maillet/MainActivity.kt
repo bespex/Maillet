@@ -65,8 +65,8 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         model.refresh()
         Background.apply(this, model.prefs)
-        // The folder names come from the shared data; a newer copy is fetched in the background.
-        Thread { FolderRolesData.refresh(applicationContext) }.start()
+        // The folder names and the sayings of the empty inbox come from the shared data; a newer copy is fetched in the background.
+        Thread { FolderRolesData.refresh(applicationContext); EmptyMoments.refresh(applicationContext) }.start()
     }
 }
 

@@ -85,7 +85,7 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
                 val label = accounts.firstOrNull { it.id == id }?.label ?: id
                 Notice("$label: $msg")
             }
-            if (empty) AllDecided(decided, animate = moment && !reduced)
+            if (empty) EmptyInbox(remember { EmptyMoments.pick(ctx, model.prefs) }, animate = moment && !reduced)
             news.firstOrNull()?.let { h ->
                 key(h.key) {
                     // Right brings it forward: done. Left puts it away: keep.
@@ -130,24 +130,6 @@ private fun Fold(label: String, open: Boolean, onClick: () -> Unit) {
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f),
         )
         Ic("chev", mq.muted, 18.dp, Modifier.padding(end = 2.dp).rotate(if (open) 180f else 0f))
-    }
-}
-
-/**
- * The empty inbox, the big moment (M6, M7): a ring and a tick drawn in 400 ms, "Alles entschieden." in the serif and, quietly, how many
- * were decided today. With nothing decided today the inbox was simply empty. No sound, no confetti. [animate] false: at rest.
- */
-@Composable
-private fun AllDecided(decided: Int, animate: Boolean) {
-    val progress = remember { androidx.compose.animation.core.Animatable(if (animate) 0f else 1f) }
-    LaunchedEffect(Unit) { if (animate) progress.animateTo(1f, androidx.compose.animation.core.tween(400)) }
-    Column(Modifier.fillMaxWidth().padding(top = 48.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        BigCheck(progress.value)
-        Text(
-            stringResource(if (decided > 0) R.string.all_decided else R.string.inbox_empty), fontFamily = MailFont, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            fontSize = 30.sp, modifier = Modifier.padding(top = 20.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        if (decided > 0) Text(stringResource(R.string.decided_today, decided), color = mq.muted, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 

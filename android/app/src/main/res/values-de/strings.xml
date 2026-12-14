@@ -174,7 +174,6 @@
     <string name="act_chase">Nachhaken</string>
     <string name="act_stop_waiting">Nicht mehr erwarten</string>
     <string name="decided_today">heute %1$d entschieden</string>
-    <string name="inbox_empty">Der Eingang ist leer.</string>
     <string name="no_recipient">Ohne Empfänger</string>
     <string name="density_compact">Kompakt: eine Zeile</string>
     <string name="density_normal">Normal: zwei Zeilen</string>

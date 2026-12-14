@@ -29,3 +29,5 @@ repository.
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+The motifs of the empty inbox are icons from [Lucide](https://lucide.dev), ISC License, see [docs/licenses/lucide.txt](docs/licenses/lucide.txt).
