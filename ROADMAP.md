@@ -148,6 +148,7 @@ Voraussetzung: P10, P11, T19 (P8)
 - [x] T29 Nachhaken und „Nicht mehr erwarten“
 - [x] T30 Leerer Eingang als großer Moment
 - [x] T31 „Heute entschieden“
+- [x] T32 Gemeinsamer leerer Abschluss und Android-Leserangleichung
 
 Prüfung: Eine wartende Mail nachhaken und abschließen; den Eingang mit zwanzig Mails bis „Alles entschieden.“ durcharbeiten.
 

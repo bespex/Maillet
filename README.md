@@ -138,3 +138,5 @@ See [DEVELOPMENT.md](DEVELOPMENT.md): building from source, tests, releases, arc
 
 MIT – see [LICENSE](LICENSE). © 2026 Bert Speckels. Maillet started as a fork of
 [OTP Scout](https://github.com/Skrrytch/OTP-Scout).
+
+The motifs of the empty inbox are icons from [Lucide](https://lucide.dev), ISC License, see [docs/licenses/lucide.txt](docs/licenses/lucide.txt).

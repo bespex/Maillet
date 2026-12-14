@@ -783,6 +783,12 @@ fn list_providers() -> Vec<crate::mail::providers::Provider> {
     crate::mail::providers::current().providers.clone()
 }
 
+/// What may stand in the empty inbox on a day (`YYYY-MM-DD`, the local date of the window).
+#[tauri::command]
+fn empty_moments(day: String) -> Result<Vec<crate::mail::moments::Shown>, String> {
+    crate::mail::moments::current().on(&day, &crate::base::i18n::language()).map_err(|e| e.to_string())
+}
+
 /// A Microsoft sign-in in progress: client ID, tenant and the device code.
 static GRAPH_LOGIN: std::sync::LazyLock<tokio::sync::Mutex<Option<(String, String, crate::mail::graph::DeviceCode)>>> = std::sync::LazyLock::new(Default::default);
 
@@ -1255,7 +1261,7 @@ pub fn run() {
         .manage(attachments::AttachmentCache::default())
         .invoke_handler(tauri::generate_handler![
             list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, report_blick, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
-            get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, find_provider, list_providers, restart_imap,
+            get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, find_provider, list_providers, empty_moments, restart_imap,
             tidy::old_scan, tidy::old_archive, tidy::old_restore, tidy::old_choose, tidy::tidy_old_inbox, compose::send_mail, compose::cancel_send, compose::start_answer, compose::save_draft, compose::read_draft, compose::discard_draft, compose::list_outgoing, compose::set_expected, compose::set_send_wait,
             get_status, get_log, clear_log,
             get_rules, save_rule, delete_rule, move_rule, export_rules, preview_import, apply_import, test_rule, suggest_code_rule, test_rule_on_mail,
@@ -1288,6 +1294,7 @@ pub fn run() {
             async_runtime::spawn(api::restart(handle.clone()));
             async_runtime::spawn(roles::refresh());
             async_runtime::spawn(crate::mail::providers::refresh());
+            async_runtime::spawn(crate::mail::moments::refresh());
             async_runtime::spawn(async move {
                 let tray = tray::spawn(handle.clone()).await;
                 if tray.is_none() {

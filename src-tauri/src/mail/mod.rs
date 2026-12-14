@@ -4,6 +4,7 @@ pub mod classify;
 pub mod graph;
 pub mod imap;
 pub mod model;
+pub mod moments;
 pub mod parse;
 pub mod providers;
 pub mod roles;

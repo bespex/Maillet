@@ -15,3 +15,4 @@ local="${1:-}"
 mkdir -p "$root/src-tauri/data"
 get folder-roles/v1/roles.json folder-roles-v1.json
 get mail-providers/v1/providers.json mail-providers-v1.json
+get empty-moments/v1/moments.json empty-moments-v1.json

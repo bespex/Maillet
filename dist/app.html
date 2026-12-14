@@ -225,6 +225,7 @@ h1{font-size:20px;margin:0;letter-spacing:-.02em}
 .float{position:fixed;z-index:60;background:var(--sx-surface);border:1px solid var(--sx-line);border-radius:var(--sx-radius-l);box-shadow:var(--shadow-lg);padding:6px;animation:pop .12s ease}
 .picker{width:240px}
 .menu{min-width:200px}
+.pk-sep{height:1px;background:var(--sx-line);margin:5px 8px}
 /* Regel-Fenster: schwebt über der geöffneten Mail, ohne sie zu sperren. */
 #rulePane{position:absolute;right:12px;bottom:calc(var(--sth) + 12px);width:min(340px,calc(100% - 24px));max-height:calc(100% - var(--toph) - var(--sth) - 24px);overflow:auto;background:var(--sx-surface);border:1px solid var(--sx-line);border-radius:var(--sx-radius-l);box-shadow:var(--shadow-lg);z-index:25;font-size:13px;animation:pop .15s ease}
 #rulePane[hidden]{display:none}
@@ -340,6 +341,16 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .rd-top{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--sx-line)}
 .rd-top .grow{flex:1}
 .rd-scroll{flex:1;overflow:auto;padding:16px 16px 40px;user-select:text}
+.rd-toolbar{display:flex;align-items:center;justify-content:space-around;gap:4px;padding:7px 10px;border-top:1px solid var(--sx-line);background:var(--sx-surface);flex:none}
+.rd-toolbar .ab{flex:1;justify-content:center;min-width:0;padding:9px 5px}
+.rd-toolbar .ab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-toolbar .grow{display:none}
+.rd-att{margin:0 0 14px;border:1px solid var(--sx-line);border-radius:var(--sx-radius-l);overflow:hidden}
+.rd-att-toggle{width:100%;display:flex;align-items:center;gap:9px;padding:10px 12px;text-align:left;background:var(--sx-raised);font-size:12.5px}
+.rd-att-toggle b{font-weight:650;color:var(--sx-ink)}
+.rd-att-toggle .muted{margin-left:auto}
+.rd-att-list{padding:8px;display:flex;flex-wrap:wrap;gap:7px}
+.rd-att-list[hidden]{display:none}
 .rd-inner{max-width:780px;margin:0 auto}
 .rd-head{display:flex;gap:12px;align-items:center}
 .rd-head .grow{flex:1;min-width:0}
@@ -471,13 +482,30 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 @keyframes flyl{to{transform:translateX(-70%);opacity:0}}
 .tab .n.tick{animation:roll .2s ease}
 @keyframes roll{from{transform:translateY(-70%);opacity:0}to{transform:none;opacity:1}}
-.empty.done .serif{font:600 26px/1.3 Georgia,"Noto Serif",serif;color:var(--sx-ink);margin:10px 0 4px}
+.empty.done{padding-top:44px}
+.empty.done p{margin:14px 0 0}
+.empty.done .head{font-size:24px;line-height:30px;font-weight:300;letter-spacing:-.3px;color:var(--sx-ink);margin-top:24px}
+.empty.done .line{font-size:16px;line-height:22px;color:var(--sx-ink);margin-top:4px}
+.empty.done .place{font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--sx-accent-ink);margin-top:20px}
+.empty.done .fact{font-size:13.5px;line-height:19px;max-width:22rem;margin:5px auto 0}
+/* Der leere Eingang als Briefmarke mit dem Poststempel von heute */
+.stamp{position:relative;display:block;width:140px;height:160px;margin:0 auto;transform:rotate(-2deg);filter:drop-shadow(0 3px 5px var(--sx-shadow))}
+.stamp svg{position:absolute;overflow:visible}
+.stamp .sheet{inset:0;width:140px;height:160px}
+.stamp .sheet path{fill:var(--sx-surface)} .stamp .sheet rect{fill:var(--sx-accent-soft)}
+.stamp .motif{left:30px;top:40px;width:80px;height:80px;fill:none;stroke:var(--sx-accent-ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.stamp .mark{left:78px;top:-26px;width:120px;height:80px;color:var(--sx-ink);opacity:.5}
+.stamp .mark :is(circle,path){fill:none;stroke:currentColor;stroke-width:1.4}
+.stamp .mark text{fill:currentColor;font-size:10px;font-weight:600;text-anchor:middle}
+.stamp.fresh{animation:pop .3s ease}
+.stamp.fresh .mark{transform-origin:34px 40px;animation:mark .22s .35s ease-in backwards}
+@keyframes mark{from{opacity:0;transform:scale(1.7)}}
 .big-check{width:72px;height:72px;color:var(--sx-accent-ink)}
 .big-check circle{fill:none;stroke:currentColor;stroke-width:2;opacity:.25}
 .big-check path{fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:50;stroke-dashoffset:0}
 .big-check.draw path{stroke-dashoffset:50;animation:drawcheck .4s .05s ease-out forwards}
 @keyframes drawcheck{to{stroke-dashoffset:0}}
-@media (prefers-reduced-motion:reduce){.fly{display:none}.tab .n.tick{animation:none}.big-check.draw path{animation:none;stroke-dashoffset:0}.empty.done.draw{animation:pop .3s ease}}
+@media (prefers-reduced-motion:reduce){.fly{display:none}.tab .n.tick{animation:none}.big-check.draw path{animation:none;stroke-dashoffset:0}.empty.done.draw{animation:pop .3s ease}.stamp.fresh,.stamp.fresh .mark{animation:none}}
 @keyframes pop{from{opacity:0;transform:scale(.98) translateY(3px)}to{opacity:1;transform:none}}
 @keyframes up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -572,6 +600,8 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></symbol>
     <symbol id="i-clip" viewBox="0 0 24 24"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   </defs>
 </svg>
 
@@ -615,7 +645,7 @@ async function loadI18n() {
   document.querySelectorAll('[data-t-title]').forEach(el => { el.title = t(el.dataset.tTitle); });
 }
 
-const S = { data: null, accounts: null, filter: 'all', noiseOpen: false, view: 'home', tasks: null, inbox: null, inboxBase: null, inboxDays: null,
+const S = { data: null, accounts: null, filter: 'all', noiseOpen: false, view: 'home', tasks: null, inbox: null, inboxBase: null, inboxDays: null, emptyMoment: null, moments: null, momentsDay: null, attOpen: false, readerDeleteArmed: null,
   // Inbox je Konto; der gewählte Ordner gilt, solange die App läuft (nicht gespeichert).
   inboxAccount: null, inboxFolder: {}, boxes: null, boxAccount: null, boxPath: {}, boxQuery: '', newFolder: null, open: null, content: null, codes: [], loading: true, pinned: false, form: null,
   // Entwürfe, erwartete Antworten und die Ordner dazu je Konto; laufende Sendungen dieses Fensters.
@@ -637,6 +667,7 @@ function greet() { const h = new Date().getHours(); return t(h < 11 ? 'greet.mor
 async function refresh() {
   try {
     const [data, accounts] = await Promise.all([invoke('list_mails'), invoke('get_accounts')]);
+    await loadMoments();
     S.data = data; S.accounts = accounts; S.loading = false;
   } catch (e) { toast(String(e), true); }
   render();
@@ -652,8 +683,9 @@ function render() {
   const shown = total > 99 ? '99+' : String(total);
   if (badge.textContent !== shown && !badge.hidden) { badge.classList.remove('tick'); void badge.offsetWidth; badge.classList.add('tick'); }
   badge.hidden = !total; badge.textContent = shown;
-  // Mit der letzten Entscheidung wird der Eingang leer: dann gibt es den großen Moment (nur einmal, nicht beim Laden).
-  if (S.data && S.prevBlick > 0 && total === 0 && Date.now() - (S.decidedAt || 0) < 3000) S.momentAt = Date.now();
+  // Ein neuer Eingang setzt die Auswahl zurück; beim nächsten Leeren wird ein neues Paar gewählt.
+  if (S.data && S.prevBlick === 0 && total > 0) S.emptyMoment = null;
+  if (total > 0) S.readerDeleteArmed = null;
   if (S.data) S.prevBlick = total;
   const kb = $('#keptBadge'), nKept = keptCount();
   kb.hidden = !nKept; kb.textContent = nKept;
@@ -756,13 +788,14 @@ function home(d) {
   const { people, noise } = blickLists(d);
   const [focus, ...rest] = people;
   const mine = x => S.filter === 'all' || x.account_id === S.filter;
-  const inInbox = d.accounts.filter(mine).reduce((a, x) => a + (x.inbox_total || 0), 0);
   // Geladen sind die neuesten Mails und die gemerkten; was darüber hinaus im Eingang liegt, ist älter.
   const kept = (d.kept || []).filter(mine), older = olderCount(d), oldHidden = olderStats(d).old;
   const checking = S.loading || (!d.accounts.length && d.status.some(s => s.state === 'connecting'));
   const olderText = older > 0 ? t(older > 1 ? 'home.older' : 'home.older_one', { n: older }) : '';
   const achips = multi ? `<div class="chips"><button class="chip ${S.filter === 'all' ? 'on' : ''}" data-act="filter" data-f="all">${t('home.all_accounts')}</button>${d.accounts.map(a => `<button class="chip ${S.filter === a.account_id ? 'on' : ''}" data-act="filter" data-f="${esc(a.account_id)}">${esc(a.account)}${(n => n ? ` <span class="faint">${n}</span>` : '')(blickCount(d, a.account_id))}</button>`).join('')}</div>` : '';
   const quiet = !focus && !S.codes.length;
+  const done = !checking && !olderText;
+  if (!quiet || !done) S.emptyMoment = null;
   const noiseHead = `<div class="zone noise-head ${S.noiseOpen ? 'open' : ''}" data-act="noiseToggle" role="button" tabindex="0" aria-expanded="${S.noiseOpen}"><span class="twist">▸</span>${ic('mute', 'sm')}${t('home.noise')}<span class="faint">${noise.length}</span><span class="grow"></span>${S.noiseOpen ? `<button class="link" data-act="archiveNoise" title="${t('home.noise_all_tip')}">${t('home.noise_all')}</button>` : ''}</div>`;
   return `${achips}
     ${!quiet && decidedToday() ? `<div class="decided faint">${t(decidedToday() > 1 ? 'home.decided' : 'home.decided_one', { n: decidedToday() })}</div>` : ''}
@@ -771,7 +804,7 @@ function home(d) {
     ${rest.length ? `<div class="zone">${t('home.then')}<span class="grow"></span><span class="faint">${rest.length}</span>${densitySwitch()}</div><div class="nlist">${rest.map(thenRow).join('')}</div>` : ''}
     ${quiet ? (S.loading ? skeleton() : (() => {
       const note = kept.length ? `<button class="link" data-act="kept">${t(kept.length > 1 ? 'home.kept' : 'home.kept_one', { n: kept.length })}</button>` : '';
-      return !checking && !olderText && (inInbox || decidedToday()) ? doneEmpty(note) : greetEmpty(checking ? t('home.checking') : olderText || t('home.none'), note);
+      return done ? doneEmpty(note) : greetEmpty(checking ? t('home.checking') : olderText || t('home.none'), note);
     })()) : ''}
     ${noise.length ? `${noiseHead}${S.noiseOpen ? `<div class="nlist">${noise.map(noiseRow).join('')}</div>` : ''}` : ''}
     ${olderText && !quiet ? `<div class="more">${olderText}</div>` : ''}
@@ -780,9 +813,47 @@ function home(d) {
 }
 // Leerzustand der Übersicht: Begrüßung, Stand und (als Link) was noch unter Gemerkt liegt.
 const greetEmpty = (text, note) => `<div class="empty"><div class="big">🌿</div><b>${greet()}.</b><p>${esc(text)}</p>${note ? `<p>${note}</p>` : ''}</div>`;
-const decidedLine = () => { const n = decidedToday(); return n ? `<p class="faint">${t(n > 1 ? 'home.decided' : 'home.decided_one', { n })}</p>` : ''; };
-// Der leere Eingang nach getaner Arbeit: ein ruhiger, großer Haken und der Satz in der Serife.
-const doneEmpty = note => `<div class="empty done ${S.momentAt && Date.now() - S.momentAt < 1500 ? 'draw' : ''}"><svg class="big-check ${S.momentAt && Date.now() - S.momentAt < 1500 ? 'draw' : ''}" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l8 8 15-17"/></svg><p class="serif">${t('home.empty')}</p>${decidedLine()}${note ? `<p>${note}</p>` : ''}</div>`;
+// Was der leere Eingang zeigt, kommt aus den gemeinsamen Daten (Kern: mail/moments.rs): ein Spruch mit Motiv, an
+// Festen und in der Kernzeit von Sommer und Winter einer von irgendwo auf der Welt, mit einem Satz Wissen.
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+async function loadMoments() {
+  const day = isoDay(new Date());
+  if (S.momentsDay === day) return;
+  try { S.moments = await invoke('empty_moments', { day }); S.momentsDay = day; } catch (e) { /* dann steht nur der kurze Text da */ }
+}
+// Ein Spruch kommt erst wieder, wenn die anderen des Tages dran waren.
+const MOMENTS_KEY = 'maillet.moments';
+function pickMoment() {
+  const pool = S.moments || [];
+  if (!pool.length) return null;
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem(MOMENTS_KEY) || '[]'); } catch (e) { /* fängt von vorn an */ }
+  if (!Array.isArray(seen)) seen = [];
+  let left = pool.filter(m => !seen.includes(m.id));
+  if (!left.length) {
+    const last = seen[seen.length - 1];
+    seen = seen.filter(id => !pool.some(m => m.id === id));
+    left = pool.length > 1 ? pool.filter(m => m.id !== last) : pool;
+  }
+  const m = left[Math.floor(Math.random() * left.length)];
+  try { localStorage.setItem(MOMENTS_KEY, JSON.stringify([...seen, m.id].slice(-400))); } catch (e) { /* ohne Speicher wiederholt er sich eher */ }
+  return { ...m, at: Date.now() };
+}
+// Gezackter Rand einer Marke von 140 x 160, je Zacken 10.
+const STAMP_EDGE = `M0 0${'h2a3 3 0 0 0 6 0h2'.repeat(14)}${'v2a3 3 0 0 0 0 6v2'.repeat(16)}${'h-2a3 3 0 0 0 -6 0h-2'.repeat(14)}${'v-2a3 3 0 0 0 0 -6v-2'.repeat(16)}z`;
+function stamp(m) {
+  const now = new Date(), month = now.toLocaleDateString(LOCALE(), { month: 'short' }).replace('.', '').slice(0, 3).toUpperCase();
+  return `<span class="stamp ${Date.now() - m.at < 700 ? 'fresh' : ''}" aria-hidden="true">
+    <svg class="sheet" viewBox="0 0 140 160"><path d="${STAMP_EDGE}"/><rect x="12" y="12" width="116" height="136" rx="3"/></svg>
+    <svg class="motif" viewBox="0 0 24 24">${m.icon.map(d => `<path d="${esc(d)}"/>`).join('')}</svg>
+    <svg class="mark" viewBox="0 0 120 80"><g transform="rotate(-12 34 40)"><circle cx="34" cy="40" r="25"/><circle cx="34" cy="40" r="20.5"/><text x="34" y="38">${String(now.getDate()).padStart(2, '0')}</text><text x="34" y="50">${esc(month)}</text>${[28, 36, 44, 52].map(y => `<path d="M61 ${y}q6 -5 12 0t12 0t12 0t12 0"/>`).join('')}</g></svg>
+  </span>`;
+}
+// Der Spruch bleibt stehen, solange der Eingang leer angezeigt wird.
+function doneEmpty(note) {
+  const m = S.emptyMoment ||= pickMoment(), p = (cls, text) => text ? `<p class="${cls}">${esc(text)}</p>` : '';
+  return `<div class="empty done">${m ? `${stamp(m)}${p('head', m.text[0])}${p('line', m.text[1])}${p('place', m.place)}${p('fact', m.fact)}` : p('head', t('home.empty'))}${note ? `<p>${note}</p>` : ''}</div>`;
+}
 // Die große Karte: mit der Marke „IM FOKUS“ und beschrifteten Knöpfen.
 function focusCard(m) {
   const codes = (m.findings || []).filter(f => f.feature === 'otp');
@@ -1284,6 +1355,7 @@ async function showMail(m) {
   // Mails aus anderen Ordnern nur lesen: nichts markieren, Inhalt über die Message-ID.
   const markRead = !m.folder && (!S.status || S.status.mark_read_on_open !== false);
   if (markRead) (S.inbox || []).forEach(x => { if (x.id === id) x.seen = true; });
+  if (!S.open || S.open.id !== id || S.open.message_id !== m.message_id) { S.attOpen = false; S.readerDeleteArmed = null; }
   S.open = markRead ? { ...m, seen: true } : m; S.content = null; S.htmlMode = true; S.loadImages = false;
   renderReader();
   try {
@@ -1301,6 +1373,7 @@ async function showMail(m) {
 async function openTask(key) {
   const it = (S.tasks || []).find(x => taskKey(x) === key);
   if (!it) return;
+  if (!S.open || S.open.key !== key) { S.attOpen = false; S.readerDeleteArmed = null; }
   S.open = { ...it.mail, task: true, key }; S.content = null; S.htmlMode = true; S.loadImages = false;
   renderReader();
   try {
@@ -1308,35 +1381,33 @@ async function openTask(key) {
   } catch (e) { S.content = { error: String(e) }; }
   if (S.open && S.open.key === key) renderReader();
 }
-function readerActs(m) {
-  const id = esc(m.id), out = [], o = outOf(m.account_id);
-  const reply = canWrite(m.account_id) ? `<button class="ab" data-act="reply" title="${keyTip(t('card.reply'), 'reply')}">${ic('reply', 'sm')}${t(draftFor(m) ? 'reader.write_on' : 'reader.reply')}</button>` : '';
-  const forward = canWrite(m.account_id) ? `<button class="ib" data-act="forward" title="${keyTip(t('card.forward'), 'forward')}">${ic('forward')}</button>` : '';
-  if (m.folder) {
-    if (m.folder === o.drafts_folder) return `<button class="ab main" data-act="writeOn">${ic('pen', 'sm')}${t('reader.write_on')}</button>`;
-    const waits = (o.waiting || []).some(w => w.message_id === m.message_id);
-    const expect = m.folder === o.sent && m.message_id ? `<button class="ab ${waits ? 'on' : ''}" data-act="expect" data-on="${waits ? 0 : 1}">${ic('clock', 'sm')}${t(waits ? 'wait.end' : 'wait.start')}</button>${waits && canWrite(m.account_id) ? `<button class="ab" data-act="chase" title="${t('wait.chase_tip')}">${ic('reply', 'sm')}${t('wait.chase')}</button>` : ''}` : '';
-    return `${reply}${expect}<span class="grow"></span>${forward}<span class="muted" style="font-size:12.5px;align-self:center">${esc(m.folder)}</span>`;
-  }
-  if (can('archive')) out.push(`<button class="ab main" data-act="archive" data-id="${id}" title="${keyTip(t('card.archive'), 'archive')}">${ic('check', 'sm')}${t('reader.done')}</button>`);
-  out.push(reply);
-  if (can('keep')) out.push(`<button class="ab ${isKept(m.id) ? 'on' : ''}" data-act="keep" data-id="${id}" title="${keyTip(isKept(m.id) ? t('card.unkeep') : t('card.keep'), 'keep')}">${ic('bookmark', isKept(m.id) ? 'sm filled' : 'sm')}${isKept(m.id) ? t('reader.kept') : t('reader.keep')}</button>`);
-  if (can('file')) out.push(`<button class="ab" data-act="filePick" data-id="${id}" title="${keyTip(t('card.file'), 'file')}">${ic('folder', 'sm')}${t('reader.file')} ▾</button>`);
-  out.push('<span class="grow"></span>', forward);
-  out.push(`<button class="ib" data-act="focus" data-id="${id}" title="${keyTip(t('card.focus'), 'focus')}">${ic('focus')}</button>`);
-  for (const a of actList()) {
-    if (a === 'read') out.push(m.seen
-      ? `<button class="ib" data-act="unread" data-id="${id}" title="${keyTip(t('card.unread'), a)}">${ic('eye-off')}</button>`
-      : `<button class="ib" data-act="read" data-id="${id}" title="${keyTip(t('card.read'), a)}">${ic('eye')}</button>`);
-    if (a === 'delete') out.push(`<button class="ib" data-act="trash" data-id="${id}" title="${keyTip(t('card.delete'), a)}">${ic('trash')}</button>`);
-  }
-  out.push(`<button class="ib" data-act="readerMore" data-id="${id}" title="${t('card.more')}">${ic('more')}</button>`);
+const readerRole = m => m.task ? 'task' : m.folder ? ((S.boxes || []).flatMap(b => b.folders).find(f => f.path === m.folder)?.role || (m.folder === outOf(m.account_id).drafts_folder ? 'drafts' : m.folder === outOf(m.account_id).sent ? 'sent' : 'folder')) : 'inbox';
+const waitingFor = m => (outOf(m.account_id).waiting || []).find(w => w.message_id && w.message_id === m.message_id);
+function readerToolbar(m) {
+  const id = esc(m.id || ''), role = readerRole(m), waiting = waitingFor(m), out = [];
+  const button = (act, icon, label, cls = '', extra = '') => `<button class="ab ${cls}" data-act="${act}" data-id="${id}" ${extra}>${ic(icon, 'sm')}<span>${label}</span></button>`;
+  if (role === 'drafts') return button('writeOn', 'pen', t('reader.write_on'), 'main');
+  if (role === 'task') return `<button class="ab main" data-act="taskMove" data-key="${esc(m.key)}" data-to="archive">${ic('check', 'sm')}<span>${t('reader.done')}</span></button><button class="ab" data-act="taskMove" data-key="${esc(m.key)}" data-to="inbox">${ic('focus', 'sm')}<span>${t('reader.focus')}</span></button>${canWrite(m.account_id) ? button('reply', 'reply', t('reader.reply')) : ''}`;
+  if (canWrite(m.account_id)) out.push(waiting ? `<button class="ab" data-act="chase" data-key="${esc(outKey(waiting))}" title="${t('wait.chase_tip')}">${ic('reply', 'sm')}<span>${t('wait.chase')}</span></button>` : button('reply', 'reply', t('reader.reply')));
+  if (!m.folder && !waiting && role !== 'trash') out.push(button('keep', 'bookmark', isKept(m.id) ? t('reader.kept') : t('reader.keep'), isKept(m.id) ? 'on' : ''));
+  if ((!m.folder && !waiting) || (waiting && m.id)) out.push(button('filePick', 'folder', `${t('reader.file')} ▾`));
+  if (((!m.folder && !waiting) || (waiting && m.id)) && can('delete')) out.push(button('readerDelete', 'trash', S.readerDeleteArmed === m.id ? t('reader.delete_confirm') : t('reader.delete')));
+  if (waiting) out.push(`<button class="ab main" data-act="expect" data-key="${esc(outKey(waiting))}" data-on="0">${ic('check', 'sm')}<span>${t('wait.end')}</span></button>`);
+  else if (!m.folder || role === 'sent') out.push(button(role === 'sent' ? 'expect' : 'archive', role === 'sent' ? 'clock' : 'check', role === 'sent' ? t('wait.start') : t('reader.done'), 'main', role === 'sent' ? `data-key="${esc(outKey(m))}" data-on="1"` : ''));
   return out.join('');
 }
 function fileSize(n) {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
   return `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`;
+}
+async function discardReaderDraft(m) {
+  if (!m || !m.message_id) return;
+  try {
+    await invoke('discard_draft', { accountId: m.account_id, messageId: m.message_id });
+    if (S.open && S.open.message_id === m.message_id) closeReader();
+    await refreshOut(); toast(t('compose.discarded'));
+  } catch (e) { toast(String(e), true); }
 }
 /* Anhang: Name bzw. Auge = ansehen (temporäre Kopie, registriertes Programm), Pfeil = speichern.
    Zu große Anhänge (viewable = false) lassen sich nur speichern: Die Kopie zum Ansehen läge im RAM. */
@@ -1355,25 +1426,18 @@ function renderReader() {
   const oldWrap = frameKey && r.dataset.frameKey === frameKey ? r.querySelector('.html-wrap') : null;
   r.dataset.frameKey = frameKey;
   r.innerHTML = `<div class="rd-top"><button class="ib" data-act="close" title="${t('app.back')}">${ic('back')}</button>
-      <span class="muted" style="font-size:12.5px">${esc(m.account)}</span><span class="grow"></span></div>
+      <span class="muted" style="font-size:12.5px">${esc(m.account)}</span><span class="grow"></span><button class="ib" data-act="readerMore" title="${t('card.more')}">${ic('more')}</button></div>
     <div class="rd-scroll"><div class="rd-inner">
       <div class="rd-head">${m.task ? avatar(m, 'lg') : statusAvatar(m, 'lg')}<div class="grow"><b>${esc(sender(m))}</b><br><small>${esc(m.from_addr || '')}${m.folder && m.folder === outOf(m.account_id).sent ? ' → ' + esc((m.to || []).join(', ')) : ''}${m.date ? ' · ' + esc(when(m.date, true)) : ''}</small></div></div>
       <h2 class="rd-subj">${esc(m.subject || t('mail.no_subject'))}</h2>
-      <div class="rd-actions">${m.task
-        ? `<button class="ab main" data-act="taskMove" data-key="${esc(m.key)}" data-to="archive" title="${keyTip(t('card.archive'), 'archive')}">${ic('check', 'sm')}${t('reader.done')}</button>
-           <button class="ab" data-act="taskMove" data-key="${esc(m.key)}" data-to="inbox" title="${keyTip(t('card.focus'), 'focus')}">${ic('focus', 'sm')}${t('reader.focus')}</button>
-           ${canWrite(m.account_id) ? `<button class="ab" data-act="reply" title="${keyTip(t('card.reply'), 'reply')}">${ic('reply', 'sm')}${t('reader.reply')}</button>` : ''}
-           <span class="tag">${t('kept.legacy')}</span>`
-        : readerActs(m)}
-      </div>
       ${answered ? `<div class="rd-answer">${ic('reply', 'sm')}<span class="grow">${t('reader.answer_to', { s: esc(answered.subject || t('mail.no_subject')) })}</span><button class="link" data-act="openOut" data-key="${esc(outKey(answered))}">${t('reader.show')}</button></div>` : ''}
       ${!c ? `<div class="loading"><div class="skel" style="width:90%"></div><div class="skel" style="width:75%"></div><div class="skel" style="width:82%"></div></div>`
         : c.error ? `<div class="loading" style="color:var(--sx-danger)">${t('reader.load_error', { e: esc(c.error) })}</div>`
-        : `${c.html ? `<div class="view-bar"><div class="seg2"><button class="${S.htmlMode ? 'on' : ''}" data-act="htmlMode" data-v="1">${t('reader.html')}</button><button class="${S.htmlMode ? '' : 'on'}" data-act="htmlMode" data-v="0">${t('reader.text')}</button></div>
+        : `${c.attachments.length ? `<section class="rd-att"><button class="rd-att-toggle" data-act="attToggle" aria-expanded="${S.attOpen}">${ic('clip', 'sm')}<b>${t(c.attachments.length === 1 ? 'att.count_one' : 'att.count', { n: c.attachments.length })} · ${fileSize(c.attachments.reduce((n, a) => n + (a.size || 0), 0))}</b><span class="muted">${t(S.attOpen ? 'att.hide' : 'att.show')}</span>${ic(S.attOpen ? 'up' : 'down', 'sm')}</button><div class="rd-att-list" ${S.attOpen ? '' : 'hidden'}>${c.attachments.map(attChip).join('')}</div></section>` : ''}
+           ${c.html ? `<div class="view-bar"><div class="seg2"><button class="${S.htmlMode ? 'on' : ''}" data-act="htmlMode" data-v="1">${t('reader.html')}</button><button class="${S.htmlMode ? '' : 'on'}" data-act="htmlMode" data-v="0">${t('reader.text')}</button></div>
               ${S.htmlMode && c.remote_images && !S.loadImages ? `<span class="img-note">${ic('image', 'sm')}${c.remote_images > 1 ? t('reader.images_blocked', { n: c.remote_images }) : t('reader.images_blocked_one')} · <button class="link" data-act="loadImages">${t('reader.load_images')}</button></span>` : ''}</div>` : ''}
-           ${c.html && S.htmlMode ? '<div class="html-wrap"><iframe id="mailframe" sandbox="allow-same-origin" referrerpolicy="no-referrer" title="Mail"></iframe></div>' : `<div class="rd-body">${esc(c.text.trim() || t('mail.no_text'))}</div>`}
-           ${c.attachments.length ? `<div class="att-row">${c.attachments.map(attChip).join('')}</div>` : ''}`}
-    </div></div>`;
+           ${c.html && S.htmlMode ? '<div class="html-wrap"><iframe id="mailframe" sandbox="allow-same-origin" referrerpolicy="no-referrer" title="Mail"></iframe></div>' : `<div class="rd-body">${esc(c.text.trim() || t('mail.no_text'))}</div>`}`}
+    </div></div>${c && !c.error ? `<div class="rd-toolbar">${readerToolbar(m)}</div>` : ''}`;
   if (oldWrap) { r.querySelector('.html-wrap').replaceWith(oldWrap); watchFrame(oldWrap.querySelector('#mailframe')); }
   else if (c && c.html && S.htmlMode) showHtml(c.html);
   ruleMarks();
@@ -1679,11 +1743,59 @@ function openMore(id, actions, anchor) {
 // Weitere Aktionen im Lesebereich. Vorerst nur „Code-Regel anlegen…“.
 function openReaderMore(anchor) {
   closeFloat();
+  const m = S.open;
+  if (!m) return;
   const el = document.createElement('div');
   el.className = 'float menu';
-  el.innerHTML = `<div class="pk-opt" data-run="ruleFromMail">${ic('key', 'sm')}${esc(t('reader.rule_from_mail'))}</div>`;
+  const role = readerRole(m), waiting = waitingFor(m), rows = [];
+  const row = (act, icon, key, extra = '') => rows.push(`<div class="pk-opt" data-run="${act}" ${extra}>${ic(icon, 'sm')}${esc(t(key))}</div>`);
+  if (role === 'drafts') {
+    row('writeOn', 'pen', 'reader.write_on');
+    if (can('delete')) row('delete', 'trash', 'reader.delete');
+  } else if (role === 'task') {
+    row('taskDone', 'check', 'reader.done'); row('taskFocus', 'focus', 'reader.focus');
+    if (canWrite(m.account_id)) row('reply', 'reply', 'reader.reply');
+    if (canWrite(m.account_id)) row('forward', 'forward', 'card.forward');
+  } else if (m.folder && role === 'sent') {
+    if (canWrite(m.account_id)) row(waiting ? 'chase' : 'reply', 'reply', waiting ? 'wait.chase' : 'reader.reply');
+    if (canWrite(m.account_id)) row('forward', 'forward', 'card.forward');
+    row('waitToggle', 'clock', waiting ? 'wait.end' : 'wait.start');
+    if (waiting && m.id) { row('file', 'folder', 'reader.file'); if (can('delete')) row('delete', 'trash', 'reader.delete'); }
+  } else if (m.folder) {
+    if (canWrite(m.account_id)) row('reply', 'reply', 'reader.reply');
+    if (canWrite(m.account_id)) row('forward', 'forward', 'card.forward');
+  } else if (!m.folder) {
+    if (canWrite(m.account_id)) row(waiting ? 'chase' : 'reply', 'reply', waiting ? 'wait.chase' : 'reader.reply');
+    if (canWrite(m.account_id)) row('forward', 'forward', 'card.forward');
+    rows.push('<div class="pk-sep"></div>');
+    if (waiting) row('waitEnd', 'check', 'wait.end'); else row('done', 'check', 'reader.done');
+    row('file', 'folder', 'reader.file');
+    if (can('delete')) row('delete', 'trash', 'reader.delete');
+    rows.push('<div class="pk-sep"></div>');
+    if (!waiting) row('keep', 'bookmark', isKept(m.id) ? 'card.unkeep' : 'reader.keep');
+    if (!waiting && getFocusKey() !== mailKey(m)) row('focus', 'focus', 'reader.focus');
+  }
+  if (!m.folder && !m.task) { if (rows.length) rows.push('<div class="pk-sep"></div>'); row('ruleFromMail', 'key', 'reader.rule_from_mail'); }
+  el.innerHTML = rows.join('');
   placeFloat(el, anchor);
-  el.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('[data-run]')) { closeFloat(); openRulePane(); } });
+  el.addEventListener('click', e => {
+    e.stopPropagation(); const action = e.target.closest('[data-run]')?.dataset.run; if (!action) return;
+    closeFloat(); const id = m.id;
+    if (action === 'reply') answer(m);
+    else if (action === 'chase') answer(waiting || m, false, true);
+    else if (action === 'forward') answer(m, true);
+    else if (action === 'writeOn') writeOn(m);
+    else if (action === 'done') archive(id);
+    else if (action === 'waitEnd') setExpected(waiting, false);
+    else if (action === 'waitToggle') setExpected(waiting || m, !waiting);
+    else if (action === 'file') openPicker(id, anchor);
+    else if (action === 'delete') role === 'drafts' ? discardReaderDraft(m) : trashMail(id);
+    else if (action === 'keep') toggleKeep(id);
+    else if (action === 'focus') takeFocus(id);
+    else if (action === 'taskDone') taskMove(m.key, 'archive');
+    else if (action === 'taskFocus') taskMove(m.key, 'inbox');
+    else if (action === 'ruleFromMail') openRulePane();
+  });
 }
 /* ---- Code-Regel aus der geöffneten Mail. Das Backend schlägt Code und Muster vor; jede Änderung
    prüft die Regel an dieser Mail, Enter speichert sie (Rückgängig über den Toast). ---- */
@@ -2428,6 +2540,7 @@ document.addEventListener('click', e => {
     case 'open': openMail(id); break;
     case 'close': closeReader(); break;
     case 'htmlMode': S.htmlMode = el.dataset.v === '1'; renderReader(); break;
+    case 'attToggle': S.attOpen = !S.attOpen; renderReader(); break;
     case 'loadImages': S.loadImages = true; renderReader(); break;
     case 'attView': if (S.content && S.content.key) invoke('view_attachment', { key: S.content.key, index: +el.dataset.i }).catch(e => toast(String(e), true)); break;
     case 'attSave': if (S.content && S.content.key) invoke('save_attachment', { key: S.content.key, index: +el.dataset.i })
@@ -2448,6 +2561,10 @@ document.addEventListener('click', e => {
     case 'filePick': openPicker(id, el); break;
     case 'more': openMore(id, el.dataset.more.split(','), el); break;
     case 'readerMore': openReaderMore(el); break;
+    case 'readerDelete':
+      if (S.readerDeleteArmed === id) { S.readerDeleteArmed = null; trashMail(id); }
+      else { S.readerDeleteArmed = id; renderReader(); setTimeout(() => { if (S.readerDeleteArmed === id) { S.readerDeleteArmed = null; renderReader(); } }, 3000); }
+      break;
     case 'ruleCode': openRulePane(el.dataset.code); break;
     case 'ruleClose': closeRulePane(); break;
     case 'ruleSave': ruleSave(); break;
