@@ -338,6 +338,23 @@ class MailClientTest {
     }
 
     @Test
+    fun catchesUpOnConnectAndAnswersAPing() {
+        deliver("a@x.example", "While away", "x")
+        val got = CountDownLatch(1)
+        val subjects = mutableListOf<String>()
+        val watcher = IdleWatcher(client, catchUp = 5, onNew = { mails -> subjects += mails.map { it.subject }; got.countDown() })
+        assertTrue(!watcher.ping(), "no connection yet, no answer")
+        watcher.start()
+        try {
+            assertTrue(got.await(10, TimeUnit.SECONDS), "the mail that came before the connection is reported")
+            assertEquals(listOf("While away"), subjects)
+            assertTrue(watcher.ping(), "an open connection answers")
+        } finally {
+            watcher.stop()
+        }
+    }
+
+    @Test
     fun tidiesTheOldInboxInChunksLeavesStarsAndReadStateAndCanUndo() {
         repeat(6) { deliver("a@x.example", "Old $it", "x") }
         val all = client.list("INBOX")

@@ -48,7 +48,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         FolderRolesData.install(this)
-        setContent { MailletTheme { App(model) } }
+        setContent {
+            val theme by model.theme.collectAsState()
+            val dark = isDark(theme)
+            // The icons of the status and navigation bar follow the chosen scheme, not only the phone's.
+            androidx.compose.runtime.LaunchedEffect(dark) {
+                val t = android.graphics.Color.TRANSPARENT
+                val style = if (dark) androidx.activity.SystemBarStyle.dark(t) else androidx.activity.SystemBarStyle.light(t, t)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+            MailletTheme(theme) { App(model) }
+        }
     }
 
     override fun onStart() {

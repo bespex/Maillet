@@ -21,6 +21,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import run.bespex.maillet.core.FolderInfo
+import run.bespex.maillet.core.FolderRole
 
 /** One symbol, no label: the name is for screen readers. */
 @Composable
@@ -46,45 +49,55 @@ fun ActionIcon(icon: String, description: String, tint: androidx.compose.ui.grap
     ) { Ic(icon, tint, 26.dp) }
 }
 
+/** The role of the folder the mail lies in (archive, trash, …), or null for the inbox and plain folders. */
+@Composable
+fun roleOf(model: MailModel, item: Item): run.bespex.maillet.core.FolderRole? {
+    val boxes by model.boxes.collectAsState()
+    return boxes.folders[item.account.id]?.firstOrNull { it.name == item.mail.folder }?.role
+}
+
 /**
- * The decisions as symbols: reply, done, keep (the star), file, and (when switched on) delete with a second tap. [kept] says
- * the mail is starred; [onKeep] sets or takes away the star (A30). Without [menu] "Mehr" stands elsewhere.
+ * The common decisions as symbols (A38): reply, keep (the star), file, (when switched on) delete with a second tap, and "done" always
+ * at the right end. What makes no sense where the mail lies is missing: no "done" in the archive, no star and no delete in the
+ * trash. [kept] says the mail is starred; [onKeep] sets or takes away the star (A30). Without [menu] "Mehr" stands elsewhere.
+ * [filing] opens the folder picker; pass it to open the picker from elsewhere too.
  */
 @Composable
-fun ActionBar(model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> Unit, onDecided: () -> Unit, onCompose: (Seed) -> Unit, modifier: Modifier = Modifier, menu: Boolean = true) {
-    var filing by remember { mutableStateOf(false) }
+fun ActionBar(
+    model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> Unit, onDecided: () -> Unit, onCompose: (Seed) -> Unit,
+    modifier: Modifier = Modifier, menu: Boolean = true, filing: MutableState<Boolean> = remember { mutableStateOf(false) },
+) {
     var sure by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     val glide = LocalGlide.current
+    val role = roleOf(model, item)
     LaunchedEffect(sure) { if (sure) { delay(3000); sure = false } }
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
         if (item.draft) { ActionIcon("edit", stringResource(R.string.act_edit_draft), mq.accent) { onCompose(Seed(Mode.DRAFT, item)) }; return@Row }
+        val waiting = item.kind == Kind.WAIT
         // A sent mail that waits for an answer is nudged ("Nachhaken") or no longer expected; every other mail is answered or done.
-        if (item.kind == Kind.WAIT) {
-            ActionIcon("reply", stringResource(R.string.act_chase), mq.accent) { onCompose(Seed(Mode.CHASE, item)) }
-            ActionIcon("check", stringResource(R.string.act_stop_waiting), mq.ok) { model.endWaiting(item); onDecided() }
-        } else {
-            ActionIcon("reply", stringResource(R.string.reply), mq.accent) { onCompose(Seed(Mode.REPLY, item)) }
-            ActionIcon("check", stringResource(R.string.act_done), mq.ok) { glide(1f) { model.decide(item, Act.DONE); onDecided() } }
-        }
-        if (item.kind != Kind.TASK && item.kind != Kind.WAIT) {
+        if (waiting) ActionIcon("reply", stringResource(R.string.act_chase), mq.accent) { onCompose(Seed(Mode.CHASE, item)) }
+        else ActionIcon("reply", stringResource(R.string.reply), mq.accent) { onCompose(Seed(Mode.REPLY, item)) }
+        if (item.kind != Kind.TASK && !waiting && role != FolderRole.TRASH) {
             ActionIcon("mark", stringResource(if (kept) R.string.act_unkeep else R.string.act_keep), if (kept) mq.amber else mq.ink) { if (kept) onKeep(false) else glide(-1f) { onKeep(true) } }
         }
-        ActionIcon("folder", stringResource(R.string.act_file)) { filing = true }
+        ActionIcon("folder", stringResource(R.string.act_file)) { filing.value = true }
         if (menu) Box {
             ActionIcon("more", stringResource(R.string.act_more)) { more = true }
             androidx.compose.material3.DropdownMenu(more, { more = false }) {
                 androidx.compose.material3.DropdownMenuItem({ Text(stringResource(R.string.forward)) }, { more = false; onCompose(Seed(Mode.FORWARD, item)) })
             }
         }
-        if (model.prefs.deleteOffered) {
+        if (model.prefs.deleteOffered && role != FolderRole.TRASH) {
             if (sure) Text(
                 stringResource(R.string.act_sure), color = mq.onAccent, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                 modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(mq.accent).clickable { glide(1f) { model.decide(item, Act.TRASH); onDecided() } }.padding(horizontal = 14.dp, vertical = 14.dp),
             ) else ActionIcon("trash", stringResource(R.string.act_delete)) { sure = true }
         }
+        if (waiting) ActionIcon("check", stringResource(R.string.act_stop_waiting), mq.ok) { model.endWaiting(item); onDecided() }
+        else if (role != FolderRole.ARCHIVE) ActionIcon("check", stringResource(R.string.act_done), mq.ok) { glide(1f) { model.decide(item, Act.DONE); onDecided() } }
     }
-    if (filing) FilePicker(model, item.account, onPick = { filing = false; glide(1f) { model.decide(item, Act.FILE, it); onDecided() } }, onClose = { filing = false })
+    if (filing.value) FilePicker(model, item.account, onPick = { filing.value = false; glide(1f) { model.decide(item, Act.FILE, it); onDecided() } }, onClose = { filing.value = false })
 }
 
 private fun fileOrder(f: FolderInfo) = if (f.role == run.bespex.maillet.core.FolderRole.ARCHIVE) 0 else 1

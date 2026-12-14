@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Switch
@@ -70,6 +71,15 @@ fun SettingsScreen(model: MailModel, onEditAccount: (Account?) -> Unit) {
         }
         SecondaryButton(stringResource(R.string.add_account), { onEditAccount(null) }, Modifier.padding(top = 4.dp))
         Label(stringResource(R.string.label_display))
+        val theme by model.theme.collectAsState()
+        Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).padding(16.dp)) {
+            Text(stringResource(R.string.set_theme), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("system" to R.string.theme_system, "light" to R.string.theme_light, "dark" to R.string.theme_dark).forEach { (t, name) ->
+                    Pill(stringResource(name), theme == t) { model.setTheme(t) }
+                }
+            }
+        }
         SwitchRow(stringResource(R.string.set_images), stringResource(R.string.set_images_hint), images) { images = it; model.prefs.imagesAlways = it }
         SwitchRow(stringResource(R.string.set_delete), stringResource(R.string.set_delete_hint), delete) { delete = it; model.prefs.deleteOffered = it }
         SettingRow(stringResource(R.string.set_undo), stringResource(R.string.set_undo_hint)) {

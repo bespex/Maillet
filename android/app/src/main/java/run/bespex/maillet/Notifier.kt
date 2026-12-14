@@ -29,6 +29,7 @@ object Notifier {
     fun id(account: String, uid: Long) = (account.hashCode() * 31 + uid.toInt()) and 0x7fffffff or 0x100
 
     /** Announces mails above the highest UID seen so far; the first look only remembers where the inbox stands. */
+    @Synchronized
     fun report(c: Context, a: Account, mails: List<MailSummary>) {
         val prefs = Prefs(c)
         val top = mails.maxOfOrNull { it.uid } ?: 0L

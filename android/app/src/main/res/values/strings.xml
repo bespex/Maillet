@@ -78,6 +78,10 @@
     <string name="act_edit_draft">Write on</string>
     <string name="act_more">More</string>
     <string name="msg_sending">Sending …</string>
+    <string name="set_theme">Colour scheme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
     <string name="set_undo">Wait before sending</string>
     <string name="set_undo_hint">Lets you take a mail back</string>
     <string name="ch_mail">New mail</string>
@@ -208,4 +212,8 @@
     </plurals>
     <string name="newest_of">The newest %1$s of %2$s mails</string>
     <string name="act_archive">Archive</string>
+    <string name="att_show">Show</string>
+    <string name="att_hide">Hide</string>
+    <plurals name="n_attachments"><item quantity="one">%d attachment</item><item quantity="other">%d attachments</item></plurals>
+    <plurals name="n_more_attachments"><item quantity="one">Show %d more</item><item quantity="other">Show %d more</item></plurals>
 </resources>

@@ -133,36 +133,52 @@ fun SymbolIcon(symbol: Symbol, ink: Color, modifier: Modifier = Modifier, mark: 
 }
 
 /**
- * The logo of the app (name, magnifier, long stroke) as the kit draws it: the name is a path, not text, so it looks the same on
- * every phone (`kit/docs/bedienkonzept/logo/maillet.svg`, made by `kit/tools/logo-paths.py`). It is the field of the search:
- * at least 48 dp high, with a springy tap and a description for screen readers. [name] is only the word the description
- * is about; the drawing is the one of this app.
+ * The logo of the app: the name, the stroke under "MAIL" and before the name the sign of what a tap does, in the accent
+ * colour: the magnifier opens the search, with [back] an angle leads back. The name stands at the same place either way,
+ * so the head does not move between views. The name is a path, not text, so it looks the same on every phone
+ * (`kit/docs/bedienkonzept/logo/maillet.svg`, made by `kit/tools/logo-paths.py`). It is at least [LOGO_BOX] high, with a
+ * springy tap and a description for screen readers. [name] is only the word the description is about.
  */
 @Composable
-fun Logo(name: String, description: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun Logo(name: String, description: String, modifier: Modifier = Modifier, back: Boolean = false, onClick: () -> Unit) {
     val ink = mq.ink
     val accent = mq.accent
     val press = remember { MutableInteractionSource() }
     val tick = rememberTick()
     val word = remember { PathParser().parsePathString(LOGO_NAME).toPath() }
     Box(
-        modifier.heightIn(min = 48.dp).springy(press)
+        modifier.heightIn(min = LOGO_BOX).springy(press)
             .clickable(interactionSource = press, indication = null, role = Role.Button) { tick(); onClick() }
             .semantics { contentDescription = description },
         contentAlignment = Alignment.CenterStart,
     ) {
-        // The drawing is 388 by 112 units; 40 dp high.
-        Canvas(Modifier.width((388f / 112f * 40f).dp).height(40.dp)) {
-            val s = size.height / 112f
+        Canvas(Modifier.width((LOGO_W / LOGO_H * LOGO_HEIGHT.value).dp).height(LOGO_HEIGHT)) {
+            val s = size.height / LOGO_H
             val w = 6.5f * s
-            withTransform({ scale(s, s, pivot = Offset.Zero) }) { drawPath(word, ink, style = androidx.compose.ui.graphics.drawscope.Fill) }
-            // Written as the kit's file does: the lens, its handle and the stroke that starts under the "L" of "LET".
-            drawCircle(accent, 23f * s, Offset(328.8f * s, 45f * s), style = Stroke(w))
-            drawLine(accent, Offset((328.8f + 16.3f) * s, 61.3f * s), Offset((328.8f + 33.3f) * s, 78.3f * s), w, StrokeCap.Round)
-            drawLine(accent, Offset(183.9f * s, 80f * s), Offset(290.5f * s, 80f * s), w, StrokeCap.Round)
+            fun p(x: Float, y: Float) = Offset(x * s, y * s)
+            withTransform({ scale(s, s, pivot = Offset.Zero); translate(LOGO_DX, 0f) }) { drawPath(word, ink, style = androidx.compose.ui.graphics.drawscope.Fill) }
+            drawLine(accent, p(84.7f, 80f), p(233.2f, 80f), w, StrokeCap.Round)
+            if (back) {
+                // The angle fills the space of the magnifier: from the height of the capitals down to the stroke.
+                val angle = Path().apply { moveTo(62f * s, 22f * s); lineTo(33f * s, 51f * s); lineTo(62f * s, 80f * s) }
+                drawPath(angle, accent, style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            } else {
+                drawCircle(accent, 23f * s, p(34f, 45f), style = Stroke(w))
+                drawLine(accent, p(50.3f, 61.3f), p(66f, 77f), w, StrokeCap.Round)
+            }
         }
     }
 }
+
+/** The drawing is [LOGO_W] by [LOGO_H] units; the name is moved right by [LOGO_DX] to leave room for the sign. */
+private const val LOGO_W = 372f
+private const val LOGO_H = 112f
+private const val LOGO_DX = 68f
+/** Height of the drawing and of its tap area; the logo is centred in the area. */
+val LOGO_HEIGHT = 40.dp
+val LOGO_BOX = 48.dp
+/** Distance from the top of the tap area to the line the name stands on: titles beside the logo stand on it too. */
+val LOGO_BASELINE = (LOGO_BOX - LOGO_HEIGHT) / 2 + LOGO_HEIGHT * (64f / LOGO_H)
 
 /** The name of the logo as a path in the units of the drawing (from the kit's SVG). */
 private const val LOGO_NAME = "M31.07 64 17.91 28.94H17.69Q17.86 30.68 17.97 33.62Q18.08 36.56 18.08 39.75V64H13.43V24.02H20.88L33.2 56.78H33.42L45.97 24.02H53.36V64H48.38V39.42Q48.38 36.5 48.52 33.65Q48.66 30.79 48.77 29H48.54L35.22 64ZM98.31 64 93.5 51.62H77.65L72.89 64H67.79L83.42 23.85H87.95L103.52 64ZM87.5 35.05Q87.34 34.6 86.94 33.42Q86.55 32.25 86.19 30.99Q85.82 29.73 85.6 29.06Q85.21 30.79 84.7 32.44Q84.2 34.1 83.86 35.05L79.33 47.14H91.98ZM129.26 64H114.82V61.09L119.52 60.02V28.05L114.82 26.93V24.02H129.26V26.93L124.56 28.05V60.02L129.26 61.09ZM145.99 64V24.02H151.03V59.52H168.5V64ZM184.34 64V24.02H189.38V59.52H206.85V64ZM245.02 64H222.68V24.02H245.02V28.44H227.72V40.93H244.02V45.3H227.72V59.58H245.02ZM275.47 64H270.43V28.44H257.94V24.02H287.9V28.44H275.47Z"

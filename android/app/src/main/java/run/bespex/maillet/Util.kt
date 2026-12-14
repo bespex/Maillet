@@ -42,6 +42,17 @@ fun rowTime(c: Context, t: Instant?): String {
     }
 }
 
+/**
+ * The time column of a mail list (A40): the clock today; before that the day ("gestern", the weekday, the date) with the clock
+ * below. Under a heading by day ([byDay]) "gestern" is said already, so yesterday shows only the clock.
+ */
+fun listTime(c: Context, t: Instant?, byDay: Boolean): Pair<String, String?> {
+    if (t == null) return "" to null
+    val clock = android.text.format.DateFormat.getTimeFormat(c).format(java.util.Date.from(t))
+    val days = java.time.temporal.ChronoUnit.DAYS.between(t.atZone(ZoneId.systemDefault()).toLocalDate(), LocalDate.now())
+    return if (days <= 0 || (days == 1L && byDay)) clock to null else rowTime(c, t) to clock
+}
+
 /** The heading a mail stands under in a folder: today, yesterday, the last seven days, older. */
 fun dayGroup(t: Instant?): Int {
     val days = t?.let { java.time.temporal.ChronoUnit.DAYS.between(it.atZone(ZoneId.systemDefault()).toLocalDate(), LocalDate.now()) } ?: return R.string.group_older

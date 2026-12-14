@@ -98,7 +98,7 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
         ProviderPicker(list.providers, onDone, onPick = { p -> chosen = p; if (p != null) apply(p, address); picking = false })
         return
     }
-    Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 40.dp)) {
+    Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
         Header(stringResource(if (existing == null) R.string.add_account else R.string.edit_account), stringResource(R.string.setup_hint), onDone)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Field(address, ::onAddress, stringResource(R.string.f_address), KeyboardType.Email)

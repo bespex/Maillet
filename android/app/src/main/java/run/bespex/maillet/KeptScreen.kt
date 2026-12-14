@@ -39,7 +39,7 @@ fun KeptScreen(model: MailModel, onOpen: (Item) -> Unit, onAddAccount: () -> Uni
     val v = keptView(state.items)
     val detail = if (v.toDo.isNotEmpty()) pluralStringResource(R.plurals.n_kept, v.toDo.size, v.toDo.size) else null
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = model::refresh, modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 24.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Header(stringResource(R.string.nav_kept), detail)
             if (accounts.isEmpty()) {
                 Text(stringResource(R.string.no_account), color = mq.muted, fontSize = 17.sp)

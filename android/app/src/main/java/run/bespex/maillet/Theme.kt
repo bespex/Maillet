@@ -89,12 +89,16 @@ private val Dark = Palette(
 
 val LocalPalette = staticCompositionLocalOf { Light }
 
+/** Whether the chosen scheme ("system", "light", "dark") is dark now. */
+@Composable
+fun isDark(theme: String) = when (theme) { "light" -> false; "dark" -> true; else -> isSystemInDarkTheme() }
+
 /** Shortcut for the current palette. */
 val mq: Palette @Composable get() = LocalPalette.current
 
 @Composable
-fun MailletTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun MailletTheme(theme: String = "system", content: @Composable () -> Unit) {
+    val dark = isDark(theme)
     val p = if (dark) Dark else Light
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
         primary = p.accent, onPrimary = p.onAccent, background = p.page, onBackground = p.ink,

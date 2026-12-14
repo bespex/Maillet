@@ -39,6 +39,11 @@ class Prefs(context: Context) {
         get() = Density.entries.firstOrNull { it.name == p.getString("density", null) } ?: Density.FULL
         set(v) = p.edit().putString("density", v.name).apply()
 
+    /** The colour scheme: "system" (follows the phone), "light" or "dark". */
+    var theme: String
+        get() = p.getString("theme", "system") ?: "system"
+        set(v) = p.edit().putString("theme", v).apply()
+
     /** The search hint of the logo has been shown. */
     var searchHintShown: Boolean
         get() = p.getBoolean("searchHint", false)

@@ -8,8 +8,12 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -49,7 +53,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.HorizontalDivider
 import run.bespex.maillet.core.Attachment
 import run.bespex.maillet.core.FolderRole
 import run.bespex.maillet.core.MailBody
@@ -65,16 +69,17 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
     var error by remember(item.key) { mutableStateOf<String?>(null) }
     var images by remember(item.key) { mutableStateOf(model.prefs.imagesAlways) }
     LaunchedEffect(item.key) {
-        runCatching { model.body(item) }.onSuccess { body = it }.onFailure { error = it.message ?: it.javaClass.simpleName }
+        runCatching { model.body(item) }.onSuccess { body = it; model.markSeen(item) }.onFailure { error = it.message ?: it.javaClass.simpleName }
     }
     val m = item.mail
     var kept by remember(item.key) { mutableStateOf(m.flagged) }
+    val filing = remember(item.key) { mutableStateOf(false) }
+    val keep: (Boolean) -> Unit = { model.keep(item, it); kept = it }
     Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding()) {
         // The same head as every sub view: arrow and logo lead back, the menu stands at the right (A36).
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            BackLogo(onBack)
+        HeadRow(onBack, Modifier.padding(start = 16.dp, end = 8.dp, bottom = 10.dp)) {
             Box(Modifier.weight(1f))
-            MailMenu(model, item, onCompose, onBack)
+            Box(Modifier.heightIn(min = LOGO_BOX), contentAlignment = Alignment.Center) { MailMenu(model, item, kept, keep, { filing.value = true }, onCompose, onBack) }
         }
         Column(Modifier.padding(horizontal = 20.dp)) {
             if (item.kind == Kind.NEW || item.kind == Kind.TASK || item.kind == Kind.WAIT) Box(Modifier.padding(bottom = 8.dp)) { Tag(item) }
@@ -90,6 +95,7 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
             error != null -> Column(Modifier.padding(horizontal = 20.dp)) { Notice(error!!) }
             b == null -> Text(stringResource(R.string.loading), color = mq.muted, modifier = Modifier.padding(20.dp))
             else -> {
+                if (b.attachments.isNotEmpty()) Attachments(item.key, b.attachments) { a -> scope.launch { openAttachment(ctx, model, item, a) } }
                 val hasRemote = b.html?.let { REMOTE.containsMatchIn(it) } == true
                 if (hasRemote && !images) {
                     Row(
@@ -107,10 +113,7 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                     )
                 }
-                if (b.attachments.isNotEmpty()) AttachmentBar(b.attachments) { a ->
-                    scope.launch { openAttachment(ctx, model, item, a) }
-                }
-                ActionBar(model, item, kept, { model.keep(item, it); kept = it }, onBack, { onCompose(it) }, Modifier.navigationBarsPadding().padding(bottom = 4.dp), menu = false)
+                ActionBar(model, item, kept, keep, onBack, { onCompose(it) }, Modifier.navigationBarsPadding().padding(bottom = 4.dp), menu = false, filing = filing)
             }
         }
     }
@@ -119,14 +122,15 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
 private val REMOTE = Regex("(?i)(<img[^>]+src\\s*=\\s*[\"']?https?:|url\\(\\s*[\"']?https?:|<link[^>]+href\\s*=\\s*[\"']?https?:)")
 
 /**
- * "Mehr" at the right of the head: answer, forward, archive, delete (A36). What makes no sense here is missing: a mail in the
- * archive is not archived, one in the trash not deleted again, a draft only goes on or away. Both moves can be taken back.
+ * "Mehr" at the right of the head: every action on the mail with its name, in three groups (A38): what makes something new
+ * (answer, forward), what takes the mail out of the inbox (done, file, delete), what changes it where it stays (star, focus).
+ * The bar below repeats the common ones. What makes no sense here is missing: no "done" in the archive, no delete in the trash,
+ * a draft only goes on or away. Every move can be taken back.
  */
 @Composable
-private fun MailMenu(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack: () -> Unit) {
+private fun MailMenu(model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> Unit, onFile: () -> Unit, onCompose: (Seed) -> Unit, onBack: () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val boxes by model.boxes.collectAsState()
-    val role = boxes.folders[item.account.id]?.firstOrNull { it.name == item.mail.folder }?.role
+    val role = roleOf(model, item)
     Box {
         ActionIcon("more", stringResource(R.string.act_more)) { open = true }
         DropdownMenu(open, { open = false }, shape = RoundedCornerShape(18.dp), containerColor = mq.surface) {
@@ -135,15 +139,31 @@ private fun MailMenu(model: MailModel, item: Item, onCompose: (Seed) -> Unit, on
                 text = { Text(stringResource(text), fontSize = 16.sp) }, onClick = { open = false; run() }, leadingIcon = { Ic(icon, mq.ink, 22.dp) },
                 modifier = Modifier.heightIn(min = 52.dp),
             )
-            if (item.draft) entry("edit", R.string.act_edit_draft) { onCompose(Seed(Mode.DRAFT, item)) }
-            else {
-                if (item.kind == Kind.WAIT) entry("reply", R.string.act_chase) { onCompose(Seed(Mode.CHASE, item)) }
-                else entry("reply", R.string.reply) { onCompose(Seed(Mode.REPLY, item)) }
-                entry("fwd", R.string.forward) { onCompose(Seed(Mode.FORWARD, item)) }
-                // "Done" for a waiting mail ends the waiting and moves nothing.
-                if (role != FolderRole.ARCHIVE && item.kind != Kind.WAIT) entry("box", R.string.act_archive) { model.decide(item, Act.DONE); onBack() }
+            @Composable
+            fun gap() = HorizontalDivider(Modifier.padding(vertical = 4.dp), color = mq.line)
+            val delete = role != FolderRole.TRASH
+            if (item.draft) {
+                entry("edit", R.string.act_edit_draft) { onCompose(Seed(Mode.DRAFT, item)) }
+                if (delete) entry("trash", R.string.act_delete) { model.decide(item, Act.TRASH); onBack() }
+                return@DropdownMenu
             }
-            if (role != FolderRole.TRASH) entry("trash", R.string.act_delete) { model.decide(item, Act.TRASH); onBack() }
+            val waiting = item.kind == Kind.WAIT
+            // Something new from the mail.
+            if (waiting) entry("reply", R.string.act_chase) { onCompose(Seed(Mode.CHASE, item)) }
+            else entry("reply", R.string.reply) { onCompose(Seed(Mode.REPLY, item)) }
+            entry("fwd", R.string.forward) { onCompose(Seed(Mode.FORWARD, item)) }
+            gap()
+            // The mail leaves the inbox; "done" for a waiting mail ends the waiting and moves nothing.
+            if (waiting) entry("check", R.string.act_stop_waiting) { model.endWaiting(item); onBack() }
+            else if (role != FolderRole.ARCHIVE) entry("check", R.string.act_done) { model.decide(item, Act.DONE); onBack() }
+            entry("folder", R.string.act_file, onFile)
+            if (delete) entry("trash", R.string.act_delete) { model.decide(item, Act.TRASH); onBack() }
+            // The mail stays where it is.
+            val star = item.kind != Kind.TASK && !waiting && delete
+            val focus = item.kind in setOf(Kind.NEW, Kind.NOISE, Kind.OLD, Kind.KEPT, Kind.TASK) && model.prefs.focusKey != item.key
+            if (star || focus) gap()
+            if (star) entry("mark", if (kept) R.string.act_unkeep else R.string.act_keep) { onKeep(!kept) }
+            if (focus) entry("focus", R.string.act_focus) { model.takeIntoFocus(item); onBack() }
         }
     }
 }
@@ -153,15 +173,65 @@ fun IconTap(icon: String, description: String, onClick: () -> Unit) {
     androidx.compose.foundation.layout.Box(Modifier.padding(0.dp).clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick).semantics { contentDescription = description }.padding(12.dp)) { Ic(icon, mq.ink, 24.dp) }
 }
 
+/**
+ * The attachments as one quiet line under the head: how many, how large, "Zeigen" (A40). Opened, a list with type, name and size,
+ * the first five and then "n weitere"; a long list scrolls in its own space so the text keeps room.
+ */
 @Composable
-private fun AttachmentBar(list: List<Attachment>, onTap: (Attachment) -> Unit) {
-    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        list.forEach { a ->
-            Row(Modifier.clip(RoundedCornerShape(16.dp)).background(mq.surface2).clickable { onTap(a) }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Ic("clip", mq.muted, 18.dp)
-                Text("${a.fileName} · ${sizeText(a.size)}", fontSize = 14.sp)
-            }
+private fun Attachments(key: String, list: List<Attachment>, onTap: (Attachment) -> Unit) {
+    var open by remember(key) { mutableStateOf(false) }
+    var all by remember(key) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(mq.line))
+        Row(
+            Modifier.fillMaxWidth().clickable { open = !open; all = false }.heightIn(min = 44.dp).padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Ic("clip", mq.muted, 18.dp)
+            Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold, color = mq.ink)) { append(pluralStringResource(R.plurals.n_attachments, list.size, list.size)) }
+                    append(" · ${sizeText(list.sumOf { it.size })}")
+                },
+                color = mq.muted, fontSize = 14.sp, modifier = Modifier.weight(1f),
+            )
+            Text(stringResource(if (open) R.string.att_hide else R.string.att_show), color = mq.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Ic("chev", mq.accent, 18.dp, Modifier.rotate(if (open) 180f else 0f))
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(mq.line))
+        if (open) {
+            val shown = if (all) list else list.take(5)
+            Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                shown.forEachIndexed { i, a ->
+                    if (i > 0) Box(Modifier.padding(start = 66.dp, end = 20.dp).fillMaxWidth().height(1.dp).background(mq.line))
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onTap(a) }.heightIn(min = 50.dp).padding(horizontal = 20.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        TypeBadge(a)
+                        Text(a.fileName, fontSize = 14.5.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(sizeText(a.size), color = mq.muted, fontSize = 12.5.sp)
+                    }
+                }
+                if (shown.size < list.size) Text(
+                    pluralStringResource(R.plurals.n_more_attachments, list.size - shown.size, list.size - shown.size), color = mq.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                    modifier = Modifier.fillMaxWidth().clickable { all = true }.padding(horizontal = 20.dp, vertical = 14.dp),
+                )
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(mq.line))
+        }
+    }
+}
+
+/** The kind of a file in a small tinted square: its extension (PDF, JPG …), the tint from the extension. */
+@Composable
+private fun TypeBadge(a: Attachment) {
+    val ext = a.fileName.substringAfterLast('.', "").take(4).uppercase().ifEmpty { a.contentType.substringAfter('/').take(4).uppercase() }
+    val hue = Math.floorMod(ext.hashCode(), 360).toFloat()
+    val ground = if (mq.dark) androidx.compose.ui.graphics.Color.hsl(hue, 0.32f, 0.23f) else androidx.compose.ui.graphics.Color.hsl(hue, 0.55f, 0.90f)
+    val ink = if (mq.dark) androidx.compose.ui.graphics.Color.hsl(hue, 0.55f, 0.82f) else androidx.compose.ui.graphics.Color.hsl(hue, 0.55f, 0.28f)
+    Box(Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(ground), contentAlignment = Alignment.Center) {
+        Text(ext, color = ink, fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.4.sp, maxLines = 1)
     }
 }
 
@@ -180,7 +250,8 @@ private suspend fun openAttachment(ctx: android.content.Context, model: MailMode
 
 @Composable
 private fun HtmlBody(html: String, images: Boolean) {
-    val dark = isSystemInDarkTheme()
+    // The scheme the user chose in the app (A39), not the phone's: otherwise light text lands on the light page.
+    val dark = mq.dark
     val ink = if (dark) "#f3f2ef" else "#16181c"
     val page = remember(html, dark) {
         "<html><head><meta name='viewport' content='width=device-width, initial-scale=1'><style>" +

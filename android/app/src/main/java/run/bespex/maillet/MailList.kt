@@ -1,6 +1,10 @@
 package run.bespex.maillet
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,100 +53,106 @@ class Swipes(val right: SwipeAction? = null, val left: SwipeAction? = null)
 /** Where the text of a row begins, right of the avatar or symbol; the hairlines start here too. */
 val TEXT_START = 68.dp
 
+/**
+ * The width of the time column (A40): a multiple of the size of its own text, so that "gestern" fits at every font size of the
+ * phone (Android enlarges small text more than large text, so a width in sp alone would fall behind).
+ */
 @Composable
-fun Hairline(start: androidx.compose.ui.unit.Dp = TEXT_START) {
-    Box(Modifier.padding(start = start, end = 16.dp).fillMaxWidth().height(1.dp).background(mq.line))
+private fun timeWidth() = with(androidx.compose.ui.platform.LocalDensity.current) { 12.5.sp.toDp() * 4.4f }
+
+@Composable
+fun Hairline(start: androidx.compose.ui.unit.Dp = TEXT_START, end: androidx.compose.ui.unit.Dp = 16.dp) {
+    Box(Modifier.padding(start = start, end = end).fillMaxWidth().height(1.dp).background(mq.line))
 }
 
 /**
- * Mails in one card with hairlines between them (A35). The short preview texts come after the list; they are asked for only
- * when the density shows them. [swipes] gives the actions of a row, [most] limits the density (bulk mail stays compact),
- * [age] says how long a mail has been there instead of when it came.
+ * Mails as a plain list on the page, hairlines between them (A40, "Verzeichnis"). The short preview texts come after the list;
+ * they are asked for only when the density shows them. [swipes] gives the actions of a row, [most] limits the density (bulk mail
+ * stays compact), [age] says how long a mail has been there instead of when it came.
  */
 @Composable
 fun MailList(
     model: MailModel, items: List<Item>, onOpen: (Item) -> Unit, modifier: Modifier = Modifier,
-    most: Density = Density.FULL, age: Boolean = false, swipes: (@Composable (Item) -> Swipes)? = null,
+    most: Density = Density.FULL, age: Boolean = false, byDay: Boolean = false, swipes: (@Composable (Item) -> Swipes)? = null,
 ) {
     if (items.isEmpty()) return
     val chosen by model.density.collectAsState()
     val previews by model.previews.collectAsState()
+    val seenNow by model.seenNow.collectAsState()
     val accounts by model.accounts.collectAsState()
     val density = minOf(chosen, most)
     val keys = items.map { it.key }
     LaunchedEffect(keys, density) { if (density != Density.COMPACT) model.loadPreviews(items) }
-    Column(modifier.fillMaxWidth().card(RoundedCornerShape(24.dp))) {
+    Column(modifier.fillMaxWidth()) {
         items.forEachIndexed { i, item ->
             key(item.key) {
-                if (i > 0) Hairline(if (density == Density.COMPACT) 16.dp else TEXT_START)
-                val row = @Composable { MailRow(item, density, previews[item.key].orEmpty(), accounts.size > 1, age) { onOpen(item) } }
-                if (swipes == null) row() else swipes(item).let { SwipeRow(it.right, it.left, joined = true) { row() } }
+                if (i > 0) Hairline(timeWidth() + 12.dp, 0.dp)
+                val row = @Composable { MailRow(item, density, previews[item.key].orEmpty(), accounts.size > 1, age, byDay, item.key in seenNow) { onOpen(item) } }
+                if (swipes == null) row() else swipes(item).let { SwipeRow(it.right, it.left, joined = true) { Box(Modifier.background(mq.page)) { row() } } }
             }
         }
     }
 }
 
-/** One mail in a list. A dot and a bold name mark what is unread; colour alone never does. */
+/**
+ * One mail in a list: the time in a column of its own, then sender (small capitals), subject (in the mail font) and preview. No
+ * picture. Unread mail has a stroke at the left edge and full ink; mail already read steps back into grey. The stroke carries the
+ * state without colour; the sender is never bold.
+ */
 @Composable
-private fun MailRow(item: Item, density: Density, preview: String, showAccount: Boolean, age: Boolean, onOpen: () -> Unit) {
+private fun MailRow(item: Item, density: Density, preview: String, showAccount: Boolean, age: Boolean, byDay: Boolean, seenNow: Boolean, onOpen: () -> Unit) {
     val ctx = LocalContext.current
     val m = item.mail
-    val unread = !m.seen && !item.outgoing
+    val unread = !m.seen && !seenNow && !item.outgoing
     val unreadText = stringResource(R.string.unread)
     val subject = m.subject.ifBlank { stringResource(R.string.no_subject) }
-    val weight = if (unread) FontWeight.Bold else FontWeight.Medium
-    val stamp = if (age) ageText(ctx, m.date) else rowTime(ctx, m.date)
-    val base = Modifier.fillMaxWidth().clickable(onClick = onOpen).semantics { if (unread) stateDescription = unreadText }
-    if (density == Density.COMPACT) {
-        Row(base.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            Box(Modifier.size(8.dp).clip(CircleShape).then(if (unread) Modifier.background(mq.accent) else Modifier))
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = weight)) { append(who(item)) }
-                    append(" · ")
-                    withStyle(SpanStyle(fontFamily = MailFont)) { append(subject) }
-                },
-                fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-            )
-            Stamp(m.hasAttachments, stamp)
-        }
-        return
-    }
-    Row(base.padding(horizontal = 16.dp, vertical = 11.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box {
-            Avatar(person(item), 40)
-            if (unread) Box(Modifier.align(Alignment.TopEnd).offset(2.dp, (-2).dp).size(15.dp).clip(CircleShape).background(mq.surface).padding(2.dp).clip(CircleShape).background(mq.accent))
-        }
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(who(item), fontWeight = weight, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (showAccount) Text(item.account.label, color = mq.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 96.dp))
+    val (stamp, clock) = if (age) ageText(ctx, m.date) to null else listTime(ctx, m.date, byDay)
+    val ink = if (unread) mq.ink else mq.muted
+    val base = Modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable(onClick = onOpen).semantics { if (unread) stateDescription = unreadText }
+    Row(base) {
+        // Short of the row's ends, so that the strokes of unread neighbours stay apart.
+        Box(Modifier.width(2.dp).fillMaxHeight().padding(vertical = 5.dp).then(if (unread) Modifier.clip(RoundedCornerShape(1.dp)).background(mq.accent) else Modifier))
+        val compact = density == Density.COMPACT
+        Row(
+            Modifier.weight(1f).then(if (compact) Modifier.heightIn(min = 46.dp) else Modifier).padding(vertical = if (compact) 6.dp else 12.dp),
+            verticalAlignment = if (compact) Alignment.CenterVertically else Alignment.Top,
+        ) {
+            Column(Modifier.width(timeWidth()), horizontalAlignment = Alignment.End) {
+                Text(stamp, color = if (unread) mq.ink else mq.muted, fontSize = 12.5.sp, lineHeight = 16.sp, textAlign = TextAlign.End, maxLines = if (age) 2 else 1, softWrap = age, modifier = Modifier.padding(top = if (compact) 0.dp else 2.dp))
+                if (clock != null && !compact) Text(clock, color = mq.muted, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.End, maxLines = 1)
+                if (m.hasAttachments && !compact) {
+                    val has = stringResource(R.string.has_attachments)
+                    Ic("clip", mq.muted, 14.dp, Modifier.padding(top = 6.dp).semantics { contentDescription = has })
                 }
-                Stamp(m.hasAttachments, stamp)
             }
-            val muted = mq.muted
-            Text(
-                buildAnnotatedString {
-                    append(subject)
-                    if (density == Density.NORMAL && preview.isNotEmpty()) withStyle(SpanStyle(fontFamily = FontFamily.Default, fontSize = 14.sp, color = muted)) { append(" – $preview") }
-                },
-                fontFamily = MailFont, fontSize = 15.5.sp, lineHeight = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            if (density == Density.FULL && preview.isNotEmpty()) Text(preview, color = muted, fontSize = 14.sp, lineHeight = 19.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (item.kind == Kind.WAIT || item.kind == Kind.TASK || item.answerTo != null) Box(Modifier.padding(top = 5.dp)) { Tag(item) }
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                if (compact) {
+                    Text(
+                        buildAnnotatedString {
+                            withStyle(SpanStyle(color = mq.muted)) { append(who(item)) }
+                            append(" · ")
+                            withStyle(SpanStyle(fontFamily = MailFont, color = ink)) { append(subject) }
+                        },
+                        fontSize = 14.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    return@Column
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(who(item).uppercase(), color = mq.muted, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (showAccount) Text("· ${item.account.label}", color = mq.muted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 96.dp))
+                }
+                val muted = mq.muted
+                Text(
+                    buildAnnotatedString {
+                        append(subject)
+                        if (density == Density.NORMAL && preview.isNotEmpty()) withStyle(SpanStyle(fontFamily = FontFamily.Default, fontSize = 13.5.sp, color = muted)) { append(" – $preview") }
+                    },
+                    color = ink, fontFamily = MailFont, fontSize = 17.sp, lineHeight = 23.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                if (density == Density.FULL && preview.isNotEmpty()) Text(preview, color = muted, fontSize = 13.5.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (item.kind == Kind.WAIT || item.kind == Kind.TASK || item.answerTo != null) Box(Modifier.padding(top = 5.dp)) { Tag(item) }
+            }
         }
-    }
-}
-
-@Composable
-private fun Stamp(clip: Boolean, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        if (clip) {
-            val has = stringResource(R.string.has_attachments)
-            Ic("clip", mq.muted, 15.dp, Modifier.semantics { contentDescription = has })
-        }
-        Text(text, color = mq.muted, fontSize = 13.sp, maxLines = 1)
     }
 }
 

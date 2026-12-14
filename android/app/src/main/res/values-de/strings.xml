@@ -78,6 +78,10 @@
     <string name="act_edit_draft">Weiterschreiben</string>
     <string name="act_more">Mehr</string>
     <string name="msg_sending">Wird gesendet …</string>
+    <string name="set_theme">Farbschema</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
     <string name="set_undo">Wartezeit vor dem Senden</string>
     <string name="set_undo_hint">Ermöglicht das Zurückrufen</string>
     <string name="ch_mail">Neue Mails</string>
@@ -208,4 +212,8 @@
     </plurals>
     <string name="newest_of">Die neuesten %1$s von %2$s Mails</string>
     <string name="act_archive">Archivieren</string>
+    <string name="att_show">Zeigen</string>
+    <string name="att_hide">Verbergen</string>
+    <plurals name="n_attachments"><item quantity="one">%d Anhang</item><item quantity="other">%d Anhänge</item></plurals>
+    <plurals name="n_more_attachments"><item quantity="one">%d weiteren zeigen</item><item quantity="other">%d weitere zeigen</item></plurals>
 </resources>

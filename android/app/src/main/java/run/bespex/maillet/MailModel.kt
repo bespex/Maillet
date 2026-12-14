@@ -102,6 +102,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     val focusKey = MutableStateFlow(prefs.focusKey)
     private val clients = HashMap<String, MailClient>()
     val density = MutableStateFlow(prefs.density)
+    val theme = MutableStateFlow(prefs.theme)
     /** The beginning of the text of mails by `Item.key`; only in memory, empty for a mail without text. */
     val previews = MutableStateFlow<Map<String, String>>(emptyMap())
     private val previewsAsked = HashSet<String>()
@@ -489,6 +490,19 @@ class MailModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun body(item: Item): MailBody = withContext(Dispatchers.IO) { client(item.account).read(item.mail.folder, item.mail.uid) }
 
+    /** Mails marked as read in this run, so that the lists show it before the next look at the server. */
+    val seenNow = MutableStateFlow<Set<String>>(emptySet())
+
+    /** An opened mail counts as read: `\Seen` on the server (reading itself only peeks). Undone in the lists if it fails. */
+    fun markSeen(item: Item) {
+        if (item.mail.seen || item.outgoing || item.key in seenNow.value) return
+        seenNow.value = seenNow.value + item.key
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { client(item.account).setSeen(item.mail.folder, item.mail.uid, true) }
+                .onFailure { seenNow.value = seenNow.value - item.key; problem.value = it.message ?: it.javaClass.simpleName }
+        }
+    }
+
     suspend fun attachment(item: Item, index: Int): ByteArray = withContext(Dispatchers.IO) {
         client(item.account).readAttachment(item.mail.folder, item.mail.uid, index)
     }
@@ -518,6 +532,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setDensity(d: Density) { prefs.density = d; density.value = d }
+    fun setTheme(t: String) { prefs.theme = t; theme.value = t }
 
     /** Asks for the preview texts of [items] that are not known yet, in pieces so that other requests get their turn. */
     fun loadPreviews(items: List<Item>) {

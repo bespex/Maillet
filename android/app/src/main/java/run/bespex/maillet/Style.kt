@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.paddingFromBaseline
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -37,35 +39,37 @@ val LocalOpenSearch = androidx.compose.runtime.staticCompositionLocalOf<() -> Un
 
 /**
  * The head of a view: the logo on the left, which is the search field; on the right a [title] and a line of [detail].
- * With [onBack] (a sub view) an arrow in the accent colour stands before the logo, and a tap on arrow or logo goes back
- * instead of opening the search.
+ * With [onBack] (a sub view) the logo shows an angle instead of the magnifier, and a tap on it goes back instead of opening
+ * the search. The title stands on the same line as the name in the logo, on every view.
  */
 @Composable
 fun Header(title: String, detail: String?, onBack: (() -> Unit)? = null, extra: (@Composable () -> Unit)? = null) {
-    val search = LocalOpenSearch.current
-    Row(Modifier.fillMaxWidth().padding(end = 4.dp, bottom = 18.dp)) {
-        if (onBack != null) BackLogo(onBack) else Logo("MAILLET", androidx.compose.ui.res.stringResource(R.string.search_open), onClick = search)
-        Column(Modifier.weight(1f).padding(start = 12.dp, top = 4.dp), horizontalAlignment = Alignment.End) {
-            Text(title, fontWeight = FontWeight.Light, fontSize = 26.sp, lineHeight = 30.sp, letterSpacing = (-0.3).sp, textAlign = TextAlign.End)
+    HeadRow(onBack, Modifier.padding(end = 4.dp, bottom = 18.dp)) {
+        Column(Modifier.weight(1f).padding(start = 12.dp), horizontalAlignment = Alignment.End) {
+            Text(title, fontWeight = FontWeight.Light, fontSize = 26.sp, lineHeight = 30.sp, letterSpacing = (-0.3).sp, textAlign = TextAlign.End,
+                modifier = Modifier.paddingFromBaseline(top = LOGO_BASELINE))
             if (extra != null) Box(Modifier.padding(top = 4.dp)) { extra() }
             else if (detail != null) Text(detail, color = mq.muted, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.End, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
 
-/** The way back of a sub view: the arrow and the logo, both lead back. */
+/**
+ * The row every head is built on, so the logo stands at the same place on every view and nothing jumps when one view
+ * follows another: [HEAD_TOP] below the status bar, the logo first (searching, or with [onBack] leading back), then
+ * [content], whose top is level with the top of the logo's tap area. The view gives the row only its horizontal padding.
+ */
 @Composable
-fun BackLogo(onBack: () -> Unit) {
-    val back = androidx.compose.ui.res.stringResource(R.string.back)
-    Row {
-        Box(
-            Modifier.size(width = 36.dp, height = 48.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onBack)
-                .semantics { contentDescription = back },
-            contentAlignment = Alignment.CenterStart,
-        ) { Ic("back", mq.accent, 28.dp) }
-        Logo("MAILLET", back, onClick = onBack)
+fun HeadRow(onBack: (() -> Unit)?, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Row(modifier.fillMaxWidth().padding(top = HEAD_TOP)) {
+        if (onBack != null) Logo("MAILLET", androidx.compose.ui.res.stringResource(R.string.back), back = true, onClick = onBack)
+        else Logo("MAILLET", androidx.compose.ui.res.stringResource(R.string.search_open), onClick = LocalOpenSearch.current)
+        content()
     }
 }
+
+/** Space between the status bar and the head. */
+val HEAD_TOP = 8.dp
 
 /** A section head: small, spaced capitals, the count on the right. */
 @Composable

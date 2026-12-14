@@ -66,7 +66,7 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
     LaunchedEffect(moment) { if (moment) impulse() }
 
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = model::refresh, modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 24.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Header(stringResource(R.string.nav_focus), null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (news.isNotEmpty()) Rolling(news.size) { n -> Text(pluralStringResource(R.plurals.n_open, n, n), color = mq.muted, fontSize = 13.sp) }
