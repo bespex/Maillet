@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.sp
 private sealed interface Layer {
     data class Reader(val item: Item) : Layer
     data class Compose(val seed: Seed) : Layer
-    data class Folder(val account: Account, val folder: String) : Layer
+    data class Folder(val place: Place) : Layer
     data class Setup(val account: Account?) : Layer
 }
 
@@ -70,13 +70,13 @@ private fun App(model: MailModel) {
     fun push(l: Layer) { layers = layers + l }
     fun pop() { layers = layers.dropLast(1) }
     val warn = focus.errors.isNotEmpty()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val openSearch = {
         scope = when (val top = layers.lastOrNull()) {
-            is Layer.Folder -> Scope.InFolder(top.account, top.folder, top.folder.substringAfterLast('/').substringAfterLast('.'))
+            is Layer.Folder -> Scope.InFolder(top.place, placeName(context, top.place))
             else -> when (tab) { Tab.FOCUS -> Scope.InView; Tab.KEPT -> Scope.Kept; else -> Scope.Everywhere }
         }
     }
-    val context = androidx.compose.ui.platform.LocalContext.current
     // The logo is not known as a field: say so once.
     LaunchedEffect(Unit) {
         if (!model.prefs.searchHintShown) { model.prefs.searchHintShown = true; model.problem.value = context.getString(R.string.search_hint_first) }
@@ -89,7 +89,7 @@ private fun App(model: MailModel) {
                     when (tab) {
                         Tab.FOCUS -> FocusScreen(model, onOpen = { push(Layer.Reader(it)) }, onCompose = { push(Layer.Compose(it)) }, onAddAccount = { push(Layer.Setup(null)) })
                         Tab.KEPT -> KeptScreen(model, onOpen = { push(Layer.Reader(it)) }, onAddAccount = { push(Layer.Setup(null)) })
-                        Tab.BOXES -> BoxesScreen(model, onFolder = { a, f -> push(Layer.Folder(a, f)) }, onAddAccount = { push(Layer.Setup(null)) })
+                        Tab.BOXES -> BoxesScreen(model, covered = layers.isNotEmpty(), onFolder = { push(Layer.Folder(it)) }, onAddAccount = { push(Layer.Setup(null)) })
                         Tab.SETTINGS -> SettingsScreen(model, onEditAccount = { push(Layer.Setup(it)) })
                     }
                 }
@@ -97,7 +97,6 @@ private fun App(model: MailModel) {
             BottomBar(tab, { tab = it }, alert = warn) { if (model.accounts.value.isNotEmpty()) push(Layer.Compose(Seed(Mode.NEW))) else push(Layer.Setup(null)) }
         }
         androidx.activity.compose.BackHandler(enabled = layers.isEmpty() && tab != Tab.FOCUS) { tab = Tab.FOCUS }
-        UndoBar(model)
         TidyDialog(model)
         // The search lies under the layers: a hit opens in the reader and the search stays behind it.
         scope?.let { sc -> SearchScreen(model, sc, { push(Layer.Reader(it)) }) { scope = null } }
@@ -105,22 +104,24 @@ private fun App(model: MailModel) {
             when (val top = layers.lastOrNull()) {
                 is Layer.Reader -> ReaderScreen(model, top.item, { layers = layers.dropLast(1) + Layer.Compose(it) }, ::pop)
                 is Layer.Compose -> ComposeScreen(model, top.seed, ::pop)
-                is Layer.Folder -> FolderScreen(model, top.account, top.folder, { push(Layer.Reader(it)) }, ::pop)
+                is Layer.Folder -> FolderScreen(model, top.place, { push(Layer.Reader(it)) }, ::pop)
                 is Layer.Setup -> SetupScreen(model, top.account, ::pop)
                 null -> {}
             }
         }
+        // Above an open folder too, but never over a mail that is read or written.
+        UndoBar(model, visible = layers.lastOrNull().let { it == null || it is Layer.Folder })
     }
 }
 
-/** The note after a decision, with "Undo" for a few seconds; also where a failed action is reported. */
+/** The note after a decision, with "Undo" for a few seconds; also where a failed action is reported. The time runs on while it is not [visible]. */
 @Composable
-private fun UndoBar(model: MailModel) {
+private fun UndoBar(model: MailModel, visible: Boolean) {
     val undo by model.undo.collectAsState()
     val problem by model.problem.collectAsState()
     LaunchedEffect(undo) { val u = undo; if (u != null) { kotlinx.coroutines.delay(u.seconds * 1000L); if (model.undo.value === u) model.undo.value = null } }
     LaunchedEffect(problem) { if (problem != null) { kotlinx.coroutines.delay(6000); model.problem.value = null } }
-    Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 96.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
+    if (visible) Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 96.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
         val u = undo
         val msg = problem
         if (msg != null) Text(msg, color = mq.onAccent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(mq.ink).padding(16.dp))

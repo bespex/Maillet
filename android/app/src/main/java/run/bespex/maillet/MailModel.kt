@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import run.bespex.maillet.core.FolderCount
 import run.bespex.maillet.core.FolderInfo
 import run.bespex.maillet.core.FolderRole
 import run.bespex.maillet.core.MailBody
@@ -30,8 +31,11 @@ enum class Kind { NEW, NOISE, OLD, KEPT, TASK, WAIT, REST }
 /** A mail with the account it belongs to and where it was found. [followed]: a waiting mail that is itself a nudge. */
 data class Item(
     val account: Account, val mail: MailSummary, val kind: Kind, val answerTo: MailSummary? = null, val draft: Boolean = false,
-    val followed: Boolean = false,
+    val followed: Boolean = false, val sent: Boolean = false,
 ) {
+    /** Written by the user: lists name the recipient. */
+    val outgoing: Boolean get() = sent || draft || kind == Kind.WAIT
+
     val key: String get() = "${account.id}/${mail.folder}/${mail.uid}"
 }
 
@@ -44,7 +48,23 @@ data class FocusState(
     /** Mails of the old inbox that are left lying and hidden (A32), and older ones of the inbox that are not loaded. */
     val old: Int = 0,
     val more: Int = 0,
+    /** When the accounts were last read. */
+    val checked: java.time.Instant? = null,
 )
+
+/** A folder of one account, or the folders with the same [role] of several accounts together (A35). */
+data class Place(val targets: List<Pair<Account, FolderInfo>>, val role: FolderRole? = targets.first().second.role)
+
+/** What "Postfächer" shows: the folders by account id, what went wrong by account id, and the numbers by `account/folder`. */
+data class BoxesState(
+    val folders: Map<String, List<FolderInfo>> = emptyMap(),
+    val errors: Map<String, String> = emptyMap(),
+    val counts: Map<String, FolderCount> = emptyMap(),
+) {
+    fun count(a: Account, folder: String): FolderCount? = counts["${a.id}/$folder"]
+    /** The numbers of a place together; null until every folder of it has answered. */
+    fun count(p: Place): FolderCount? = p.targets.map { (a, f) -> count(a, f.name) ?: return null }.let { l -> FolderCount(l.sumOf { it.total }, l.sumOf { it.unread }) }
+}
 
 /** The question about an old inbox (A32): [old] of [total] mails came before the day [cutoff] (days since 1970) and carry no star. */
 data class Tidy(val account: Account, val total: Int, val old: Int, val days: Int, val cutoff: Long, val busy: Boolean = false, val moved: Int = 0)
@@ -81,11 +101,19 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     /** The mail the user took into focus (`Item.key`): the only thing that lives on the phone alone, and no loss if it is gone. */
     val focusKey = MutableStateFlow(prefs.focusKey)
     private val clients = HashMap<String, MailClient>()
+    val density = MutableStateFlow(prefs.density)
+    /** The beginning of the text of mails by `Item.key`; only in memory, empty for a mail without text. */
+    val previews = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val previewsAsked = HashSet<String>()
+    val boxes = MutableStateFlow(BoxesState())
+    private var boxesJob: Job? = null
+    /** Mails (`Item.key`) that are on their way out: a folder read meanwhile does not show them again. */
+    private val leaving: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     @Synchronized
     fun client(a: Account): MailClient = clients.getOrPut(a.id) { MailClient(a.settings) }
 
-    private fun active() = accounts.value.filter { !it.disabled && it.settings.password.isNotEmpty() }
+    fun active() = accounts.value.filter { !it.disabled && it.settings.password.isNotEmpty() }
 
     fun saveAccount(a: Account) {
         store.upsert(a)
@@ -145,7 +173,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
             }.awaitAll()
             val ok = results.mapNotNull { (_, r) -> r.getOrNull() }
             val errors = results.mapNotNull { (id, r) -> r.exceptionOrNull()?.let { id to (it.message ?: it.javaClass.simpleName) } }.toMap()
-            focus.value = FocusState(loading = false, loaded = true, items = ok.flatMap { it.first }, errors = errors, old = ok.sumOf { it.second }, more = ok.sumOf { it.third })
+            focus.value = FocusState(loading = false, loaded = true, items = ok.flatMap { it.first }, errors = errors, old = ok.sumOf { it.second }, more = ok.sumOf { it.third }, checked = java.time.Instant.now())
             if (errors.isEmpty()) Notifier.sync(getApplication(), ok.flatMap { it.first })
             maybeTidy()
         }
@@ -179,6 +207,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
         if (act == Act.KEEP) { keep(item, true); return }
         if (item.kind == Kind.WAIT && act == Act.DONE) { endWaiting(item); return }
         focus.update { st -> st.copy(items = st.items.filter { it.key != item.key }, old = if (item.kind == Kind.OLD) st.old - 1 else st.old) }
+        leaving += item.key
         if (act != Act.SEND) countDecided(item, 1)
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
@@ -211,7 +240,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                 }
-            }.onFailure { problem.value = it.message ?: it.javaClass.simpleName; refresh() }
+            }.onFailure { leaving -= item.key; problem.value = it.message ?: it.javaClass.simpleName; refresh() }
         }
     }
 
@@ -393,15 +422,15 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Mails whose subject or sender contains [text]: in one folder, or in the folders of every account (not spam, not trash). */
-    suspend fun search(text: String, only: Pair<Account, String>?): List<Item> = withContext(Dispatchers.IO) {
+    suspend fun search(text: String, only: Place?): List<Item> = withContext(Dispatchers.IO) {
         if (text.isBlank()) return@withContext emptyList()
-        val targets = if (only != null) listOf(only.first to listOf(only.second)) else active().map { a ->
+        val targets = if (only != null) only.targets.map { (a, f) -> a to listOf(f) } else active().map { a ->
             a to runCatching {
-                client(a).listFolders().filter { it.selectable && it.role != FolderRole.JUNK && it.role != FolderRole.TRASH }.take(25).map { it.name }
-            }.getOrDefault(listOf("INBOX"))
+                client(a).listFolders().filter { it.selectable && it.role != FolderRole.JUNK && it.role != FolderRole.TRASH }.take(25)
+            }.getOrDefault(listOf(FolderInfo("INBOX", FolderRole.INBOX)))
         }
         targets.flatMap { (a, folders) ->
-            folders.flatMap { f -> runCatching { client(a).search(f, text.trim(), 15) }.getOrDefault(emptyList()).map { Item(a, it, Kind.REST) } }
+            folders.flatMap { f -> runCatching { client(a).search(f.name, text.trim(), 15) }.getOrDefault(emptyList()).map { itemOf(a, f, it) } }
         }.sortedByDescending { it.mail.date }.take(60)
     }
 
@@ -475,7 +504,59 @@ class MailModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun folders(a: Account): List<FolderInfo> = withContext(Dispatchers.IO) { client(a).listFolders() }
 
-    suspend fun mailsOf(a: Account, folder: String): List<MailSummary> = withContext(Dispatchers.IO) { client(a).list(folder, 100) }
+    /** A mail found in a folder; when "Im Blick" or "Gemerkt" knows it, with what it is there (answer, waiting). */
+    private fun itemOf(a: Account, f: FolderInfo, m: MailSummary): Item {
+        val item = Item(a, m, Kind.REST, draft = f.role == FolderRole.DRAFTS, sent = f.role == FolderRole.SENT)
+        return focus.value.items.firstOrNull { it.key == item.key }?.copy(mail = m, sent = item.sent) ?: item
+    }
+
+    /** The newest 100 mails of every folder of [place], newest first, and what went wrong by account id. */
+    suspend fun mailsOf(place: Place): Pair<List<Item>, Map<String, String>> = withContext(Dispatchers.IO) {
+        val results = place.targets.map { (a, f) -> async { a.id to runCatching { client(a).list(f.name, 100).map { itemOf(a, f, it) } } } }.awaitAll()
+        results.flatMap { it.second.getOrDefault(emptyList()) }.filter { it.key !in leaving }.sortedByDescending { it.mail.date } to
+            results.mapNotNull { (id, r) -> r.exceptionOrNull()?.let { id to (it.message ?: it.javaClass.simpleName) } }.toMap()
+    }
+
+    fun setDensity(d: Density) { prefs.density = d; density.value = d }
+
+    /** Asks for the preview texts of [items] that are not known yet, in pieces so that other requests get their turn. */
+    fun loadPreviews(items: List<Item>) {
+        val missing = synchronized(previewsAsked) { items.filter { previewsAsked.add(it.key) } }
+        if (missing.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            for (group in missing.groupBy { it.account to it.mail.folder }.values) for (part in group.chunked(40)) {
+                runCatching { client(part.first().account).previews(part.first().mail.folder, part.map { it.mail.uid }) }
+                    .onSuccess { texts -> previews.update { all -> all + part.associate { it.key to texts[it.mail.uid].orEmpty() } } }
+                    // Without the texts the list is still complete; the next look asks again.
+                    .onFailure { synchronized(previewsAsked) { part.forEach { previewsAsked.remove(it.key) } } }
+            }
+        }
+    }
+
+    /** Reads the folders of every account, then the numbers of those with a role; the archive shows none (A35). */
+    fun loadBoxes() {
+        if (boxesJob?.isActive == true) return
+        boxesJob = viewModelScope.launch(Dispatchers.IO) {
+            active().map { a ->
+                async {
+                    runCatching { client(a).listFolders() }
+                        .onSuccess { list ->
+                            boxes.update { it.copy(folders = it.folders + (a.id to list), errors = it.errors - a.id) }
+                            countFolders(a, list.filter { it.selectable && it.role != null && it.role != FolderRole.ARCHIVE }.map { it.name })
+                        }
+                        .onFailure { e -> boxes.update { it.copy(errors = it.errors + (a.id to (e.message ?: e.javaClass.simpleName))) } }
+                }
+            }.awaitAll()
+        }
+    }
+
+    /** Asks for the numbers of [folders] in small pieces, so that they appear one after the other. */
+    suspend fun countFolders(a: Account, folders: List<String>) = withContext(Dispatchers.IO) {
+        for (part in folders.chunked(10)) {
+            val found = runCatching { client(a).counts(part) }.getOrNull() ?: return@withContext
+            boxes.update { st -> st.copy(counts = st.counts + found.mapKeys { "${a.id}/${it.key}" }) }
+        }
+    }
 
     override fun onCleared() {
         synchronized(this) { clients.values.forEach { it.close() }; clients.clear() }

@@ -80,6 +80,77 @@ class MailClientTest {
         assertTrue(!second.seen)
     }
 
+    private fun deliverRaw(text: String) =
+        user.deliver(MimeMessage(Session.getInstance(Properties()), text.trimIndent().replace("\n", "\r\n").byteInputStream()))
+
+    @Test
+    fun previewsShowTheBeginningOfTheTextAndLeaveMailsUnread() {
+        deliver("a@x.example", "Plain", "Hallo Grüße,\n\n> quoted\nsee https://x.example/long now")
+        deliverRaw("""
+            From: b@x.example
+            Subject: Nested
+            MIME-Version: 1.0
+            Content-Type: multipart/mixed; boundary=m
+
+            --m
+            Content-Type: multipart/alternative; boundary=a
+
+            --a
+            Content-Type: text/plain; charset=iso-8859-1
+            Content-Transfer-Encoding: quoted-printable
+
+            Sch=F6ne Gr=FC=DFe
+            --a
+            Content-Type: text/html; charset=utf-8
+
+            <p>not this</p>
+            --a--
+            --m
+            Content-Type: text/plain; name=note.txt
+            Content-Disposition: attachment; filename=note.txt
+
+            nor this
+            --m--
+        """)
+        deliverRaw("""
+            From: c@x.example
+            Subject: Html
+            MIME-Version: 1.0
+            Content-Type: text/html; charset=utf-8
+
+            <html><head><style>p{color:red}</style></head><body><p>Nur&nbsp;heute: <b>20 %</b> &amp; mehr</p></body></html>
+        """)
+        val mails = client.list("INBOX")
+        val texts = client.previews("INBOX", mails.map { it.uid })
+        fun of(subject: String) = texts[mails.single { it.subject == subject }.uid]
+        assertEquals("Hallo Grüße, see now", of("Plain"))
+        assertEquals("Schöne Grüße", of("Nested"))
+        assertEquals("Nur heute: 20 % & mehr", of("Html"))
+        assertTrue(client.list("INBOX").none { it.seen })
+        assertEquals(emptyMap(), client.previews("INBOX", listOf(4711L)))
+    }
+
+    @Test
+    fun previewsOfTextThatIsCutOff() {
+        val text = "Grüße ".repeat(100)
+        val b64 = java.util.Base64.getMimeEncoder().encode(text.toByteArray())
+        for (n in 300..320) {
+            val p = Preview.of(b64.copyOf(n), "base64", "utf-8", false)
+            assertTrue(p.startsWith("Grüße Grüße") && '\uFFFD' !in p && p.length <= 200, p)
+        }
+        assertEquals("", Preview.of("<head><style>p{".toByteArray(), null, null, true))
+        assertEquals("a", Preview.of("a".toByteArray(), "x-unknown", "x-unknown", false))
+    }
+
+    @Test
+    fun countsFoldersWithoutOpeningThem() {
+        deliver("a@x.example", "One", "1")
+        deliver("a@x.example", "Two", "2")
+        client.setSeen("INBOX", client.list("INBOX").first().uid, true)
+        client.ensureFolder("Empty")
+        assertEquals(mapOf("INBOX" to FolderCount(2, 1), "Empty" to FolderCount(0, 0)), client.counts(listOf("INBOX", "Empty", "Missing")))
+    }
+
     @Test
     fun readsTheText() {
         deliver("a@x.example", "Hello", "the body")

@@ -42,7 +42,6 @@
     <string name="nav_focus">In view</string>
     <string name="nav_boxes">Mailboxes</string>
     <string name="n_accounts">%1$d accounts</string>
-    <string name="n_mails">%1$d mails</string>
     <string name="settings">Settings</string>
     <string name="label_accounts">Accounts</string>
     <string name="label_display">Display</string>
@@ -172,4 +171,41 @@
     <string name="act_stop_waiting">Stop expecting</string>
     <string name="decided_today">%1$d decided today</string>
     <string name="inbox_empty">The inbox is empty.</string>
+    <string name="no_recipient">No recipient</string>
+    <string name="density_compact">Compact: one line</string>
+    <string name="density_normal">Normal: two lines</string>
+    <string name="density_full">Full: subject and preview</string>
+    <string name="group_today">Today</string>
+    <string name="group_yesterday">Yesterday</string>
+    <string name="group_week">Last 7 days</string>
+    <string name="group_older">Older</string>
+    <string name="all">All</string>
+    <string name="all_inboxes">All inboxes</string>
+    <string name="all_accounts">All accounts</string>
+    <string name="oldest">oldest: %1$s</string>
+    <string name="checked_at">checked %1$s</string>
+    <string name="no_own_folders">No folders of your own yet</string>
+    <string name="folder_empty">empty</string>
+    <plurals name="n_mails">
+        <item quantity="one">%1$s mail</item>
+        <item quantity="other">%1$s mails</item>
+    </plurals>
+    <plurals name="n_in_inbox">
+        <item quantity="one">%1$s in the inbox</item>
+        <item quantity="other">%1$s in the inbox</item>
+    </plurals>
+    <plurals name="n_answers">
+        <item quantity="one">%1$d ANSWER</item>
+        <item quantity="other">%1$d ANSWERS</item>
+    </plurals>
+    <plurals name="n_waiting">
+        <item quantity="one">%1$d waiting for a reply</item>
+        <item quantity="other">%1$d waiting for a reply</item>
+    </plurals>
+    <plurals name="n_subfolders">
+        <item quantity="one">%1$d subfolder</item>
+        <item quantity="other">%1$d subfolders</item>
+    </plurals>
+    <string name="newest_of">The newest %1$s of %2$s mails</string>
+    <string name="act_archive">Archive</string>
 </resources>

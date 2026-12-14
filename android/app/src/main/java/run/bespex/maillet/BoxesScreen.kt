@@ -2,51 +2,51 @@ package run.bespex.maillet
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
-import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import run.bespex.maillet.core.FolderInfo
 import run.bespex.maillet.core.FolderRole
-import run.bespex.maillet.core.MailSummary
+import run.bespex.maillet.core.FolderRoles
 
-private fun tileSymbol(role: FolderRole?): Symbol = when (role) {
+private fun roleSymbol(role: FolderRole?): Symbol = when (role) {
     FolderRole.INBOX -> InboxMark; FolderRole.SENT -> SendMark; FolderRole.DRAFTS -> DraftMark
     FolderRole.ARCHIVE -> ArchiveMark; FolderRole.TRASH -> TrashMark; FolderRole.JUNK -> SpamMark; null -> FolderMark
 }
@@ -68,115 +68,199 @@ private fun levelOf(own: List<FolderInfo>, path: List<String>): List<Level> {
     }
 }
 
+/** What a place is called: "Alle Eingänge", the name of its role, or the last part of the folder's path. */
+fun placeName(c: android.content.Context, p: Place): String = when {
+    p.role == FolderRole.INBOX && p.targets.size > 1 -> c.getString(R.string.all_inboxes)
+    p.role != null -> FolderRoles.display(p.role, c.resources.configuration.locales[0].language)
+    else -> p.targets.first().second.let { parts(it).lastOrNull() ?: it.name }
+}
+
+private const val ALL = "all"
+
 /**
- * "Postfächer" (A30): the inbox as a big tile with its unread count, five small tiles (drafts, sent, archive, spam, trash)
- * named by their role in the language of the app, then "Meine Ordner" as cards, one level at a time. With several accounts a
- * pill picks the account. Numbers only where something is to be done: inbox and drafts.
+ * "Postfächer" (A35): numbers only, no mails. The inbox stands out with what is unread; drafts, sent and archive are rows of one
+ * card, spam and trash two small tiles. With several accounts "Alle" adds them up; the user's own folders belong to one account.
+ * The names are there at once, the numbers follow. [covered]: something lies on top; what is below is read again afterwards.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BoxesScreen(model: MailModel, onFolder: (Account, String) -> Unit, onAddAccount: () -> Unit) {
-    val accounts by model.accounts.collectAsState()
-    var chosen by rememberSaveable { mutableStateOf(accounts.firstOrNull()?.id) }
-    val account = accounts.firstOrNull { it.id == chosen } ?: accounts.firstOrNull()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 24.dp)) {
-        Header(stringResource(R.string.nav_boxes), if (accounts.size > 1) stringResource(R.string.n_accounts, accounts.size) else account?.label)
-        if (account == null) {
-            Text(stringResource(R.string.no_account), color = mq.muted, fontSize = 17.sp)
-            PrimaryButton(stringResource(R.string.add_account), onAddAccount, Modifier.padding(top = 16.dp))
-            return@Column
-        }
-        if (accounts.size > 1) {
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                accounts.forEach { a -> Pill(a.label, a.id == account.id) { chosen = a.id } }
+fun BoxesScreen(model: MailModel, covered: Boolean, onFolder: (Place) -> Unit, onAddAccount: () -> Unit) {
+    val known by model.accounts.collectAsState()
+    val accounts = remember(known) { model.active() }
+    val state by model.focus.collectAsState()
+    val boxes by model.boxes.collectAsState()
+    val ctx = LocalContext.current
+    var chosen by rememberSaveable { mutableStateOf(ALL) }
+    val one = if (accounts.size == 1) accounts.first() else accounts.firstOrNull { it.id == chosen }
+    LaunchedEffect(covered, state.checked, accounts) { if (!covered) model.loadBoxes() }
+    PullToRefreshBox(isRefreshing = state.loading, onRefresh = model::refresh, modifier = Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 24.dp)) {
+            val checked = state.checked?.let { stringResource(R.string.checked_at, android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date.from(it))) }
+            Header(stringResource(R.string.nav_boxes), listOfNotNull(one?.label ?: stringResource(R.string.n_accounts, accounts.size).takeIf { accounts.isNotEmpty() }, checked).joinToString(" · "))
+            if (accounts.isEmpty()) {
+                Text(stringResource(R.string.no_account), color = mq.muted, fontSize = 17.sp)
+                PrimaryButton(stringResource(R.string.add_account), onAddAccount, Modifier.padding(top = 16.dp))
+                return@Column
             }
-        }
-        var folders by remember(account.id) { mutableStateOf<List<FolderInfo>?>(null) }
-        var error by remember(account.id) { mutableStateOf<String?>(null) }
-        var reload by remember { mutableStateOf(0) }
-        LaunchedEffect(account.id, reload) { runCatching { model.folders(account) }.onSuccess { folders = it; error = null }.onFailure { error = it.message } }
-        error?.let { Notice(it) }
-        val list = folders
-        if (list == null && error == null) Text(stringResource(R.string.loading), color = mq.muted, modifier = Modifier.padding(8.dp))
-        if (list == null) return@Column
-        val byRole = list.filter { it.selectable && it.role != null }.groupBy { it.role }
-        byRole[FolderRole.INBOX]?.firstOrNull()?.let { f ->
-            Row(
-                Modifier.fillMaxWidth().card(RoundedCornerShape(26.dp)).clickable { onFolder(account, f.name) }.padding(horizontal = 20.dp, vertical = 20.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                SymbolIcon(InboxMark, mq.accent, size = 32.dp, stroke = 1.8f)
-                Text(folderLabel(f), fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.weight(1f))
-                if (f.unread > 0) {
-                    Text(f.unread.toString(), color = mq.accent, fontWeight = FontWeight.Light, fontSize = 34.sp)
-                    Text(stringResource(R.string.unread), color = mq.muted, fontSize = 13.sp)
+            fun place(role: FolderRole, of: List<Account>): Place? =
+                of.mapNotNull { a -> boxes.folders[a.id]?.firstOrNull { it.role == role && it.selectable }?.let { a to it } }.takeIf { it.isNotEmpty() }?.let(::Place)
+            if (accounts.size > 1) {
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill(stringResource(R.string.all), one == null) { chosen = ALL }
+                    accounts.forEach { a -> Pill(a.label, a.id == one?.id, place(FolderRole.INBOX, listOf(a))?.let(boxes::count)?.unread ?: 0) { chosen = a.id } }
                 }
             }
-        }
-        val small = listOf(FolderRole.DRAFTS, FolderRole.SENT, FolderRole.ARCHIVE, FolderRole.JUNK, FolderRole.TRASH).mapNotNull { r -> byRole[r]?.firstOrNull() }
-        if (small.isNotEmpty()) {
-            FlowRow(Modifier.fillMaxWidth().padding(top = 12.dp), maxItemsInEachRow = 3, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                small.forEach { f ->
-                    Column(
-                        Modifier.weight(1f).card(RoundedCornerShape(22.dp)).clickable { onFolder(account, f.name) }.padding(vertical = 16.dp, horizontal = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Box {
-                            SymbolIcon(tileSymbol(f.role), mq.ink, size = 28.dp, stroke = 1.7f)
-                            // Only the drafts carry a number: what still waits to be finished.
-                            if (f.unread > 0) Text(
-                                f.unread.toString(), color = mq.onAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-6).dp).clip(CircleShape).background(mq.accent).padding(horizontal = 6.dp, vertical = 1.dp),
-                            )
+            val shown = if (one != null) listOf(one) else accounts
+            shown.forEach { a -> boxes.errors[a.id]?.let { Notice("${a.label}: $it") } }
+            if (shown.none { it.id in boxes.folders }) {
+                if (shown.none { it.id in boxes.errors }) Text(stringResource(R.string.loading), color = mq.muted, modifier = Modifier.padding(8.dp))
+                return@Column
+            }
+            val ids = shown.map { it.id }.toSet()
+            val mails = state.items.filter { it.account.id in ids }
+            place(FolderRole.INBOX, shown)?.let { InboxCard(it, boxes, mails) { onFolder(it) } }
+            val rows = listOf(FolderRole.DRAFTS, FolderRole.SENT, FolderRole.ARCHIVE).mapNotNull { place(it, shown) }
+            if (rows.isNotEmpty()) Column(Modifier.padding(top = 12.dp).fillMaxWidth().card(RoundedCornerShape(24.dp))) {
+                rows.forEachIndexed { i, p ->
+                    if (i > 0) Hairline()
+                    val waiting = if (p.role == FolderRole.SENT) keptView(mails).waiting.size else 0
+                    val n = boxes.count(p)?.total
+                    FolderRow(
+                        roleSymbol(p.role), placeName(ctx, p), if (p.role == FolderRole.ARCHIVE) null else n?.let(::num) ?: "",
+                        // Drafts wait to be finished: the one number here that asks for something.
+                        live = p.role == FolderRole.DRAFTS && (n ?: 0) > 0,
+                        sub = if (waiting > 0) pluralStringResource(R.plurals.n_waiting, waiting, waiting) else null, dot = true,
+                    ) { onFolder(p) }
+                }
+            }
+            val small = listOf(FolderRole.JUNK, FolderRole.TRASH).mapNotNull { place(it, shown) }
+            if (small.isNotEmpty()) Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                small.forEach { p ->
+                    Column(Modifier.weight(1f).card(RoundedCornerShape(24.dp)).clickable { onFolder(p) }.padding(horizontal = 16.dp, vertical = 13.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SymbolIcon(roleSymbol(p.role), mq.ink, size = 22.dp)
+                            Text(placeName(ctx, p), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text(folderLabel(f), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
+                        val n = boxes.count(p)?.total
+                        Text(
+                            when (n) { null -> ""; 0 -> stringResource(R.string.folder_empty); else -> pluralStringResource(R.plurals.n_mails, n, num(n)) },
+                            color = mq.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp),
+                        )
                     }
                 }
-                // Keeps the last row's tiles as wide as the others.
-                repeat((3 - small.size % 3) % 3) { Box(Modifier.weight(1f)) }
+            }
+            if (one != null) OwnFolders(model, one, boxes.folders[one.id].orEmpty().filter { it.role == null }, boxes, onFolder)
+            else {
+                Label(stringResource(R.string.label_my_folders))
+                Column(Modifier.fillMaxWidth().card(RoundedCornerShape(24.dp))) {
+                    accounts.filter { it.id in boxes.folders }.forEachIndexed { i, a ->
+                        if (i > 0) Hairline()
+                        val names = levelOf(boxes.folders.getValue(a.id).filter { it.role == null }, emptyList()).joinToString { it.name }
+                        FolderRow(FolderMark, a.label, null, sub = names.ifEmpty { stringResource(R.string.no_own_folders) }, more = true) { chosen = a.id }
+                    }
+                }
             }
         }
-        OwnFolders(model, account, list.filter { it.role == null }, onFolder) { reload++ }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** The inbox: how many mails are unread, how many there are, since when the oldest lies there and whether an answer has come. */
 @Composable
-private fun OwnFolders(model: MailModel, account: Account, own: List<FolderInfo>, onFolder: (Account, String) -> Unit, created: () -> Unit) {
+private fun InboxCard(p: Place, boxes: BoxesState, mails: List<Item>, onClick: () -> Unit) {
+    val ctx = LocalContext.current
+    val n = boxes.count(p)
+    val inbox = p.targets.map { (a, f) -> a.id to f.name }.toSet()
+    val loaded = mails.filter { (it.account.id to it.mail.folder) in inbox }
+    val answers = loaded.count { it.kind == Kind.NEW && it.answerTo != null }
+    // The oldest is only known when the whole inbox is loaded.
+    val oldest = if (n != null && n.total > 0 && loaded.size >= n.total) loaded.mapNotNull { it.mail.date }.minOrNull() else null
+    Column(Modifier.fillMaxWidth().card(RoundedCornerShape(24.dp), color = mq.accentSoft).clickable(onClick = onClick).padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SymbolIcon(InboxMark, mq.accent, size = 26.dp)
+            Text(placeName(ctx, p), fontWeight = FontWeight.Bold, fontSize = 19.sp, modifier = Modifier.weight(1f))
+            Chevron()
+        }
+        Row(Modifier.fillMaxWidth().heightIn(min = 66.dp), verticalAlignment = Alignment.Bottom) {
+            if (n != null) {
+                Text(num(n.unread), color = if (n.unread > 0) mq.accent else mq.muted, fontWeight = FontWeight.Light, fontSize = 52.sp, lineHeight = 58.sp, modifier = Modifier.alignByBaseline())
+                Text(stringResource(R.string.unread), fontSize = 15.sp, modifier = Modifier.alignByBaseline().padding(start = 10.dp))
+            }
+            Column(Modifier.weight(1f).padding(start = 8.dp, bottom = 6.dp), horizontalAlignment = Alignment.End) {
+                if (answers > 0) Text(
+                    pluralStringResource(R.plurals.n_answers, answers, answers), color = mq.onAccent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp,
+                    modifier = Modifier.padding(bottom = 3.dp).clip(RoundedCornerShape(8.dp)).background(mq.accent).padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+                if (n != null) Text(pluralStringResource(R.plurals.n_in_inbox, n.total, num(n.total)), color = mq.muted, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.End)
+                if (oldest != null) Text(stringResource(R.string.oldest, rowTime(ctx, oldest)), color = mq.muted, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.End)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Chevron() = Ic("chev", mq.muted, 20.dp, Modifier.rotate(-90f))
+
+/** A folder as a row: symbol, name, its number ("" while it is asked for), a short line below; [more] when the row leads further down. */
+@Composable
+private fun FolderRow(symbol: Symbol, name: String, number: String?, live: Boolean = false, sub: String? = null, dot: Boolean = false, more: Boolean = false, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 54.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(TEXT_START - 16.dp).padding(end = 12.dp), contentAlignment = Alignment.Center) { SymbolIcon(symbol, mq.ink, size = 24.dp) }
+        Column(Modifier.weight(1f)) {
+            Text(name, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (dot) Text("●", color = mq.amber, fontSize = 11.sp)
+                Text(sub, color = mq.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (more) Chevron()
+        else if (number != null) Text(number, color = if (live) mq.accent else mq.muted, fontWeight = if (live) FontWeight.Medium else FontWeight.Light, fontSize = 20.sp, modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
+/** "Meine Ordner" of one account, one level at a time, with the number of mails; a search from eight folders on. */
+@Composable
+private fun OwnFolders(model: MailModel, account: Account, own: List<FolderInfo>, boxes: BoxesState, onFolder: (Place) -> Unit) {
     var path by remember(account.id) { mutableStateOf(emptyList<String>()) }
     var q by remember(account.id) { mutableStateOf("") }
     var asking by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     BackHandler(enabled = path.isNotEmpty()) { path = path.dropLast(1) }
-    Label(if (path.isEmpty()) stringResource(R.string.label_my_folders) else path.joinToString(" › "))
+    val level = levelOf(own, path)
+    val self = if (path.isEmpty()) null else own.firstOrNull { parts(it) == path && it.selectable }
+    if (path.isEmpty()) Label(stringResource(R.string.label_my_folders), level.size.takeIf { it > 0 })
+    else Row(
+        Modifier.padding(top = 16.dp, bottom = 2.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = stringResource(R.string.back)) { path = path.dropLast(1) }.heightIn(min = 48.dp).padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Ic("back", mq.accent, 18.dp)
+        Text((listOf(stringResource(R.string.label_my_folders)) + path).joinToString(" › ").uppercase(), color = mq.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
+    }
     if (own.size >= 8 && path.isEmpty()) {
         OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(bottom = 10.dp), singleLine = true, label = { Text(stringResource(R.string.search_folder)) })
     }
-    val here = levelOf(own, path).filter { q.isBlank() || it.name.contains(q, true) }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (path.isNotEmpty()) {
-            // One step back, and the folder itself when it holds mail.
-            Pill("‹ " + stringResource(R.string.back), false) { path = path.dropLast(1) }
-            own.firstOrNull { parts(it) == path && it.selectable }?.let { f ->
-                FolderCard(path.last(), stringResource(R.string.this_folder), account, f, false) { onFolder(account, f.name) }
-            }
+    val here = level.filter { path.isNotEmpty() || q.isBlank() || it.name.contains(q, true) }
+    // Only the numbers that are on screen are asked for.
+    val wanted = listOfNotNull(self?.name) + level.filter { !it.children && it.folder?.selectable == true }.map { it.folder!!.name }
+    LaunchedEffect(account.id, wanted) { model.countFolders(account, wanted) }
+    Column(Modifier.fillMaxWidth().card(RoundedCornerShape(24.dp))) {
+        fun number(f: FolderInfo?) = f?.let { boxes.count(account, it.name) }?.total?.let(::num) ?: ""
+        self?.let { f ->
+            FolderRow(FolderMark, stringResource(R.string.this_folder), number(f)) { onFolder(Place(listOf(account to f))) }
+            Hairline()
         }
-        here.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { l ->
-                    Box(Modifier.weight(1f)) {
-                        FolderCard(l.name, null, account, l.folder, l.children) {
-                            if (l.children || l.folder == null) path = path + l.name else onFolder(account, l.folder.name)
-                        }
-                    }
-                }
-                if (row.size == 1) Box(Modifier.weight(1f))
-            }
+        here.forEach { l ->
+            if (l.children || l.folder == null) {
+                val n = levelOf(own, path + l.name).size
+                FolderRow(FolderMark, l.name, null, sub = pluralStringResource(R.plurals.n_subfolders, n, n), more = true) { path = path + l.name }
+            } else FolderRow(FolderMark, l.name, number(l.folder)) { onFolder(Place(listOf(account to l.folder))) }
+            Hairline()
         }
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).dashedBorder(mq.muted.copy(alpha = 0.5f), 22.dp).clickable { asking = true }.padding(vertical = 18.dp),
-            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-        ) { Text("+ " + stringResource(R.string.new_folder), color = mq.muted, fontWeight = FontWeight.SemiBold, fontSize = 15.sp) }
+        Row(Modifier.fillMaxWidth().clickable { asking = true }.heightIn(min = 54.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(TEXT_START - 16.dp).padding(end = 12.dp), contentAlignment = Alignment.Center) { SymbolIcon(pathMark("M12 5v14M5 12h14"), mq.accent, size = 22.dp) }
+            Text(stringResource(R.string.new_folder), color = mq.accent, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        }
     }
     if (asking) {
         var name by remember { mutableStateOf("") }
@@ -189,7 +273,7 @@ private fun OwnFolders(model: MailModel, account: Account, own: List<FolderInfo>
                     val n = name.trim()
                     asking = false
                     if (n.isNotEmpty()) scope.launch {
-                        runCatching { model.createFolder(account, own, path, n) }.onSuccess { created() }.onFailure { model.problem.value = it.message }
+                        runCatching { model.createFolder(account, own, path, n) }.onSuccess { model.loadBoxes() }.onFailure { model.problem.value = it.message }
                     }
                 }) { Text(stringResource(R.string.create)) }
             },
@@ -198,56 +282,50 @@ private fun OwnFolders(model: MailModel, account: Account, own: List<FolderInfo>
     }
 }
 
-private val DOTS = listOf<@Composable () -> Color>({ mq.accent }, { mq.amber }, { mq.ok }, { mq.wait })
-
-/** One folder of the user's own as a card with a colour dot, "›" when more lies below it. */
+/** A choice between a few: the chosen one in the accent, with a number when there is one to show. */
 @Composable
-private fun FolderCard(name: String, sub: String?, account: Account, folder: FolderInfo?, children: Boolean, onClick: () -> Unit) {
-    val dot = DOTS[Math.floorMod(name.hashCode(), DOTS.size)]()
-    Row(
-        Modifier.fillMaxWidth().card(RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
-        Column(Modifier.weight(1f)) {
-            Text(name, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if (sub != null) Text(sub, color = mq.muted, fontSize = 12.sp)
-        }
-        if (children) Text("›", color = mq.muted, fontSize = 22.sp)
-    }
-}
-
-/** A choice between a few: the chosen one in the accent. */
-@Composable
-fun Pill(text: String, selected: Boolean, onClick: () -> Unit) {
+fun Pill(text: String, selected: Boolean, count: Int = 0, onClick: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
-    Box(
-        Modifier.heightIn(min = 44.dp).clip(shape).background(if (selected) mq.accentSoft else mq.surface2)
-            .border(1.dp, if (selected) mq.accent else mq.line, shape).clickable(onClick = onClick).padding(horizontal = 18.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(text, color = if (selected) mq.accent else mq.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
-}
-
-private fun Modifier.dashedBorder(color: Color, radius: androidx.compose.ui.unit.Dp): Modifier = drawBehind {
-    drawRoundRect(color, cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(14f, 10f))))
-}
-
-/** The mails of one folder, newest first. */
-@Composable
-fun FolderScreen(model: MailModel, account: Account, folder: String, onOpen: (Item) -> Unit, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
-    var mails by remember(folder) { mutableStateOf<List<MailSummary>?>(null) }
-    var error by remember(folder) { mutableStateOf<String?>(null) }
-    var drafts by remember(folder) { mutableStateOf(false) }
-    var title by remember(folder) { mutableStateOf(folder) }
-    LaunchedEffect(folder) {
-        runCatching { model.folders(account).firstOrNull { it.name == folder } }.getOrNull()?.let { drafts = it.role == FolderRole.DRAFTS; title = folderLabel(it) }
+    Row(
+        Modifier.heightIn(min = 44.dp).clip(shape).background(if (selected) mq.accentSoft else mq.surface)
+            .border(1.dp, if (selected) mq.accent else mq.line, shape).clickable(onClick = onClick).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Text(text, color = if (selected) mq.accent else mq.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        if (count > 0) Text(num(count), color = mq.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
-    LaunchedEffect(folder) { runCatching { model.mailsOf(account, folder) }.onSuccess { mails = it }.onFailure { error = it.message } }
+}
+
+/** The newest mails of a place, by day. */
+@Composable
+fun FolderScreen(model: MailModel, place: Place, onOpen: (Item) -> Unit, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    val ctx = LocalContext.current
+    var mails by remember(place) { mutableStateOf<List<Item>?>(null) }
+    var errors by remember(place) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val boxes by model.boxes.collectAsState()
+    val state by model.focus.collectAsState()
+    // Read again after a refresh: an undo brings a mail back.
+    LaunchedEffect(place, state.checked) {
+        val (list, failed) = model.mailsOf(place)
+        mails = list
+        errors = failed
+        place.targets.forEach { (a, f) -> model.countFolders(a, listOf(f.name)) }
+    }
+    val total = boxes.count(place)?.total
     Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 40.dp)) {
-        Header(title, mails?.size?.let { stringResource(R.string.n_mails, it) }, onBack)
-        error?.let { Notice(it) }
-        if (mails == null && error == null) Text(stringResource(R.string.loading), color = mq.muted)
-        mails?.forEach { m -> Item(account, m, Kind.REST, draft = drafts).let { i -> MailRow(i, { onOpen(i) }) } }
+        val where = if (place.targets.size > 1) stringResource(R.string.all_accounts) else place.targets.first().first.label
+        Header(placeName(ctx, place), listOfNotNull(where, total?.let { pluralStringResource(R.plurals.n_mails, it, num(it)) }).joinToString(" · "), onBack)
+        errors.forEach { (id, msg) -> Notice("${place.targets.firstOrNull { it.first.id == id }?.first?.label ?: id}: $msg") }
+        val list = mails
+        if (list == null) { Text(stringResource(R.string.loading), color = mq.muted); return@Column }
+        if (list.isEmpty() && errors.isEmpty()) Text(pluralStringResource(R.plurals.n_mails, 0, num(0)), color = mq.muted, fontSize = 17.sp, modifier = Modifier.padding(top = 24.dp))
+        list.groupBy { dayGroup(it.mail.date) }.entries.forEachIndexed { i, (day, part) ->
+            Label(stringResource(day), top = if (i == 0) 0.dp else 24.dp, extra = if (i == 0) ({ DensitySwitch(model) }) else null)
+            MailList(model, part, onOpen)
+        }
+        if (total != null && total > list.size && list.size >= 100) Text(
+            stringResource(R.string.newest_of, num(list.size), num(total)), color = mq.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+        )
     }
 }

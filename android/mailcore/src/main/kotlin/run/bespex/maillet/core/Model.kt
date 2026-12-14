@@ -26,11 +26,12 @@ data class FolderInfo(
     val name: String,
     val role: FolderRole?,
     val selectable: Boolean = true,
-    /** Unread mails; only asked for where a number helps (inbox, drafts), else 0. */
-    val unread: Int = 0,
     /** What separates the parts of [name]. */
     val separator: Char = '/',
 )
+
+/** How many mails a folder holds and how many of them are unread. */
+data class FolderCount(val total: Int, val unread: Int)
 
 data class Person(val name: String?, val address: String) {
     val display: String get() = name?.takeIf { it.isNotBlank() } ?: address

@@ -27,6 +27,30 @@ fun whenText(c: Context, t: Instant?): String {
     }
 }
 
+/** The time of a mail in a list, short: the clock today, "yesterday", the weekday within a week, else the day. */
+fun rowTime(c: Context, t: Instant?): String {
+    if (t == null) return ""
+    val at = t.atZone(ZoneId.systemDefault())
+    val locale = c.resources.configuration.locales[0]
+    val days = java.time.temporal.ChronoUnit.DAYS.between(at.toLocalDate(), LocalDate.now())
+    return when {
+        days <= 0 -> android.text.format.DateFormat.getTimeFormat(c).format(java.util.Date.from(t))
+        days == 1L -> c.getString(R.string.when_yesterday)
+        days < 7 -> DateTimeFormatter.ofPattern("EEE", locale).format(at)
+        at.year == LocalDate.now().year -> DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "dMMM"), locale).format(at)
+        else -> DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale).format(at)
+    }
+}
+
+/** The heading a mail stands under in a folder: today, yesterday, the last seven days, older. */
+fun dayGroup(t: Instant?): Int {
+    val days = t?.let { java.time.temporal.ChronoUnit.DAYS.between(it.atZone(ZoneId.systemDefault()).toLocalDate(), LocalDate.now()) } ?: return R.string.group_older
+    return when { days <= 0 -> R.string.group_today; days == 1L -> R.string.group_yesterday; days < 7 -> R.string.group_week; else -> R.string.group_older }
+}
+
+/** A number as the language writes it: 3.212. */
+fun num(n: Int): String = java.text.NumberFormat.getIntegerInstance().format(n)
+
 /** How long ago, in days, as a phrase that starts with "since"/"seit": today, yesterday, n days, from eight weeks on n weeks (M4, M5). */
 fun ageText(c: Context, t: Instant?): String {
     if (t == null) return ""

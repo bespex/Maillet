@@ -48,7 +48,7 @@ import kotlinx.coroutines.delay
 sealed interface Scope {
     data object InView : Scope
     data object Kept : Scope
-    data class InFolder(val account: Account, val name: String, val label: String) : Scope
+    data class InFolder(val place: Place, val label: String) : Scope
     data object Everywhere : Scope
 }
 
@@ -78,7 +78,7 @@ fun SearchScreen(model: MailModel, scope: Scope, onOpen: (Item) -> Unit, close: 
         if (local || q.isEmpty()) { found = emptyList(); busy = false; return@LaunchedEffect }
         busy = true
         delay(400)
-        found = runCatching { model.search(q, (scope as? Scope.InFolder)?.takeIf { narrow }?.let { it.account to it.name }) }.getOrDefault(emptyList())
+        found = runCatching { model.search(q, (scope as? Scope.InFolder)?.takeIf { narrow }?.place) }.getOrDefault(emptyList())
         busy = false
     }
     val focus = remember { FocusRequester() }
@@ -126,7 +126,7 @@ fun SearchScreen(model: MailModel, scope: Scope, onOpen: (Item) -> Unit, close: 
                 q.isEmpty() -> Text(stringResource(R.string.search_start), color = mq.muted, fontSize = 17.sp, modifier = Modifier.padding(top = 24.dp))
                 busy && hits.isEmpty() -> Text(stringResource(R.string.loading), color = mq.muted, modifier = Modifier.padding(top = 24.dp))
                 hits.isEmpty() -> Text(stringResource(R.string.search_none), color = mq.muted, fontSize = 17.sp, modifier = Modifier.padding(top = 24.dp))
-                else -> hits.forEach { i -> androidx.compose.runtime.key(i.key) { MailRow(i, { keyboard.clearFocus(); onOpen(i) }) } }
+                else -> MailList(model, hits, { keyboard.clearFocus(); onOpen(it) }, Modifier.padding(top = 8.dp))
             }
         }
     }

@@ -43,30 +43,39 @@ val LocalOpenSearch = androidx.compose.runtime.staticCompositionLocalOf<() -> Un
 @Composable
 fun Header(title: String, detail: String?, onBack: (() -> Unit)? = null, extra: (@Composable () -> Unit)? = null) {
     val search = LocalOpenSearch.current
-    val back = androidx.compose.ui.res.stringResource(R.string.back)
     Row(Modifier.fillMaxWidth().padding(end = 4.dp, bottom = 18.dp)) {
-        if (onBack != null) {
-            androidx.compose.foundation.layout.Box(
-                Modifier.size(width = 36.dp, height = 48.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onBack)
-                    .semantics { contentDescription = back },
-                contentAlignment = Alignment.CenterStart,
-            ) { Ic("back", mq.accent, 28.dp) }
-            Logo("MAILLET", back, onClick = onBack)
-        } else Logo("MAILLET", androidx.compose.ui.res.stringResource(R.string.search_open), onClick = search)
+        if (onBack != null) BackLogo(onBack) else Logo("MAILLET", androidx.compose.ui.res.stringResource(R.string.search_open), onClick = search)
         Column(Modifier.weight(1f).padding(start = 12.dp, top = 4.dp), horizontalAlignment = Alignment.End) {
             Text(title, fontWeight = FontWeight.Light, fontSize = 26.sp, lineHeight = 30.sp, letterSpacing = (-0.3).sp, textAlign = TextAlign.End)
             if (extra != null) Box(Modifier.padding(top = 4.dp)) { extra() }
-            else if (detail != null) Text(detail, color = mq.muted, fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.padding(top = 4.dp))
+            else if (detail != null) Text(detail, color = mq.muted, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.End, modifier = Modifier.padding(top = 4.dp))
         }
+    }
+}
+
+/** The way back of a sub view: the arrow and the logo, both lead back. */
+@Composable
+fun BackLogo(onBack: () -> Unit) {
+    val back = androidx.compose.ui.res.stringResource(R.string.back)
+    Row {
+        Box(
+            Modifier.size(width = 36.dp, height = 48.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onBack)
+                .semantics { contentDescription = back },
+            contentAlignment = Alignment.CenterStart,
+        ) { Ic("back", mq.accent, 28.dp) }
+        Logo("MAILLET", back, onClick = onBack)
     }
 }
 
 /** A section head: small, spaced capitals, the count on the right. */
 @Composable
-fun Label(text: String, count: Int? = null) {
-    Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 30.dp, bottom = 12.dp)) {
+fun Label(text: String, count: Int? = null, top: androidx.compose.ui.unit.Dp = 30.dp, extra: (@Composable () -> Unit)? = null) {
+    // With something to tap on the right the row is higher by itself.
+    val pad = if (extra == null) Modifier.padding(start = 6.dp, end = 6.dp, top = top, bottom = 12.dp) else Modifier.padding(start = 6.dp, top = (top - 14.dp).coerceAtLeast(0.dp), bottom = 6.dp)
+    Row(Modifier.fillMaxWidth().then(pad), verticalAlignment = Alignment.CenterVertically) {
         Text(text.uppercase(), color = mq.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
-        if (count != null) Text(count.toString(), color = mq.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        if (count != null) Text(count.toString(), color = mq.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = if (extra != null) 8.dp else 0.dp))
+        extra?.invoke()
     }
 }
 

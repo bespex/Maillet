@@ -60,48 +60,26 @@ fun WaitState(item: Item) {
     }
 }
 
+/** The initials on a quiet colour of the person's own, always the same for a name; the colour means nothing else. */
 @Composable
 fun Avatar(name: String, size: Int = 44) {
-    Box(Modifier.size(size.dp).clip(CircleShape).background(mq.surface2), contentAlignment = Alignment.Center) {
-        Text(initials(name), color = mq.muted, fontWeight = FontWeight.ExtraBold, fontSize = (size * 0.34f).sp)
+    val hue = Math.floorMod(name.lowercase().hashCode(), 360).toFloat()
+    val ground = if (mq.dark) Color.hsl(hue, 0.32f, 0.23f) else Color.hsl(hue, 0.55f, 0.89f)
+    val ink = if (mq.dark) Color.hsl(hue, 0.55f, 0.82f) else Color.hsl(hue, 0.55f, 0.26f)
+    Box(Modifier.size(size.dp).clip(CircleShape).background(ground), contentAlignment = Alignment.Center) {
+        Text(initials(name), color = ink, fontWeight = FontWeight.Bold, fontSize = (size * 0.35f).sp)
     }
 }
 
-/** Who a mail is "from" in a list: the sender, or "An …" for mail we sent. */
-@Composable
-fun who(item: Item): String {
-    val m = item.mail
-    return if (item.kind == Kind.WAIT) stringResource(R.string.to_x, m.to.firstOrNull()?.display ?: "") else m.from?.display ?: ""
-}
+/** The other person of a mail: the sender, or the first recipient of mail of one's own. */
+fun person(item: Item): String = (if (item.outgoing) item.mail.to.firstOrNull() else item.mail.from)?.display ?: ""
 
-/** One mail in a list: avatar, sender, subject in serif, the tag and the time. Opens the mail. */
+/** Who a mail is "from" in a list: the sender, or "An …" for mail of one's own. */
 @Composable
-fun MailRow(item: Item, onOpen: () -> Unit, bare: Boolean = false) {
-    val ctx = LocalContext.current
-    val m = item.mail
-    val rim = when (item.kind) { Kind.NEW -> mq.accent; Kind.KEPT, Kind.TASK -> mq.amber; Kind.WAIT -> mq.wait; Kind.NOISE, Kind.OLD, Kind.REST -> Color.Transparent }
-    val shape = RoundedCornerShape(22.dp)
-    // Bare: the swipe row brings the card.
-    val frame = if (bare) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().padding(bottom = 10.dp).card(shape)
-    Row(
-        frame.clickable(remember { MutableInteractionSource() }, null, onClick = onOpen),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(width = 5.dp, height = 76.dp).background(rim))
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Avatar(who(item))
-            Column(Modifier.weight(1f)) {
-                Text(who(item), fontWeight = if (m.seen && item.kind != Kind.NEW) FontWeight.Medium else FontWeight.Bold, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(m.subject.ifBlank { stringResource(R.string.no_subject) }, fontFamily = MailFont, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    Tag(item)
-                    // What is kept or waits shows how long (M4, M5); the rest shows when it came.
-                    val stamp = when (item.kind) { Kind.WAIT -> null; Kind.KEPT, Kind.TASK -> ageText(ctx, m.date); else -> whenText(ctx, m.date) }
-                    if (stamp != null) Text(stamp, color = mq.muted, fontSize = 13.sp)
-                }
-            }
-        }
-    }
+fun who(item: Item): String = when {
+    !item.outgoing -> person(item)
+    item.mail.to.isEmpty() -> stringResource(R.string.no_recipient)
+    else -> stringResource(R.string.to_x, person(item))
 }
 
 /** The mail of the moment as a large card (the first of the new ones). */
@@ -124,7 +102,7 @@ fun MailHero(item: Item, onOpen: () -> Unit, actions: @Composable () -> Unit = {
             Text("${item.account.label} · ${whenText(ctx, m.date)}", color = mq.muted, fontSize = 13.sp)
         }
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Avatar(who(item))
+            Avatar(person(item))
             Column {
                 Text(who(item), fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Text(m.from?.address ?: "", color = mq.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

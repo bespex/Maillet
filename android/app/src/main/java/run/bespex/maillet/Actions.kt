@@ -48,10 +48,10 @@ fun ActionIcon(icon: String, description: String, tint: androidx.compose.ui.grap
 
 /**
  * The decisions as symbols: reply, done, keep (the star), file, and (when switched on) delete with a second tap. [kept] says
- * the mail is starred; [onKeep] sets or takes away the star (A30).
+ * the mail is starred; [onKeep] sets or takes away the star (A30). Without [menu] "Mehr" stands elsewhere.
  */
 @Composable
-fun ActionBar(model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> Unit, onDecided: () -> Unit, onCompose: (Seed) -> Unit, modifier: Modifier = Modifier) {
+fun ActionBar(model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> Unit, onDecided: () -> Unit, onCompose: (Seed) -> Unit, modifier: Modifier = Modifier, menu: Boolean = true) {
     var filing by remember { mutableStateOf(false) }
     var sure by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
@@ -71,7 +71,7 @@ fun ActionBar(model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> 
             ActionIcon("mark", stringResource(if (kept) R.string.act_unkeep else R.string.act_keep), if (kept) mq.amber else mq.ink) { if (kept) onKeep(false) else glide(-1f) { onKeep(true) } }
         }
         ActionIcon("folder", stringResource(R.string.act_file)) { filing = true }
-        Box {
+        if (menu) Box {
             ActionIcon("more", stringResource(R.string.act_more)) { more = true }
             androidx.compose.material3.DropdownMenu(more, { more = false }) {
                 androidx.compose.material3.DropdownMenuItem({ Text(stringResource(R.string.forward)) }, { more = false; onCompose(Seed(Mode.FORWARD, item)) })

@@ -34,6 +34,11 @@ class Prefs(context: Context) {
         get() = p.getString("focusKey", null)
         set(v) = p.edit().apply { if (v == null) remove("focusKey") else putString("focusKey", v) }.apply()
 
+    /** How much the lists show of a mail (A35). */
+    var density: Density
+        get() = Density.entries.firstOrNull { it.name == p.getString("density", null) } ?: Density.FULL
+        set(v) = p.edit().putString("density", v.name).apply()
+
     /** The search hint of the logo has been shown. */
     var searchHintShown: Boolean
         get() = p.getBoolean("searchHint", false)

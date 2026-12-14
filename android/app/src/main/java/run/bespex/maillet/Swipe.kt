@@ -64,11 +64,11 @@ fun doneAction(model: MailModel, item: Item) =
 /**
  * A row that can be swiped sideways: right brings forward, left puts away (A30). A swipe past the threshold slides the row
  * out and runs the action once; the row then springs back, whatever the action does with the list. A side without an action
- * does not move. A [plain] row brings its own card.
+ * does not move. A [plain] row brings its own card; a [joined] one is part of a card that holds several rows.
  */
 @Composable
 fun SwipeRow(
-    right: SwipeAction?, left: SwipeAction?, shape: Shape = RoundedCornerShape(22.dp), plain: Boolean = false,
+    right: SwipeAction?, left: SwipeAction?, shape: Shape = RoundedCornerShape(22.dp), plain: Boolean = false, joined: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     // The drag sets the offset directly; only the release animates, so no late drag event can cancel the slide-out first.
@@ -84,11 +84,11 @@ fun SwipeRow(
         Unit
     } }
     androidx.compose.runtime.CompositionLocalProvider(LocalGlide provides glide) {
-    Box(Modifier.padding(bottom = 10.dp).fillMaxWidth().onSizeChanged { width = it.width }) {
+    Box(Modifier.padding(bottom = if (joined) 0.dp else 10.dp).fillMaxWidth().onSizeChanged { width = it.width }) {
         val shown = if (x > 0) right else if (x < 0) left else null
         if (shown != null) {
             Box(
-                Modifier.matchParentSize().clip(shape).background(shown.ground).padding(horizontal = 24.dp),
+                Modifier.matchParentSize().then(if (joined) Modifier else Modifier.clip(shape)).background(shown.ground).padding(horizontal = 24.dp),
                 contentAlignment = if (x > 0) Alignment.CenterStart else Alignment.CenterEnd,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -99,7 +99,7 @@ fun SwipeRow(
             }
         }
         Box(
-            Modifier.offset { IntOffset(x.roundToInt(), 0) }.then(if (plain) Modifier else Modifier.card(shape)).draggable(
+            Modifier.offset { IntOffset(x.roundToInt(), 0) }.then(if (plain) Modifier else if (joined) Modifier.background(mq.surface) else Modifier.card(shape)).draggable(
                 orientation = Orientation.Horizontal,
                 state = rememberDraggableState { delta ->
                     val next = x + delta

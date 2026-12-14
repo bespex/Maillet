@@ -45,7 +45,13 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.collectAsState
 import run.bespex.maillet.core.Attachment
+import run.bespex.maillet.core.FolderRole
 import run.bespex.maillet.core.MailBody
 import java.io.File
 
@@ -64,14 +70,16 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
     val m = item.mail
     var kept by remember(item.key) { mutableStateOf(m.flagged) }
     Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconTap("back", stringResource(R.string.back), onBack)
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center) { Tag(item) }
-            Box48()
+        // The same head as every sub view: arrow and logo lead back, the menu stands at the right (A36).
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            BackLogo(onBack)
+            Box(Modifier.weight(1f))
+            MailMenu(model, item, onCompose, onBack)
         }
         Column(Modifier.padding(horizontal = 20.dp)) {
+            if (item.kind == Kind.NEW || item.kind == Kind.TASK || item.kind == Kind.WAIT) Box(Modifier.padding(bottom = 8.dp)) { Tag(item) }
             Text(m.subject.ifBlank { stringResource(R.string.no_subject) }, fontFamily = MailFont, fontWeight = FontWeight.Bold, fontSize = 25.sp, lineHeight = 30.sp)
-            val who = if (item.kind == Kind.WAIT) stringResource(R.string.to_x, m.to.joinToString { it.display }) else stringResource(R.string.from_x, m.from?.let { "${it.display} <${it.address}>" } ?: "")
+            val who = if (item.outgoing) stringResource(R.string.to_x, m.to.joinToString { it.display }) else stringResource(R.string.from_x, m.from?.let { "${it.display} <${it.address}>" } ?: "")
             Text("$who · ${whenText(ctx, m.date)} · ${item.account.label}", color = mq.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp))
             item.answerTo?.let {
                 Text(stringResource(R.string.answer_to, it.subject), color = mq.accent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(16.dp)).background(mq.accentSoft).padding(14.dp))
@@ -102,7 +110,7 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
                 if (b.attachments.isNotEmpty()) AttachmentBar(b.attachments) { a ->
                     scope.launch { openAttachment(ctx, model, item, a) }
                 }
-                ActionBar(model, item, kept, { model.keep(item, it); kept = it }, onBack, { onCompose(it) }, Modifier.navigationBarsPadding().padding(bottom = 4.dp))
+                ActionBar(model, item, kept, { model.keep(item, it); kept = it }, onBack, { onCompose(it) }, Modifier.navigationBarsPadding().padding(bottom = 4.dp), menu = false)
             }
         }
     }
@@ -110,8 +118,35 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
 
 private val REMOTE = Regex("(?i)(<img[^>]+src\\s*=\\s*[\"']?https?:|url\\(\\s*[\"']?https?:|<link[^>]+href\\s*=\\s*[\"']?https?:)")
 
+/**
+ * "Mehr" at the right of the head: answer, forward, archive, delete (A36). What makes no sense here is missing: a mail in the
+ * archive is not archived, one in the trash not deleted again, a draft only goes on or away. Both moves can be taken back.
+ */
 @Composable
-private fun Box48() { androidx.compose.foundation.layout.Spacer(Modifier.padding(24.dp)) }
+private fun MailMenu(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val boxes by model.boxes.collectAsState()
+    val role = boxes.folders[item.account.id]?.firstOrNull { it.name == item.mail.folder }?.role
+    Box {
+        ActionIcon("more", stringResource(R.string.act_more)) { open = true }
+        DropdownMenu(open, { open = false }, shape = RoundedCornerShape(18.dp), containerColor = mq.surface) {
+            @Composable
+            fun entry(icon: String, text: Int, run: () -> Unit) = DropdownMenuItem(
+                text = { Text(stringResource(text), fontSize = 16.sp) }, onClick = { open = false; run() }, leadingIcon = { Ic(icon, mq.ink, 22.dp) },
+                modifier = Modifier.heightIn(min = 52.dp),
+            )
+            if (item.draft) entry("edit", R.string.act_edit_draft) { onCompose(Seed(Mode.DRAFT, item)) }
+            else {
+                if (item.kind == Kind.WAIT) entry("reply", R.string.act_chase) { onCompose(Seed(Mode.CHASE, item)) }
+                else entry("reply", R.string.reply) { onCompose(Seed(Mode.REPLY, item)) }
+                entry("fwd", R.string.forward) { onCompose(Seed(Mode.FORWARD, item)) }
+                // "Done" for a waiting mail ends the waiting and moves nothing.
+                if (role != FolderRole.ARCHIVE && item.kind != Kind.WAIT) entry("box", R.string.act_archive) { model.decide(item, Act.DONE); onBack() }
+            }
+            if (role != FolderRole.TRASH) entry("trash", R.string.act_delete) { model.decide(item, Act.TRASH); onBack() }
+        }
+    }
+}
 
 @Composable
 fun IconTap(icon: String, description: String, onClick: () -> Unit) {

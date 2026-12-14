@@ -10,7 +10,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -51,12 +50,12 @@ fun KeptScreen(model: MailModel, onOpen: (Item) -> Unit, onAddAccount: () -> Uni
                 Text(stringResource(R.string.kept_empty), color = mq.muted, fontSize = 17.sp, modifier = Modifier.padding(top = 40.dp))
             }
             if (v.toDo.isNotEmpty()) {
-                Label(stringResource(R.string.label_to_do), v.toDo.size)
-                v.toDo.forEach { key(it.key) { SwipeRow(takeIntoFocus(model, it), null) { MailRow(it, { onOpen(it) }, bare = true) } } }
+                Label(stringResource(R.string.label_to_do), v.toDo.size) { DensitySwitch(model) }
+                MailList(model, v.toDo, onOpen, age = true) { Swipes(right = takeIntoFocus(model, it)) }
             }
             if (v.waiting.isNotEmpty()) {
-                Label(stringResource(R.string.label_waiting), v.waiting.size)
-                v.waiting.forEach { key(it.key) { SwipeRow(endWaitAction(model, it), null) { MailRow(it, { onOpen(it) }, bare = true) } } }
+                Label(stringResource(R.string.label_waiting), v.waiting.size, extra = if (v.toDo.isEmpty()) ({ DensitySwitch(model) }) else null)
+                MailList(model, v.waiting, onOpen, most = Density.NORMAL) { Swipes(right = endWaitAction(model, it)) }
             }
         }
     }

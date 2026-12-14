@@ -95,15 +95,15 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
                 }
             }
             if (news.size > 1) {
-                Label(stringResource(R.string.label_next), news.size - 1)
-                news.drop(1).forEach { key(it.key) { SwipeMailRow(model, it) { onOpen(it) } } }
+                Label(stringResource(R.string.label_next), news.size - 1) { DensitySwitch(model) }
+                MailList(model, news.drop(1), onOpen) { rowSwipes(model, it) }
             }
             if (state.more > 0) Text(pluralStringResource(R.plurals.n_more, state.more, state.more), color = mq.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 24.dp, start = 6.dp))
             if (v.noise.isNotEmpty()) {
                 // Machine mail, not current, counted nowhere: folded away until asked for.
                 Fold(stringResource(R.string.label_noise, v.noise.size), noiseOpen) { noiseOpen = !noiseOpen }
                 if (noiseOpen) {
-                    v.noise.forEach { key(it.key) { SwipeMailRow(model, it) { onOpen(it) } } }
+                    MailList(model, v.noise, onOpen, most = Density.COMPACT) { rowSwipes(model, it) }
                     Text(
                         stringResource(R.string.aside_all), color = mq.accent, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 15.sp,
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { model.clearAside() }.padding(horizontal = 6.dp, vertical = 14.dp),
@@ -112,7 +112,7 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
             }
             if (state.old > 0) {
                 Fold(stringResource(R.string.label_old, state.old), oldOpen) { model.setOldOpen(!oldOpen) }
-                if (oldOpen) v.old.forEach { key(it.key) { SwipeMailRow(model, it) { onOpen(it) } } }
+                if (oldOpen) MailList(model, v.old, onOpen) { rowSwipes(model, it) }
             }
         }
     }
@@ -153,6 +153,4 @@ private fun AllDecided(decided: Int, animate: Boolean) {
 
 /** A mail under "Danach", "Nebenbei" or the old inbox: right takes it into focus, left keeps it. */
 @Composable
-fun SwipeMailRow(model: MailModel, item: Item, onOpen: () -> Unit) {
-    SwipeRow(takeIntoFocus(model, item), keepAction(model, item)) { MailRow(item, onOpen, bare = true) }
-}
+private fun rowSwipes(model: MailModel, item: Item) = Swipes(takeIntoFocus(model, item), keepAction(model, item))

@@ -9,10 +9,15 @@ import jakarta.mail.Part
 import jakarta.mail.Session
 import jakarta.mail.Store
 import jakarta.mail.UIDFolder
+import jakarta.mail.internet.ContentType
 import jakarta.mail.internet.InternetAddress
 import jakarta.mail.internet.MimeMessage
+import jakarta.mail.internet.MimePart
 import jakarta.mail.internet.MimeUtility
 import org.eclipse.angus.mail.imap.IMAPFolder
+import org.eclipse.angus.mail.imap.protocol.BODY
+import org.eclipse.angus.mail.imap.protocol.FetchResponse
+import org.eclipse.angus.mail.imap.protocol.UID
 import java.util.Date
 import java.util.Properties
 
@@ -94,9 +99,7 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
         if (FolderRoles.hidden(f.fullName, attrs)) return@mapNotNull null
         val role = roleOf(f.fullName, attrs)
         val selectable = f.type and Folder.HOLDS_MESSAGES != 0
-        // A number only where it helps: unread in the inbox and the drafts.
-        val unread = if (selectable && (role == FolderRole.INBOX || role == FolderRole.DRAFTS)) runCatching { f.unreadMessageCount }.getOrDefault(0).coerceAtLeast(0) else 0
-        FolderInfo(f.fullName, role, selectable, unread, runCatching { f.separator }.getOrDefault('/'))
+        FolderInfo(f.fullName, role, selectable, runCatching { f.separator }.getOrDefault('/'))
     }
 
     /** The folder that has [role], or null. Special-use flags win over names. */
@@ -189,6 +192,69 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
     /** How many mails [folder] holds. */
     @Synchronized
     fun count(folder: String): Int = withFolder(folder, Folder.READ_ONLY) { it.messageCount }
+
+    /** The numbers of [folders], asked for without opening them (`STATUS`); a folder the server does not answer for is left out. */
+    @Synchronized
+    fun counts(folders: List<String>): Map<String, FolderCount> = folders.mapNotNull { name ->
+        val f = store().getFolder(name)
+        // Both numbers come with one answer of the server.
+        runCatching { FolderCount(f.messageCount, f.unreadMessageCount.coerceAtLeast(0)) }.getOrNull()?.takeIf { it.total >= 0 }?.let { name to it }
+    }.toMap()
+
+    /**
+     * The beginning of the text of the mails [uids] of [folder], by UID. Reads only the first bytes of the text part, many mails with
+     * one command, and leaves them unread. A mail without text is missing in the answer.
+     */
+    @Synchronized
+    fun previews(folder: String, uids: List<Long>): Map<Long, String> = withFolder(folder, Folder.READ_ONLY) { f ->
+        val messages = f.getMessagesByUID(uids.toLongArray()).filterNotNull().toTypedArray()
+        if (messages.isEmpty()) return@withFolder emptyMap()
+        f.fetch(messages, FetchProfile().apply { add(FetchProfile.Item.CONTENT_INFO); add(UIDFolder.FetchProfileItem.UID) })
+        val spots = messages.mapNotNull { m -> runCatching { textSpot(m) }.getOrNull()?.let { f.getUID(m) to it } }.toMap()
+        val out = HashMap<Long, String>()
+        for ((where, group) in spots.entries.groupBy { it.value.section to it.value.html }) {
+            val (section, html) = where
+            // HTML starts with styles that are no text: read further.
+            val size = if (html) 12288 else 1024
+            val answers = f.doCommand { p ->
+                val r = p.command("UID FETCH ${group.joinToString(",") { it.key.toString() }} (UID BODY.PEEK[$section]<0.$size>)", null)
+                p.notifyResponseHandlers(r)
+                p.handleResult(r.last())
+                r
+            } as Array<*>
+            for (r in answers.filterIsInstance<FetchResponse>()) {
+                val uid = r.getItem(UID::class.java)?.uid ?: continue
+                val bytes = r.getItem(BODY::class.java)?.byteArray?.newBytes ?: continue
+                val spot = spots[uid] ?: continue
+                Preview.of(bytes, spot.encoding, spot.charset, html).takeIf { it.isNotEmpty() }?.let { out[uid] = it }
+            }
+        }
+        out
+    }
+
+    /** Where the text of a mail stands: its IMAP section and how it is written. */
+    private class TextSpot(val section: String, val html: Boolean, val encoding: String?, val charset: String?)
+
+    /** The plain text of [root], else its HTML; attachments are no text. Reads only the structure, which is already fetched. */
+    private fun textSpot(root: Part): TextSpot? {
+        var html: TextSpot? = null
+        fun find(p: Part, path: String): TextSpot? {
+            if (p.isMimeType("multipart/*")) {
+                val mp = p.content as Multipart
+                for (i in 0 until mp.count) find(mp.getBodyPart(i), if (path.isEmpty()) "${i + 1}" else "$path.${i + 1}")?.let { return it }
+                return null
+            }
+            if (Part.ATTACHMENT.equals(p.disposition, ignoreCase = true) || p.fileName != null) return null
+            val isHtml = p.isMimeType("text/html")
+            if (!isHtml && !p.isMimeType("text/plain")) return null
+            val charset = runCatching { ContentType(p.contentType).getParameter("charset") }.getOrNull()
+            val spot = TextSpot(path.ifEmpty { "1" }, isHtml, (p as? MimePart)?.encoding, charset)
+            if (!isHtml) return spot
+            if (html == null) html = spot
+            return null
+        }
+        return find(root, "") ?: html
+    }
 
     /** Mails received on or after [from], newest first (at most [limit]): what is in view when an old inbox is cut off. */
     @Synchronized

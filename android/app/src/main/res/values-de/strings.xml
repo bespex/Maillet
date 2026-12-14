@@ -42,7 +42,6 @@
     <string name="nav_focus">Im Blick</string>
     <string name="nav_boxes">Postfächer</string>
     <string name="n_accounts">%1$d Konten</string>
-    <string name="n_mails">%1$d Mails</string>
     <string name="settings">Einstellungen</string>
     <string name="label_accounts">Konten</string>
     <string name="label_display">Anzeige</string>
@@ -172,4 +171,41 @@
     <string name="act_stop_waiting">Nicht mehr erwarten</string>
     <string name="decided_today">heute %1$d entschieden</string>
     <string name="inbox_empty">Der Eingang ist leer.</string>
+    <string name="no_recipient">Ohne Empfänger</string>
+    <string name="density_compact">Kompakt: eine Zeile</string>
+    <string name="density_normal">Normal: zwei Zeilen</string>
+    <string name="density_full">Ausführlich: Betreff und Vorschau</string>
+    <string name="group_today">Heute</string>
+    <string name="group_yesterday">Gestern</string>
+    <string name="group_week">Letzte 7 Tage</string>
+    <string name="group_older">Älter</string>
+    <string name="all">Alle</string>
+    <string name="all_inboxes">Alle Eingänge</string>
+    <string name="all_accounts">Alle Konten</string>
+    <string name="oldest">älteste: %1$s</string>
+    <string name="checked_at">geprüft %1$s</string>
+    <string name="no_own_folders">Noch keine eigenen Ordner</string>
+    <string name="folder_empty">leer</string>
+    <plurals name="n_mails">
+        <item quantity="one">%1$s Mail</item>
+        <item quantity="other">%1$s Mails</item>
+    </plurals>
+    <plurals name="n_in_inbox">
+        <item quantity="one">%1$s im Eingang</item>
+        <item quantity="other">%1$s im Eingang</item>
+    </plurals>
+    <plurals name="n_answers">
+        <item quantity="one">%1$d ANTWORT DA</item>
+        <item quantity="other">%1$d ANTWORTEN DA</item>
+    </plurals>
+    <plurals name="n_waiting">
+        <item quantity="one">%1$d wartet auf Antwort</item>
+        <item quantity="other">%1$d warten auf Antwort</item>
+    </plurals>
+    <plurals name="n_subfolders">
+        <item quantity="one">%1$d Unterordner</item>
+        <item quantity="other">%1$d Unterordner</item>
+    </plurals>
+    <string name="newest_of">Die neuesten %1$s von %2$s Mails</string>
+    <string name="act_archive">Archivieren</string>
 </resources>

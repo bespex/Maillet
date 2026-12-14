@@ -17,8 +17,11 @@ class SeedAccount {
         val args = InstrumentationRegistry.getArguments()
         Assume.assumeTrue("seed=true not given", args.getString("seed") == "true")
         val store = AccountStore(InstrumentationRegistry.getInstrumentation().targetContext)
-        store.save(listOf(Account("test", "Test", AccountSettings(
-            ServerSettings("10.0.2.2", 3993, Security.SSL), ServerSettings("10.0.2.2", 3465, Security.SSL),
-            "me", "pw", "me@test.example", allowInvalidCerts = true))))
+        // "-e accounts me,work" for several accounts; the user name on the server is the account's name.
+        store.save((args.getString("accounts") ?: "me").split(',').map { user ->
+            Account(if (user == "me") "test" else user, if (user == "me") "Test" else user.replaceFirstChar { it.uppercase() }, AccountSettings(
+                ServerSettings("10.0.2.2", 3993, Security.SSL), ServerSettings("10.0.2.2", 3465, Security.SSL),
+                user, "pw", "$user@test.example", allowInvalidCerts = true))
+        })
     }
 }

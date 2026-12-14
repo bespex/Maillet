@@ -1,6 +1,6 @@
 # Oberfläche: Maillet Android
 
-Stand: 2026-12-13. **Das Bedienkonzept A30 hat Vorrang vor allem, was unten noch von „Im Fokus“, „Aufgabe“, Anpinnen oder drei Orten spricht; umgesetzt ist es in A31 (Leiste Im Blick, Gemerkt, Tropfen, Postfächer, Einstellungen; Logo als Suche; Stern statt Ordner `Tasks`).** Der Click-Dummy ist darin noch nicht nachgezogen (siehe `../kit/docs/bedienkonzept/index.html` als Zielbild). Zielbild ist der Click-Dummy `click-dummy/index.html` (Zielbild, kein Bauplan; Abweichungen nur
+Stand: 2026-12-14. **Das Bedienkonzept A30 hat Vorrang vor allem, was unten noch von „Im Fokus“, „Aufgabe“, Anpinnen oder drei Orten spricht; umgesetzt ist es in A31 (Leiste Im Blick, Gemerkt, Tropfen, Postfächer, Einstellungen; Logo als Suche; Stern statt Ordner `Tasks`).** Der Click-Dummy ist darin noch nicht nachgezogen (siehe `../kit/docs/bedienkonzept/index.html` als Zielbild). Zielbild ist der Click-Dummy `click-dummy/index.html` (Zielbild, kein Bauplan; Abweichungen nur
 nach Rückfrage). Look und Bedienung folgen `Tasqlet-Android`: große Titel, die mit dem Inhalt scrollen, Karten
 mit großen Rundungen, Zeilen von mindestens 56 bis 76 px, Mitte der unteren Leiste ein großer Knopf, Wischen
 auf Zeilen, „Rückgängig“ in jeder Rückmeldung, Eingaben als Vollbild. Farbe der App: Petrol (`GESTALTUNG.md`),
@@ -40,7 +40,7 @@ Eine Liste, drei Bereiche, jede Zeile mit Kennzeichen (Farbe am linken Rand **un
   Bedienungshilfe und erscheint als Hinweis beim Gedrückthalten; die Symbole sind dieselben wie am Desktop.
 - **Löschen** ist eine zuschaltbare Entscheidung (Einstellungen → Entscheidungen). Eingeschaltet erscheint ein
   Papierkorb-Symbol; das erste Tippen färbt es um und fragt „Sicher?“ (drei Sekunden), erst das zweite löscht.
-  Ausgeschaltet gibt es nirgends einen Löschen-Knopf. Auch hier „Rückgängig“.
+  Ausgeschaltet steht Löschen nur im Menü „Mehr“ der geöffneten Mail (A36). Auch hier „Rückgängig“.
 - Wischen in Listen: rechts = erledigt, links = Aufgabe.
 - Einstellung „Im Fokus zeigt“: nur Neues, Aufgaben, Wartendes (Standard) oder zusätzlich der Rest des Eingangs.
 - Der Zustand ist ein **Ordner oder Flag auf dem Server** (Grundsatz in `CLAUDE.md`): Aufgabe = Aufgaben-Ordner,
@@ -48,15 +48,16 @@ Eine Liste, drei Bereiche, jede Zeile mit Kennzeichen (Farbe am linken Rand **un
 
 ## 3. Postfächer
 
-Aufbau, der mit einem Konto (der Normalfall) schlicht bleibt und mit mehreren wächst:
+Nur Zahlen, keine Mails (A35); was in einem Ordner liegt, zeigt erst das Tippen:
 
-- Oben drei **Zustandskacheln**: Entwürfe, Aufgaben, Postausgang, jede mit Zahl. Ein Tippen führt in die Liste. Der
-  Postausgang (Mails, die auf Netz warten) färbt sich bernsteinfarben, wenn etwas drinliegt; in seiner Liste gibt es
-  „Jetzt senden“ und „Verwerfen“.
-- **Ein Konto:** Darunter stehen die **Ordner** direkt als Liste (Eingang, Gesendet, Entwürfe, Archiv, Papierkorb,
-  eigene Ordner), ohne Konto-Kopf. Ordner sind flach, Unterordner erscheinen als eigene Einträge mit Pfad (A16).
-- **Mehrere Konten:** Zusätzlich ein Block „Alle Konten“ (Alle Eingänge, Alle gesendeten) und je Konto eine
-  einklappbare Karte mit den Ordnern; nur das gerade gebrauchte Konto ist offen.
+- **Eingang** als große Karte: ungelesen, insgesamt, älteste Mail, „Antwort da“.
+- **Entwürfe, Gesendet, Archiv** als Zeilen einer Karte: Anzahl, bei Gesendet dazu „n warten auf Antwort“, beim Archiv
+  keine Zahl. **Spam und Papierkorb** als kleine Kacheln mit Anzahl. Der Postausgang folgt mit T24.
+- **Mehrere Konten:** Auswahl „Alle“ und je Konto mit der Zahl der ungelesenen Mails. „Alle“ zählt zusammen und öffnet
+  auch die Ordner aller Konten zusammen. Mit einem Konto entfällt die Auswahl.
+- **Meine Ordner** stehen beim Konto, als Liste mit Anzahl, eine Ebene je Schritt; am Ende „Neuer Ordner“.
+- **Ordner offen:** die neuesten 100 Mails, nach Tagen gegliedert.
+- **Zeilen in allen Listen** in drei Dichten (Kompakt, Normal, Ausführlich), umzuschalten im Kopf der Liste.
 - Der **Verbindungszustand** der Konten steht nicht hier, sondern in den **Einstellungen** (oben „Konten“: Punkt,
   Text, „Neu anmelden“; dazu „Meldung neuer Mails“ mit „Jetzt prüfen“). Hat ein Konto einen Fehler, trägt das
   **Einstellungs-Symbol einen roten Punkt**, auf jeder Ansicht.
