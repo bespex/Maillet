@@ -23,6 +23,7 @@ private val PATHS: Map<String, List<String>> = mapOf(
     "mark" to listOf("M7 4h10v16l-5-4-5 4z"),
     "star" to listOf("M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"),
     "eye" to listOf("M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"),
+    "eyeoff" to listOf("M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0", "M4 4l16 16"),
     "mute" to listOf("M11 5L6 9H2v6h4l5 4z", "M22 9l-6 6M16 9l6 6"),
     "more" to listOf("M4 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0", "M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0", "M18 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0"),
     "reply" to listOf("M9 14L4 9l5-5", "M4 9h10a6 6 0 0 1 6 6v3"),

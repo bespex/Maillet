@@ -27,9 +27,8 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun ProviderPicker(providers: List<MailProvider>, onBack: () -> Unit, onPick: (MailProvider?) -> Unit) {
     BackHandler(onBack = onBack)
-    Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
-        Row { IconTap("back", stringResource(R.string.back), onBack) }
-        Header(stringResource(R.string.add_account), stringResource(R.string.pick_hint))
+    Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 40.dp)) {
+        Header(stringResource(R.string.add_account), stringResource(R.string.pick_hint), onBack)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             providers.sortedBy { it.name.lowercase() }.forEach { p ->
                 Row(

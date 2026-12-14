@@ -55,13 +55,20 @@ fun ActionBar(model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> 
     var filing by remember { mutableStateOf(false) }
     var sure by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
+    val glide = LocalGlide.current
     LaunchedEffect(sure) { if (sure) { delay(3000); sure = false } }
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
         if (item.draft) { ActionIcon("edit", stringResource(R.string.act_edit_draft), mq.accent) { onCompose(Seed(Mode.DRAFT, item)) }; return@Row }
-        ActionIcon("reply", stringResource(R.string.reply), mq.accent) { onCompose(Seed(Mode.REPLY, item)) }
-        ActionIcon("check", stringResource(R.string.act_done), mq.ok) { model.decide(item, Act.DONE); onDecided() }
+        // A sent mail that waits for an answer is nudged ("Nachhaken") or no longer expected; every other mail is answered or done.
+        if (item.kind == Kind.WAIT) {
+            ActionIcon("reply", stringResource(R.string.act_chase), mq.accent) { onCompose(Seed(Mode.CHASE, item)) }
+            ActionIcon("check", stringResource(R.string.act_stop_waiting), mq.ok) { model.endWaiting(item); onDecided() }
+        } else {
+            ActionIcon("reply", stringResource(R.string.reply), mq.accent) { onCompose(Seed(Mode.REPLY, item)) }
+            ActionIcon("check", stringResource(R.string.act_done), mq.ok) { glide(1f) { model.decide(item, Act.DONE); onDecided() } }
+        }
         if (item.kind != Kind.TASK && item.kind != Kind.WAIT) {
-            ActionIcon("mark", stringResource(if (kept) R.string.act_unkeep else R.string.act_keep), if (kept) mq.amber else mq.ink) { onKeep(!kept) }
+            ActionIcon("mark", stringResource(if (kept) R.string.act_unkeep else R.string.act_keep), if (kept) mq.amber else mq.ink) { if (kept) onKeep(false) else glide(-1f) { onKeep(true) } }
         }
         ActionIcon("folder", stringResource(R.string.act_file)) { filing = true }
         Box {
@@ -73,11 +80,11 @@ fun ActionBar(model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> 
         if (model.prefs.deleteOffered) {
             if (sure) Text(
                 stringResource(R.string.act_sure), color = mq.onAccent, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(mq.accent).clickable { model.decide(item, Act.TRASH); onDecided() }.padding(horizontal = 14.dp, vertical = 14.dp),
+                modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(mq.accent).clickable { glide(1f) { model.decide(item, Act.TRASH); onDecided() } }.padding(horizontal = 14.dp, vertical = 14.dp),
             ) else ActionIcon("trash", stringResource(R.string.act_delete)) { sure = true }
         }
     }
-    if (filing) FilePicker(model, item.account, onPick = { filing = false; model.decide(item, Act.FILE, it); onDecided() }, onClose = { filing = false })
+    if (filing) FilePicker(model, item.account, onPick = { filing = false; glide(1f) { model.decide(item, Act.FILE, it); onDecided() } }, onClose = { filing = false })
 }
 
 private fun fileOrder(f: FolderInfo) = if (f.role == run.bespex.maillet.core.FolderRole.ARCHIVE) 0 else 1

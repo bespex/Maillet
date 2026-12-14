@@ -13,13 +13,17 @@ import run.bespex.maillet.core.MailSummary
 /** Announces new mails (with "done" and "keep" in the notification) and tells which ones are new. */
 object Notifier {
     const val CHANNEL_MAIL = "mail"
-    const val CHANNEL_SERVICE = "service"
+    const val CHANNEL_SERVICE = "service2"
+    private const val CHANNEL_SERVICE_OLD = "service"
     private const val GROUP = "new-mail"
 
     fun channels(c: Context) {
         val nm = c.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL_MAIL, c.getString(R.string.ch_mail), NotificationManager.IMPORTANCE_DEFAULT))
-        nm.createNotificationChannel(NotificationChannel(CHANNEL_SERVICE, c.getString(R.string.ch_service), NotificationManager.IMPORTANCE_MIN))
+        // The service notice must not count on the launcher icon: that number is for mails waiting. A channel keeps its badge
+        // setting once created, hence a new id; the old one goes.
+        nm.deleteNotificationChannel(CHANNEL_SERVICE_OLD)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_SERVICE, c.getString(R.string.ch_service), NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) })
     }
 
     fun id(account: String, uid: Long) = (account.hashCode() * 31 + uid.toInt()) and 0x7fffffff or 0x100
@@ -67,6 +71,23 @@ object Notifier {
     }
 
     fun cancel(c: Context, account: String, uid: Long) = NotificationManagerCompat.from(c).cancel(id(account, uid))
+
+    /**
+     * Removes the notifications of mails that are no longer waiting for a decision (decided or read on another device), and the group
+     * summary when no mail notification is left. Only judged when every account was read without error (a notification does not tell its account).
+     */
+    fun sync(c: Context, items: List<Item>) {
+        val nm = c.getSystemService(NotificationManager::class.java)
+        val waiting = items.filter { (it.kind == Kind.NEW || it.kind == Kind.NOISE || it.kind == Kind.OLD) && !it.mail.seen }
+            .map { id(it.account.id, it.mail.uid) }.toSet()
+        var left = 0
+        for (n in nm.activeNotifications) {
+            if (n.id == 1 || n.notification.channelId != CHANNEL_MAIL) continue
+            if (n.id in waiting) { left++; continue }
+            nm.cancel(n.id)
+        }
+        if (left == 0) nm.cancel(1)
+    }
 
     /** Looks into the inbox of every account once (for the periodic check and "check now"); returns how many accounts failed. */
     fun checkAll(c: Context): Int {

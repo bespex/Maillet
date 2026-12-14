@@ -11,15 +11,23 @@ class Prefs(context: Context) {
         get() = p.getBoolean("imagesAlways", false)
         set(v) = p.edit().putBoolean("imagesAlways", v).apply()
 
-    /** Mails of the last days count as new in "Im Fokus" (as on the desktop). */
-    var inboxDays: Int
-        get() = p.getInt("inboxDays", 7)
-        set(v) = p.edit().putInt("inboxDays", v).apply()
+    /**
+     * The days the user had set under "Days that count as new" before "Im Blick" showed every undecided mail (A32). Only read once,
+     * as the first cutoff offered when an old inbox is tidied; null when it was never changed.
+     */
+    val legacyDays: Int? get() = if (p.contains("inboxDays")) p.getInt("inboxDays", 14).coerceIn(1, 60) else null
 
-    /** Also show the rest of the inbox in "Im Fokus". */
-    var showRest: Boolean
-        get() = p.getBoolean("showRest", false)
-        set(v) = p.edit().putBoolean("showRest", v).apply()
+    /** Whether the question about the old inbox of an account has been answered (A32), and the fixed cutoff (a day number) when it was left lying. */
+    fun oldAsked(account: String): Boolean = p.getBoolean("oldAsked-$account", false)
+    fun oldBefore(account: String): Long? = if (p.contains("oldBefore-$account")) p.getLong("oldBefore-$account", 0) else null
+    fun setOldChoice(account: String, before: Long?) = p.edit().apply {
+        putBoolean("oldAsked-$account", true)
+        if (before == null) remove("oldBefore-$account") else putLong("oldBefore-$account", before)
+    }.apply()
+
+    /** How many mails were decided today on this phone (A33): lives here only and starts again at midnight. */
+    fun decidedToday(): Int = if (p.getString("decidedDay", null) == java.time.LocalDate.now().toString()) p.getInt("decidedCount", 0) else 0
+    fun bumpDecided(delta: Int) = p.edit().putString("decidedDay", java.time.LocalDate.now().toString()).putInt("decidedCount", (decidedToday() + delta).coerceAtLeast(0)).apply()
 
     /** The mail taken into focus (`Item.key`); lives on this phone only and may be lost without harm (A30). */
     var focusKey: String?

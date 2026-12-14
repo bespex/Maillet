@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +48,16 @@ fun keepAction(model: MailModel, item: Item) =
     SwipeAction(stringResource(R.string.act_keep), KeepMark, mq.amberSoft, mq.amber) { model.decide(item, Act.KEEP) }
 
 @Composable
+fun endWaitAction(model: MailModel, item: Item) =
+    SwipeAction(stringResource(R.string.act_stop_waiting), TickMark, mq.ok, mq.onOk) { model.endWaiting(item) }
+
+/**
+ * Lets the row around a button glide away before the decision runs (M6): given the direction (1 = right, -1 = left) and what to do
+ * afterwards. Without a swipe row around, the decision runs at once.
+ */
+val LocalGlide = androidx.compose.runtime.staticCompositionLocalOf<(Float, () -> Unit) -> Unit> { { _, then -> then() } }
+
+@Composable
 fun doneAction(model: MailModel, item: Item) =
     SwipeAction(stringResource(R.string.act_done), TickMark, mq.ok, mq.onOk) { model.decide(item, Act.DONE) }
 
@@ -67,6 +78,12 @@ fun SwipeRow(
     val rightNow by rememberUpdatedState(right)
     val leftNow by rememberUpdatedState(left)
     val impulse = rememberImpulse()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val glide = remember { { dir: Float, then: () -> Unit ->
+        scope.launch { animate(x, dir * width, animationSpec = tween(200)) { now, _ -> x = now }; then(); x = 0f }
+        Unit
+    } }
+    androidx.compose.runtime.CompositionLocalProvider(LocalGlide provides glide) {
     Box(Modifier.padding(bottom = 10.dp).fillMaxWidth().onSizeChanged { width = it.width }) {
         val shown = if (x > 0) right else if (x < 0) left else null
         if (shown != null) {
@@ -101,7 +118,7 @@ fun SwipeRow(
                     }
                     if (action != null) {
                         impulse()
-                        animate(v, if (v > 0) width.toFloat() else -width.toFloat(), animationSpec = tween(160)) { now, _ -> x = now }
+                        animate(v, if (v > 0) width.toFloat() else -width.toFloat(), animationSpec = tween(200)) { now, _ -> x = now }
                         action.run()
                         x = 0f
                     } else {
@@ -110,5 +127,6 @@ fun SwipeRow(
                 },
             ),
         ) { content() }
+    }
     }
 }

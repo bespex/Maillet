@@ -186,6 +186,101 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
         messages.reversed().map { summarize(f, it) }
     }
 
+    /** How many mails [folder] holds. */
+    @Synchronized
+    fun count(folder: String): Int = withFolder(folder, Folder.READ_ONLY) { it.messageCount }
+
+    /** Mails received on or after [from], newest first (at most [limit]): what is in view when an old inbox is cut off. */
+    @Synchronized
+    fun listFrom(folder: String, from: Date, limit: Int = 200): List<MailSummary> = withFolder(folder, Folder.READ_ONLY) { f ->
+        val found = f.search(jakarta.mail.search.ReceivedDateTerm(jakarta.mail.search.ComparisonTerm.GE, from))
+        val messages = found.sortedBy { it.messageNumber }.takeLast(limit).toTypedArray()
+        if (messages.isEmpty()) return@withFolder emptyList()
+        f.fetch(messages, summaryProfile())
+        messages.reversed().map { summarize(f, it) }
+    }
+
+    /** The UIDs of the mails of [folder] that came before [before] and carry no star, not deleted: the old inbox. Oldest first. */
+    @Synchronized
+    fun oldUids(folder: String, before: Date): List<Long> = withFolder(folder, Folder.READ_ONLY) { f ->
+        val term = jakarta.mail.search.AndTerm(
+            arrayOf(
+                jakarta.mail.search.ReceivedDateTerm(jakarta.mail.search.ComparisonTerm.LT, before),
+                jakarta.mail.search.FlagTerm(Flags(Flags.Flag.FLAGGED), false),
+                jakarta.mail.search.FlagTerm(Flags(Flags.Flag.DELETED), false),
+            ),
+        )
+        val found = f.search(term).sortedBy { it.messageNumber }.toTypedArray()
+        if (found.isEmpty()) return@withFolder emptyList()
+        f.fetch(found, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID) })
+        found.map { f.getUID(it) }
+    }
+
+    /** How many mails of [folder] came before [before], without a star and not deleted (see [oldUids]); asks only for the number. */
+    @Synchronized
+    fun countOld(folder: String, before: Date): Int = withFolder(folder, Folder.READ_ONLY) { f ->
+        f.search(
+            jakarta.mail.search.AndTerm(
+                arrayOf(
+                    jakarta.mail.search.ReceivedDateTerm(jakarta.mail.search.ComparisonTerm.LT, before),
+                    jakarta.mail.search.FlagTerm(Flags(Flags.Flag.FLAGGED), false),
+                    jakarta.mail.search.FlagTerm(Flags(Flags.Flag.DELETED), false),
+                ),
+            ),
+        ).size
+    }
+
+    /** The newest [limit] mails of [folder] that came before [before] and carry no star (the old inbox, to look at it). */
+    @Synchronized
+    fun listBefore(folder: String, before: Date, limit: Int = 100): List<MailSummary> = withFolder(folder, Folder.READ_ONLY) { f ->
+        val term = jakarta.mail.search.AndTerm(
+            jakarta.mail.search.ReceivedDateTerm(jakarta.mail.search.ComparisonTerm.LT, before),
+            jakarta.mail.search.FlagTerm(Flags(Flags.Flag.FLAGGED), false),
+        )
+        val messages = f.search(term).sortedBy { it.messageNumber }.takeLast(limit).toTypedArray()
+        if (messages.isEmpty()) return@withFolder emptyList()
+        f.fetch(messages, summaryProfile())
+        messages.reversed().map { summarize(f, it) }
+    }
+
+    /**
+     * Moves many mails at once, as one step of a tidy-up: read state and stars stay as they are. Returns the `Message-ID`s
+     * of what was moved (a mail without one cannot be brought back), so that the step can be undone.
+     */
+    @Synchronized
+    fun moveMany(folder: String, uids: List<Long>, target: String): List<String> {
+        if (uids.isEmpty()) return emptyList()
+        ensureFolder(target)
+        return withFolder(folder, Folder.READ_WRITE) { f ->
+            val messages = f.getMessagesByUID(uids.toLongArray()).filterNotNull().toTypedArray()
+            if (messages.isEmpty()) return@withFolder emptyList()
+            val profile = FetchProfile().apply { add("Message-ID") }
+            f.fetch(messages, profile)
+            val ids = messages.mapNotNull { (it as MimeMessage).getHeader("Message-ID")?.firstOrNull()?.trim()?.trim('<', '>') }
+            val dest = store().getFolder(target)
+            val imap = store() as org.eclipse.angus.mail.imap.IMAPStore
+            if (imap.hasCapability("MOVE")) {
+                f.moveMessages(messages, dest)
+            } else {
+                f.copyMessages(messages, dest)
+                messages.forEach { it.setFlag(Flags.Flag.DELETED, true) }
+                if (imap.hasCapability("UIDPLUS")) f.expunge(messages) else f.expunge()
+            }
+            ids
+        }
+    }
+
+    /** Brings back what [moveMany] moved: each mail is found in [from] by its `Message-ID` and put into [to] again, untouched. Returns how many came back. */
+    fun moveBack(from: String, to: String, messageIds: List<String>): Int {
+        var back = 0
+        for (id in messageIds) {
+            val uid = findByMessageId(from, id) ?: continue
+            move(from, uid, to, markSeen = false)
+            back++
+        }
+        return back
+    }
+
     /** Mails that arrived in the last [days] days, newest first (at most [limit]). */
     @Synchronized
     fun listSince(folder: String, days: Int, limit: Int = 200): List<MailSummary> = withFolder(folder, Folder.READ_ONLY) { f ->

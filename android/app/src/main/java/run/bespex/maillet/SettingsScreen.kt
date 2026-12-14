@@ -40,9 +40,7 @@ fun SettingsScreen(model: MailModel, onEditAccount: (Account?) -> Unit) {
     val accounts by model.accounts.collectAsState()
     val focus by model.focus.collectAsState()
     var images by remember { mutableStateOf(model.prefs.imagesAlways) }
-    var rest by remember { mutableStateOf(model.prefs.showRest) }
     var delete by remember { mutableStateOf(model.prefs.deleteOffered) }
-    var days by remember { mutableStateOf(model.prefs.inboxDays) }
     var wait by remember { mutableStateOf(model.prefs.undoSendSeconds) }
     var mode by remember { mutableStateOf(model.prefs.notifyMode) }
     var poll by remember { mutableStateOf(model.prefs.pollMinutes) }
@@ -72,20 +70,6 @@ fun SettingsScreen(model: MailModel, onEditAccount: (Account?) -> Unit) {
         }
         SecondaryButton(stringResource(R.string.add_account), { onEditAccount(null) }, Modifier.padding(top = 4.dp))
         Label(stringResource(R.string.label_display))
-        listOf(false to R.string.inbox_new, true to R.string.inbox_all).forEach { (all, title) ->
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).selectable(rest == all, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = { rest = all; model.prefs.showRest = all; model.refresh() }).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.RadioButton(rest == all, null)
-                Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                    Text(stringResource(title), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                    Text(stringResource(if (all) R.string.inbox_all_hint else R.string.inbox_new_hint), color = mq.muted, fontSize = 13.sp)
-                }
-            }
-        }
-        if (!rest) SettingRow(stringResource(R.string.set_days), null) {
-            Stepper("−") { if (days > 1) { days--; model.prefs.inboxDays = days; model.refresh() } }
-            Text("$days", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 12.dp))
-            Stepper("+") { if (days < 60) { days++; model.prefs.inboxDays = days; model.refresh() } }
-        }
         SwitchRow(stringResource(R.string.set_images), stringResource(R.string.set_images_hint), images) { images = it; model.prefs.imagesAlways = it }
         SwitchRow(stringResource(R.string.set_delete), stringResource(R.string.set_delete_hint), delete) { delete = it; model.prefs.deleteOffered = it }
         SettingRow(stringResource(R.string.set_undo), stringResource(R.string.set_undo_hint)) {

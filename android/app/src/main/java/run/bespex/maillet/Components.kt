@@ -31,17 +31,33 @@ import run.bespex.maillet.core.MailSummary
 /** The mark of a row: what the mail is here (NEU, ANTWORT DA, AUFGABE for the old task folder, WARTET), in words and colour. */
 @Composable
 fun Tag(item: Item) {
+    if (item.kind == Kind.WAIT) { WaitState(item); return }
     val (text, fg, bg) = when {
         item.kind == Kind.NEW && item.answerTo != null -> Triple(stringResource(R.string.tag_answer), mq.accent, mq.accentSoft)
         item.kind == Kind.NEW -> Triple(stringResource(R.string.tag_new), mq.accent, mq.accentSoft)
         item.kind == Kind.TASK -> Triple(stringResource(R.string.tag_task), mq.amber, mq.amberSoft)
-        item.kind == Kind.WAIT -> Triple(stringResource(R.string.tag_wait), mq.wait, mq.waitSoft)
         else -> return
     }
     Text(
         text, color = fg, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp,
         modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp),
     )
+}
+
+/**
+ * What a mail that waits for an answer is: an amber dot and how long it has waited, "nachgehakt" after a nudge (M4). A dot that always
+ * looks the same: age is no deadline, so nothing is coloured or announced by it.
+ */
+@Composable
+fun WaitState(item: Item) {
+    val age = ageText(LocalContext.current, item.mail.date)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("●", color = mq.amber, fontSize = 11.sp)
+        Text(
+            stringResource(R.string.wait_state, age) + if (item.followed) " · " + stringResource(R.string.wait_followed) else "",
+            color = mq.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+        )
+    }
 }
 
 @Composable
@@ -63,7 +79,7 @@ fun who(item: Item): String {
 fun MailRow(item: Item, onOpen: () -> Unit, bare: Boolean = false) {
     val ctx = LocalContext.current
     val m = item.mail
-    val rim = when (item.kind) { Kind.NEW -> mq.accent; Kind.KEPT, Kind.TASK -> mq.amber; Kind.WAIT -> mq.wait; Kind.NOISE, Kind.REST -> Color.Transparent }
+    val rim = when (item.kind) { Kind.NEW -> mq.accent; Kind.KEPT, Kind.TASK -> mq.amber; Kind.WAIT -> mq.wait; Kind.NOISE, Kind.OLD, Kind.REST -> Color.Transparent }
     val shape = RoundedCornerShape(22.dp)
     // Bare: the swipe row brings the card.
     val frame = if (bare) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().padding(bottom = 10.dp).card(shape)
@@ -79,7 +95,9 @@ fun MailRow(item: Item, onOpen: () -> Unit, bare: Boolean = false) {
                 Text(m.subject.ifBlank { stringResource(R.string.no_subject) }, fontFamily = MailFont, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                     Tag(item)
-                    Text(whenText(ctx, m.date), color = mq.muted, fontSize = 13.sp)
+                    // What is kept or waits shows how long (M4, M5); the rest shows when it came.
+                    val stamp = when (item.kind) { Kind.WAIT -> null; Kind.KEPT, Kind.TASK -> ageText(ctx, m.date); else -> whenText(ctx, m.date) }
+                    if (stamp != null) Text(stamp, color = mq.muted, fontSize = 13.sp)
                 }
             }
         }

@@ -36,7 +36,7 @@ Eine Liste, drei Bereiche, jede Zeile mit Kennzeichen (Farbe am linken Rand **un
 - Die erste neue Mail ist die große Karte, die übrigen stehen unter „Danach“. **Ein Tippen auf die Karte oder die
   Zeile öffnet die Mail** (kein „Lesen“-Knopf).
 - **Aktionen als Symbole ohne Beschriftung**, dieselben wie am Desktop: ↩ Antworten, ✓ Erledigt, ☑ Aufgabe,
-  Ordner = Ablegen, ⋯ Mehr (Weiterleiten, Anpinnen, Rauschen, Zu Kontakten hinzufügen). Der Name steht in der
+  Ordner = Ablegen, ⋯ Mehr (Weiterleiten, Anpinnen, Nebenbei, Zu Kontakten hinzufügen). Der Name steht in der
   Bedienungshilfe und erscheint als Hinweis beim Gedrückthalten; die Symbole sind dieselben wie am Desktop.
 - **Löschen** ist eine zuschaltbare Entscheidung (Einstellungen → Entscheidungen). Eingeschaltet erscheint ein
   Papierkorb-Symbol; das erste Tippen färbt es um und fragt „Sicher?“ (drei Sekunden), erst das zweite löscht.
@@ -90,7 +90,7 @@ Antworten ist ein Teil der Bearbeitung, kein eigener Weg:
 
 Android erlaubt den Zugriff auf das Adressbuch über die Berechtigung „Kontakte lesen“ (freiwillig, die App läuft
 auch ohne). Nutzen: bekannte Absender kennzeichnen („In Kontakten“; unbekannte bieten „Zu Kontakten“), Vorschläge im
-Feld „An“, Hilfe bei der Einstufung Mensch oder Rauschen (A13). Hinzufügen geht ohne Schreibrecht: Die App öffnet den
+Feld „An“, Hilfe bei der Einstufung Mensch oder Nebenbei (A13). Hinzufügen geht ohne Schreibrecht: Die App öffnet den
 „Kontakt anlegen“-Bildschirm der Kontakte-App mit Name und Adresse, gespeichert wird dort. Die Daten bleiben auf
 dem Handy. Kontakte eines Mail-Dienstes (z. B. mailbox.org per CardDAV) erscheinen, sobald sie das Handy
 synchronisiert, etwa mit DAVx5.

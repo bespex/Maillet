@@ -56,7 +56,7 @@ fun KeptScreen(model: MailModel, onOpen: (Item) -> Unit, onAddAccount: () -> Uni
             }
             if (v.waiting.isNotEmpty()) {
                 Label(stringResource(R.string.label_waiting), v.waiting.size)
-                v.waiting.forEach { key(it.key) { MailRow(it, { onOpen(it) }) } }
+                v.waiting.forEach { key(it.key) { SwipeRow(endWaitAction(model, it), null) { MailRow(it, { onOpen(it) }, bare = true) } } }
             }
         }
     }

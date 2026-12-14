@@ -27,6 +27,18 @@ fun whenText(c: Context, t: Instant?): String {
     }
 }
 
+/** How long ago, in days, as a phrase that starts with "since"/"seit": today, yesterday, n days, from eight weeks on n weeks (M4, M5). */
+fun ageText(c: Context, t: Instant?): String {
+    if (t == null) return ""
+    val days = java.time.temporal.ChronoUnit.DAYS.between(t.atZone(ZoneId.systemDefault()).toLocalDate(), LocalDate.now())
+    return when {
+        days <= 0 -> c.getString(R.string.age_today)
+        days == 1L -> c.getString(R.string.age_yesterday)
+        days < 56 -> c.getString(R.string.age_days, days.toInt())
+        else -> c.getString(R.string.age_weeks, (days / 7).toInt())
+    }
+}
+
 /** Last resort for an address no provider list knows: the usual names `imap.<domain>` and `smtp.<domain>` (users can change them). */
 data class Guess(val imapHost: String, val smtpHost: String, val imapPort: Int = 993, val smtpPort: Int = 465)
 

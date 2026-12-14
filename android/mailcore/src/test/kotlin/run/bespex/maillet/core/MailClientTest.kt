@@ -6,6 +6,7 @@ import jakarta.mail.Session
 import jakarta.mail.internet.InternetAddress
 import jakarta.mail.internet.MimeMessage
 import java.net.ServerSocket
+import java.util.Date
 import java.util.Properties
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -263,5 +264,32 @@ class MailClientTest {
         } finally {
             watcher.stop()
         }
+    }
+
+    @Test
+    fun tidiesTheOldInboxInChunksLeavesStarsAndReadStateAndCanUndo() {
+        repeat(6) { deliver("a@x.example", "Old $it", "x") }
+        val all = client.list("INBOX")
+        // One starred mail stays; one read mail stays read on the way.
+        client.setFlagged("INBOX", all.first { it.subject == "Old 0" }.uid, true)
+        client.setSeen("INBOX", all.first { it.subject == "Old 1" }.uid, true)
+        val tomorrow = Date(System.currentTimeMillis() + 86_400_000L)
+        val yesterday = Date(System.currentTimeMillis() - 86_400_000L)
+        assertEquals(0, client.oldUids("INBOX", yesterday).size, "nothing came before yesterday")
+        val old = client.oldUids("INBOX", tomorrow)
+        assertEquals(5, old.size, "the starred mail is not old")
+        assertEquals(6, client.count("INBOX"))
+        val ids = old.chunked(2).flatMap { client.moveMany("INBOX", it, "Archive") }
+        assertEquals(5, ids.size)
+        assertEquals(listOf("Old 0"), client.list("INBOX").map { it.subject })
+        val archived = client.list("Archive")
+        assertEquals(5, archived.size)
+        assertTrue(archived.single { it.subject == "Old 1" }.seen, "read stays read")
+        assertTrue(archived.filter { it.subject != "Old 1" }.none { it.seen }, "unread stays unread")
+        assertEquals(5, client.moveBack("Archive", "INBOX", ids))
+        assertEquals(6, client.list("INBOX").size)
+        assertTrue(client.list("INBOX").single { it.subject == "Old 1" }.seen)
+        assertEquals(5, client.listBefore("INBOX", tomorrow).size)
+        assertEquals(6, client.listFrom("INBOX", yesterday).size)
     }
 }

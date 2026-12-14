@@ -98,6 +98,7 @@ private fun App(model: MailModel) {
         }
         androidx.activity.compose.BackHandler(enabled = layers.isEmpty() && tab != Tab.FOCUS) { tab = Tab.FOCUS }
         UndoBar(model)
+        TidyDialog(model)
         // The search lies under the layers: a hit opens in the reader and the search stays behind it.
         scope?.let { sc -> SearchScreen(model, sc, { push(Layer.Reader(it)) }) { scope = null } }
         androidx.compose.runtime.CompositionLocalProvider(LocalOpenSearch provides openSearch) {
@@ -125,7 +126,7 @@ private fun UndoBar(model: MailModel) {
         if (msg != null) Text(msg, color = mq.onAccent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(mq.ink).padding(16.dp))
         else if (u != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(mq.ink).padding(start = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(when (u.act) { Act.DONE -> R.string.msg_done; Act.KEEP -> R.string.msg_kept; Act.FILE -> R.string.msg_filed; Act.TRASH -> R.string.msg_deleted; Act.SEND -> R.string.msg_sending }),
+                u.text ?: stringResource(when (u.act) { Act.DONE -> R.string.msg_done; Act.KEEP -> R.string.msg_kept; Act.FILE -> R.string.msg_filed; Act.TRASH -> R.string.msg_deleted; Act.SEND -> R.string.msg_sending }),
                 color = mq.page, fontSize = 15.sp, modifier = Modifier.weight(1f),
             )
             Text(stringResource(R.string.undo), color = mq.accentSoft, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.clickable { model.undo.value = null; u.run() }.padding(18.dp))

@@ -65,15 +65,15 @@ Prüfung: Abnahme durch den Nutzer im Alltag.
 
 ## E8: Review gegen die Ziele
 
-Status: offen
+Status: in Arbeit
 
 Ziel: „Im Blick“ ist ehrlich, Wartendes altert sichtbar, der leere Eingang belohnt; gleich wie am Desktop (`../Maillet/docs/Review.md`).
 
 Voraussetzung: Maillet Desktop P10 bis P12, je Aufgabe die entsprechende Etappe
 
-- [ ] T28 „Im Blick“ zeigt jede unentschiedene Mail, Altbestand einmal aufräumen
-- [ ] T29 „Nebenbei“ mit „Alles erledigen“, Wortlaut der Meldungen
-- [ ] T30 Warten und Gemerktes mit Alter, Nachhaken
-- [ ] T31 Leerer Eingang als großer Moment, „Heute entschieden“
+- [x] T28 „Im Blick“ zeigt jede unentschiedene Mail, Altbestand einmal aufräumen
+- [x] T29 „Nebenbei“ mit „Alles erledigen“, Wortlaut der Meldungen
+- [x] T30 Warten und Gemerktes mit Alter, Nachhaken
+- [x] T31 Leerer Eingang als großer Moment, „Heute entschieden“
 
 Prüfung: Dieselben Konten zeigen an Handy und Desktop dieselben Mails in „Im Blick“; Wörter und Meldungen sind gleich.

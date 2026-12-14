@@ -50,7 +50,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-enum class Mode { NEW, REPLY, FORWARD, DRAFT }
+enum class Mode { NEW, REPLY, FORWARD, DRAFT, CHASE }
 
 /** What a new mail starts from: nothing, an answer to a mail, a forward, or a draft to write on. */
 data class Seed(val mode: Mode, val item: Item? = null)
@@ -104,6 +104,16 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
                     references = m.references
                     tv = androidx.compose.ui.text.input.TextFieldValue(quote(ctx, item, body), androidx.compose.ui.text.TextRange(0))
                 }
+                Mode.CHASE -> {
+                    // A nudge: an answer to one's own mail, to the same people, with "Antwort erwartet" on.
+                    val m = item.mail
+                    to = m.to.joinToString(", ") { it.address }
+                    subject = prefixed("Re:", m.subject)
+                    inReplyTo = m.messageId
+                    references = m.references
+                    expect = true
+                    tv = androidx.compose.ui.text.input.TextFieldValue(quote(ctx, item, plain(model.body(item))), androidx.compose.ui.text.TextRange(0))
+                }
                 Mode.FORWARD -> {
                     tv = androidx.compose.ui.text.input.TextFieldValue(quote(ctx, item, plain(model.body(item))), androidx.compose.ui.text.TextRange(0))
                     subject = prefixed("Fwd:", item.mail.subject)
@@ -117,7 +127,7 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
             }
         }.onFailure { model.problem.value = it.message }
         ready = true
-        runCatching { if (seed.mode == Mode.REPLY || (seed.mode == Mode.FORWARD && to.isNotBlank())) focus.requestFocus() else toFocus.requestFocus() }
+        runCatching { if (seed.mode == Mode.REPLY || seed.mode == Mode.CHASE || (seed.mode == Mode.FORWARD && to.isNotBlank())) focus.requestFocus() else toFocus.requestFocus() }
     }
 
     fun outgoing() = Outgoing(addresses(to), addresses(cc), subject, text, inReplyTo, references)
@@ -134,7 +144,7 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
 
     fun send(finish: Boolean) {
         val a = account ?: return
-        model.send(a, outgoing(), expect, if (finish) item else null, oldDraft)
+        model.send(a, outgoing(), expect, if (finish) item else null, oldDraft, chase = if (seed.mode == Mode.CHASE) item else null)
         onClose()
     }
 
@@ -142,7 +152,7 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
     // row of choices sits over the keyboard.
     var finishAfter by remember { mutableStateOf(true) }
     val answering = item != null && seed.mode == Mode.REPLY && item.kind != Kind.WAIT
-    val title = stringResource(when (seed.mode) { Mode.REPLY -> R.string.reply; Mode.FORWARD -> R.string.forward; Mode.DRAFT -> R.string.draft; Mode.NEW -> R.string.new_mail })
+    val title = stringResource(when (seed.mode) { Mode.REPLY -> R.string.reply; Mode.FORWARD -> R.string.forward; Mode.DRAFT -> R.string.draft; Mode.CHASE -> R.string.act_chase; Mode.NEW -> R.string.new_mail })
     Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconTap("back", stringResource(R.string.back)) { leave() }

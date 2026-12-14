@@ -244,9 +244,8 @@ fun FolderScreen(model: MailModel, account: Account, folder: String, onOpen: (It
         runCatching { model.folders(account).firstOrNull { it.name == folder } }.getOrNull()?.let { drafts = it.role == FolderRole.DRAFTS; title = folderLabel(it) }
     }
     LaunchedEffect(folder) { runCatching { model.mailsOf(account, folder) }.onSuccess { mails = it }.onFailure { error = it.message } }
-    Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
-        Row { IconTap("back", stringResource(R.string.back), onBack) }
-        Header(title, mails?.size?.let { stringResource(R.string.n_mails, it) })
+    Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 40.dp)) {
+        Header(title, mails?.size?.let { stringResource(R.string.n_mails, it) }, onBack)
         error?.let { Notice(it) }
         if (mails == null && error == null) Text(stringResource(R.string.loading), color = mq.muted)
         mails?.forEach { m -> Item(account, m, Kind.REST, draft = drafts).let { i -> MailRow(i, { onOpen(i) }) } }

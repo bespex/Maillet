@@ -98,9 +98,8 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
         ProviderPicker(list.providers, onDone, onPick = { p -> chosen = p; if (p != null) apply(p, address); picking = false })
         return
     }
-    Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
-        Row { IconTap("back", stringResource(R.string.back), onDone) }
-        Header(stringResource(if (existing == null) R.string.add_account else R.string.edit_account), stringResource(R.string.setup_hint))
+    Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 40.dp)) {
+        Header(stringResource(if (existing == null) R.string.add_account else R.string.edit_account), stringResource(R.string.setup_hint), onDone)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Field(address, ::onAddress, stringResource(R.string.f_address), KeyboardType.Email)
             provider?.let { p -> ProviderCard(p) }
@@ -146,10 +145,16 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
 
 @Composable
 private fun Field(value: String, onChange: (String) -> Unit, label: String, type: KeyboardType = KeyboardType.Text, modifier: Modifier = Modifier, secret: Boolean = false) {
+    var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     OutlinedTextField(
         value, onChange, modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = type),
-        visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        visualTransformation = if (secret && !shown) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        trailingIcon = if (secret) ({
+            androidx.compose.material3.IconButton({ shown = !shown }) {
+                Ic(if (shown) "eyeoff" else "eye", mq.muted)
+            }
+        }) else null,
     )
 }
 

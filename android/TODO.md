@@ -1,6 +1,6 @@
 # TODO
 
-<!-- Nächste Kennungen: T32, I1. -->
+<!-- Nächste Kennungen: T32, I2. -->
 
 ## Offene Punkte
 <!-- Fragestellungen, offene Entscheidungen, notwendige Abklärungen -->
@@ -16,19 +16,9 @@
   - Warum: Die Kopie bei Diensten, die Gesendetes selbst ablegen (Gmail), wird über die Message-ID gefunden und gesternt; getestet ist nur der Weg mit der eigenen Kopie der App (GreenMail), dort auch ohne Absendersuche (GreenMail kann sie nicht).
   - Fertig, wenn: mit einem Gmail- und einem Fastmail-/IONOS-Konto geprüft ist: Merken, Erledigt nimmt den Stern, „Antwort erwartet“ sternt die gesendete Kopie, die Suche nach Absender findet Mails.
 
-- [ ] T28 „Im Blick“ zeigt jede unentschiedene Mail, Altbestand einmal aufräumen
-  - Warum: Mails fallen heute nach der eingestellten Zahl von Tagen still aus „Im Blick“, ohne dass über sie entschieden wurde.
-  - Fertig, wenn: `inboxDays` und `showRest` entfallen sind, Handy und Desktop für dasselbe Konto dieselben Mails zeigen und der Dialog einmal mit „Ins Archiv“ und „Liegen lassen“ erscheint (Stichtag fest 14 Tage, nach dem Update die bisher eingestellten Tage).
-  - Siehe: ../Maillet/docs/Review.md, M1, M2 und „Was davon in die Android-App gehört“
-- [ ] T29 „Nebenbei“ mit „Alles erledigen“, Wortlaut der Meldungen
-  - Fertig, wenn: „Rauschen“ in keinem Text mehr steht, die aufgeklappte Liste am Ende „Alles erledigen“ anbietet und die Meldungen dieselben Texte haben wie am Desktop.
-  - Siehe: ../Maillet/docs/Review.md, M3 und M8
-- [ ] T30 Warten und Gemerktes mit Alter, Nachhaken
-  - Fertig, wenn: das Alter an der Zeile steht, „Nachhaken“ und „Nicht mehr erwarten“ in der geöffneten Mail gehen und Wischen nach rechts an einer wartenden Zeile „Nicht mehr erwarten“ auslöst.
-  - Siehe: ../Maillet/docs/Review.md, M4 und M5
-- [ ] T31 Leerer Eingang als großer Moment, „Heute entschieden“
-  - Fertig, wenn: Haken, rollende Zahl und Tageszahl zu sehen sind und der Impuls `CONFIRM` nur beim leeren Eingang kommt.
-  - Siehe: ../Maillet/docs/Review.md, M6 und M7
+- [ ] T27 Gesendete Mails bei Gmail nicht doppelt ablegen
+  - Warum: Die App legt nach dem Senden immer selbst eine Kopie in „Gesendet“ ab (`MailModel.send` ruft `MailClient.send` ohne `saveCopy = false` auf). Dienste wie Gmail legen sie auch selbst ab, dort kann die Mail doppelt liegen. Am Quelltext gefunden, noch nicht mit einem echten Konto bestätigt.
+  - Fertig, wenn: nach dem Senden über Gmail genau eine Kopie in „Gesendet“ liegt, mit Stern bei „Antwort erwartet“, und andere Dienste ihre Kopie weiter bekommen. Zusammen mit T25 prüfen.
 - [ ] T16 Release-Schlüssel sichern
   - Warum: Mit einem anderen Schlüssel lässt sich eine installierte App nicht aktualisieren (A29).
   - Fertig, wenn: die Schlüsseldatei und ihre Kennwörter (Ort siehe `CLAUDE.md`) an einem zweiten Ort außerhalb des Rechners liegen, etwa im Passwortmanager.
@@ -39,7 +29,7 @@
 - [ ] T14 Schreiben ausbauen: Kontakt-Vorschläge, Anhänge, Senden ohne Netz
   - Warum: E5 schreibt Text-Mails; es fehlen Vorschläge aus dem Adressbuch (nur lesen, A13), Anhänge und ein Postausgang, der ohne Netz wartet und später sendet (bisher bleibt die Mail als Entwurf liegen und es erscheint ein Fehler).
   - Fertig, wenn: die drei Punkte im Schreiben nutzbar sind; ein Senden im Flugmodus geht nach der Rückkehr des Netzes hinaus.
-- [ ] T13 Entscheidungen nachziehen: Rauschen, Kontakte, Ablegen-Kategorien
+- [ ] T13 Entscheidungen nachziehen: Nebenbei, Kontakte, Ablegen-Kategorien
   - Warum: E4 hat die Kernentscheidungen; im UI-Konzept stehen noch „Rauschen“ (stummschalten), „Zu Kontakten hinzufügen“ und beim Ablegen die Kategorien des Desktops samt zuletzt benutzter Ordner.
   - Fertig, wenn: die drei Punkte im Menü „Mehr“ bzw. im Ablegen-Blatt erreichbar sind.
 - [ ] T11 Minimale App für den Test auf dem Handy

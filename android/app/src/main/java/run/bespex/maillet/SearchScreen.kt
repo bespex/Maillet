@@ -69,7 +69,7 @@ fun SearchScreen(model: MailModel, scope: Scope, onOpen: (Item) -> Unit, close: 
     val q = query.trim()
 
     val hits: List<Item> = if (q.isEmpty()) emptyList() else if (local) {
-        val kinds = if (scope == Scope.InView) setOf(Kind.NEW, Kind.NOISE, Kind.REST) else setOf(Kind.KEPT, Kind.TASK, Kind.WAIT)
+        val kinds = if (scope == Scope.InView) setOf(Kind.NEW, Kind.NOISE, Kind.OLD, Kind.REST) else setOf(Kind.KEPT, Kind.TASK, Kind.WAIT)
         state.items.filter { it.kind in kinds && (it.mail.subject.contains(q, true) || (it.mail.from?.display ?: "").contains(q, true) || (it.mail.from?.address ?: "").contains(q, true)) }
             .sortedByDescending { it.mail.date }
     } else found

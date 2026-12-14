@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -14,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -161,3 +163,18 @@ fun Logo(name: String, description: String, modifier: Modifier = Modifier, onCli
 
 /** The name of the logo as a path in the units of the drawing (from the kit's SVG). */
 private const val LOGO_NAME = "M31.07 64 17.91 28.94H17.69Q17.86 30.68 17.97 33.62Q18.08 36.56 18.08 39.75V64H13.43V24.02H20.88L33.2 56.78H33.42L45.97 24.02H53.36V64H48.38V39.42Q48.38 36.5 48.52 33.65Q48.66 30.79 48.77 29H48.54L35.22 64ZM98.31 64 93.5 51.62H77.65L72.89 64H67.79L83.42 23.85H87.95L103.52 64ZM87.5 35.05Q87.34 34.6 86.94 33.42Q86.55 32.25 86.19 30.99Q85.82 29.73 85.6 29.06Q85.21 30.79 84.7 32.44Q84.2 34.1 83.86 35.05L79.33 47.14H91.98ZM129.26 64H114.82V61.09L119.52 60.02V28.05L114.82 26.93V24.02H129.26V26.93L124.56 28.05V60.02L129.26 61.09ZM145.99 64V24.02H151.03V59.52H168.5V64ZM184.34 64V24.02H189.38V59.52H206.85V64ZM245.02 64H222.68V24.02H245.02V28.44H227.72V40.93H244.02V45.3H227.72V59.58H245.02ZM275.47 64H270.43V28.44H257.94V24.02H287.9V28.44H275.47Z"
+
+/** The big tick of an empty inbox (M6): a ring and a tick that is drawn up to [progress] (0 to 1). */
+@Composable
+fun BigCheck(progress: Float, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 96.dp) {
+    val accent = mq.accent
+    val ring = mq.accentSoft
+    Canvas(modifier.size(size)) {
+        val u = this.size.width / 24f
+        drawCircle(ring, 11f * u, style = Stroke(1.5f * u))
+        val measure = PathMeasure().apply { setPath(path("M6.5 12.8l3.8 3.8L17.5 8"), false) }
+        val part = Path()
+        measure.getSegment(0f, measure.length * progress.coerceIn(0f, 1f), part, true)
+        withTransform({ scale(u, u, pivot = Offset.Zero) }) { drawPath(part, accent, style = Stroke(2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+    }
+}
