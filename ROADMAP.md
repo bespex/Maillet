@@ -3,7 +3,7 @@
 <!-- Status: [ ] offen, [~] in Arbeit, [x] erledigt. Etappen in Reihenfolge der Umsetzung. -->
 
 Ziel: Maillet nutzt den gemeinsamen Rahmen der be-spex-Tray-Apps (`../kit/ROADMAP.md` K9, entschieden mit dem Nutzer am 2026-11-26) und hat eine eigene Suche. Es ändert sich, wo Werkzeuge stehen und wie sie bedient werden, nicht der Inhalt.
-Stand: 2026-12-13
+Stand: 2026-12-15
 
 ## P0: Layout des Rahmens
 Status: erledigt
@@ -160,10 +160,68 @@ Ziel: Dokumentation, Screenshots und Version 0.8.0 passen zum neuen Stand.
 Voraussetzung: P4 bis P8, P10, P11 (P12 kann auch nach 0.8.0 kommen)
 
 - [ ] T20 Bedienkonzept und Doku nachziehen
-- [ ] T21 Version 0.8.0 vorbereiten
+- [ ] T21 Praxistest Popup und Seitenleiste (0.8.0 ist veröffentlicht)
 
 Prüfung: Praxistest in Popup und Seitenleiste; Android und Desktop lesen sich in den Begriffen gleich.
 
+## P13: Schreiben vollständig
+Status: offen
+Ziel: Antworten, Weiterleiten und Mail-Links wie gewohnt, gleich wie am Handy (Android E9; Zielbild `../Maillet-Android/docs/zielbild-roadmap.html`, Entscheidungen A53 und A54 in `../Maillet-Android/docs/ENTSCHEIDUNGEN.md`). Dazu die gemeinsamen Einstellungen auf dem Server, auf die die späteren Etappen bauen.
+Voraussetzung: keine
+
+- [ ] T33 Gemeinsame Einstellungen im Ordner „Maillet“ auf dem Server
+- [ ] T34 Allen antworten
+- [ ] T35 Signatur je Konto
+- [ ] T36 Bcc
+- [ ] T37 Mehrere Absenderadressen je Konto (Aliase)
+- [ ] T38 Maillet als Mail-Programm für `mailto:`-Links
+- [ ] T39 Wörter der Kästchen beim Schreiben angleichen
+
+Prüfung: Desktop-Vorschau, dann Testserver: Eine Antwort an alle mit Bcc, Signatur und Alias kommt richtig an; eine am Desktop geänderte Signatur steht danach auch am Handy.
+
+## P14: Lesen und Ordnen
+Status: offen
+Ziel: Mehrere Mails auf einmal entscheiden, auf dem Server suchen, Einladungen beantworten (Android E10).
+Voraussetzung: keine
+
+- [ ] T40 Mehrere Mails auswählen und gemeinsam entscheiden
+- [ ] T41 Suche auf dem Server
+- [ ] T42 Einladungen beantworten
+- [ ] T43 Drucken oder als PDF sichern
+
+Prüfung: Fünf Mails mit Strg-Klick gemeinsam erledigen und rückgängig machen; eine Einladung zusagen; die Suche findet eine Mail, die nicht geladen war.
+
+## P15: Nebenbei und Einteilung
+Status: offen
+Ziel: Die Einteilung erklärt sich, lässt sich korrigieren und gilt auf beiden Geräten gleich; Werbung wird man mit einem Klick los (Android E11).
+Voraussetzung: P13 (T33)
+
+- [ ] T44 Einteilung erklären und korrigieren, auf dem Server
+- [ ] T45 Abbestellen
+- [ ] T46 Spam melden und Absender sperren
+
+Prüfung: Eine Korrektur am Handy gilt nach dem nächsten Abruf am Desktop und umgekehrt; ein Newsletter ist nach „Abbestellen“ abgemeldet und erledigt.
+
+## P16: Adressbuch und Postausgang
+Status: offen
+Ziel: Der Desktop kennt das Adressbuch des Mail-Dienstes; ohne Netz geht keine Mail verloren (Android E12).
+Voraussetzung: P13 (Aliase und Signatur gehören in den Postausgang)
+
+- [ ] T47 Adressbuch per CardDAV, nur lesend
+- [ ] T48 Senden ohne Netz, mit Postausgang
+
+Prüfung: Ohne Netz gesendet, geht die Mail nach der Rückkehr des Netzes hinaus; ein CardDAV-Kontakt holt seine Newsletter-Mail in den Blick.
+
+## P17: Ruhe und Rhythmus
+Status: offen
+Ziel: Maillet stört seltener und zeigt ehrlich, wie es um den Eingang steht (Android E13).
+Voraussetzung: P13 (T33), P16 (T47, für wichtige Kontakte)
+
+- [ ] T49 Postzeiten und Ruhe
+- [ ] T50 Wochenblick am leeren Eingang
+
+Prüfung: Ein Tag mit drei Postzeiten: Zwischendurch erscheinen nur Mails wichtiger Kontakte, Codes und erwartete Antworten.
+
 ## Später
 
-- Schreiben ausbauen und Senden über Outlook (Ideen I1), Schnellantworten, Delegieren, Antwortschuld (I2).
+- Formatierter Text beim Schreiben, nur wenn die schlichte Mail nicht reicht; Senden über Outlook (Idee I1), Schnellantworten, Delegieren, Antwortschuld (I2).
