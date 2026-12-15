@@ -11,7 +11,10 @@ import jakarta.mail.Store
 import jakarta.mail.UIDFolder
 import jakarta.mail.internet.ContentType
 import jakarta.mail.internet.InternetAddress
+import jakarta.mail.internet.MimeBodyPart
 import jakarta.mail.internet.MimeMessage
+import jakarta.mail.internet.MimeMultipart
+import jakarta.mail.util.ByteArrayDataSource
 import jakarta.mail.internet.MimePart
 import jakarta.mail.internet.MimeUtility
 import org.eclipse.angus.mail.imap.IMAPFolder
@@ -461,7 +464,17 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
         if (out.cc.isNotEmpty()) setRecipients(Message.RecipientType.CC, out.cc.map { InternetAddress(it, true) }.toTypedArray())
         setSubject(out.subject, "UTF-8")
         sentDate = Date()
-        setText(out.text, "UTF-8")
+        if (out.attachments.isEmpty()) setText(out.text, "UTF-8")
+        else setContent(MimeMultipart("mixed").apply {
+            addBodyPart(MimeBodyPart().apply { setText(out.text, "UTF-8") })
+            out.attachments.forEach { a ->
+                addBodyPart(MimeBodyPart().apply {
+                    dataHandler = jakarta.activation.DataHandler(ByteArrayDataSource(a.data, a.type.ifBlank { "application/octet-stream" }))
+                    fileName = a.name
+                    disposition = Part.ATTACHMENT
+                })
+            }
+        })
         out.inReplyTo?.let { setHeader("In-Reply-To", bracket(it)) }
         val refs = (out.references + listOfNotNull(out.inReplyTo)).map(::bracket).distinct()
         if (refs.isNotEmpty()) setHeader("References", refs.joinToString(" "))
@@ -494,7 +507,16 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
             to = list(Message.RecipientType.TO), cc = list(Message.RecipientType.CC), subject = m.subject ?: "",
             text = collect(m).text ?: "", inReplyTo = m.getHeader("In-Reply-To")?.firstOrNull()?.trim('<', '>', ' '),
             references = m.getHeader("References")?.firstOrNull()?.split(Regex("\\s+"))?.map { it.trim('<', '>') }?.filter { it.isNotEmpty() } ?: emptyList(),
+            attachments = enclosures(m),
         )
+    }
+
+    /** The files of a mail with their content, so that a draft keeps them when it is written on. */
+    private fun enclosures(p: Part): List<Enclosure> = when {
+        p.isMimeType("multipart/*") -> (p.content as Multipart).let { mp -> (0 until mp.count).flatMap { enclosures(mp.getBodyPart(it)) } }
+        Part.ATTACHMENT.equals(p.disposition, ignoreCase = true) || p.fileName != null ->
+            listOf(Enclosure(decodeName(p.fileName) ?: "file", runCatching { ContentType(p.contentType).baseType }.getOrDefault("application/octet-stream"), p.inputStream.use { it.readBytes() }))
+        else -> emptyList()
     }
 
     /** The mail went out, but its copy in the sent folder could not be written. */

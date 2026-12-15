@@ -30,7 +30,7 @@
   - Warum: Die Liste gilt für beide Apps; Android liest sie schon (A26), der Desktop noch nicht.
   - Fertig, wenn: das Einrichten eines Kontos am Desktop Server, Ports und Hinweise aus der Liste füllt, mit mitgelieferter Kopie und Zwischenspeicher wie in `Tasqlet`.
   - Siehe: ../Data/mail-providers/README.md
-- [ ] T14 Schreiben ausbauen: Anhänge, Senden ohne Netz (Kontakt-Vorschläge erledigt, A49)
+- [ ] T14 Schreiben ausbauen: Anhänge beim Weiterleiten mitnehmen, Senden ohne Netz (Kontakt-Vorschläge A49 und Anhänge A51 erledigt)
   - Warum: E5 schreibt Text-Mails; es fehlen Vorschläge aus dem Adressbuch (nur lesen, A13), Anhänge und ein Postausgang, der ohne Netz wartet und später sendet (bisher bleibt die Mail als Entwurf liegen und es erscheint ein Fehler).
   - Fertig, wenn: die drei Punkte im Schreiben nutzbar sind; ein Senden im Flugmodus geht nach der Rückkehr des Netzes hinaus.
 - [ ] T13 Entscheidungen nachziehen: Nebenbei, Kontakte, Ablegen-Kategorien

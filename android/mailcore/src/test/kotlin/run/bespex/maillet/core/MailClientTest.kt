@@ -335,6 +335,24 @@ class MailClientTest {
     }
 
     @Test
+    fun sendsAttachmentsAndADraftKeepsThem() {
+        val file = Enclosure("Angebot Gärtnerei.pdf", "application/pdf", ByteArray(3000) { (it % 251).toByte() })
+        val out = Outgoing(to = listOf("you@test.example"), subject = "Mit Anhang", text = "Siehe Anhang", attachments = listOf(file))
+        client.send(out)
+        val got = server.receivedMessages.first { it.subject == "Mit Anhang" }
+        val parts = got.content as jakarta.mail.Multipart
+        assertEquals(2, parts.count)
+        val att = parts.getBodyPart(1)
+        assertEquals("Angebot Gärtnerei.pdf", jakarta.mail.internet.MimeUtility.decodeText(att.fileName))
+        assertTrue(att.inputStream.readBytes().contentEquals(file.data))
+        val (folder, uid) = client.saveDraft(out)
+        val back = client.readDraft(folder, uid!!)
+        assertEquals(listOf("Angebot Gärtnerei.pdf"), back.attachments.map { it.name })
+        assertTrue(back.attachments.single().data.contentEquals(file.data))
+        assertTrue(back.text.startsWith("Siehe Anhang"))
+    }
+
+    @Test
     fun sendsAWaitingCopyIntoTheGivenFolder() {
         client.send(Outgoing(to = listOf("you@test.example"), subject = "Ask", text = "?"), extraCopy = "Wartet".also(client::ensureFolder))
         assertEquals(listOf("Ask"), client.list("Wartet").map { it.subject })

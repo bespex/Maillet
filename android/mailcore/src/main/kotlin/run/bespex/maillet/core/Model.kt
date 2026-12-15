@@ -67,4 +67,11 @@ data class Outgoing(
     /** `Message-ID` of the mail this one answers. */
     val inReplyTo: String? = null,
     val references: List<String> = emptyList(),
+    /** Files sent along, in the order they were added. */
+    val attachments: List<Enclosure> = emptyList(),
 )
+
+/** A file sent along with a mail: its name, its MIME type and its content. */
+class Enclosure(val name: String, val type: String, val data: ByteArray) {
+    val size: Int get() = data.size
+}

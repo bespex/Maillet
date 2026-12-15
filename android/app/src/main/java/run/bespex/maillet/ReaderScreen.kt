@@ -281,7 +281,7 @@ private fun TypeBadge(a: Attachment) {
     }
 }
 
-private fun sizeText(n: Int) = if (n < 1024) "$n B" else if (n < 1024 * 1024) "${n / 1024} kB" else "%.1f MB".format(n / 1048576.0)
+internal fun sizeText(n: Int) = if (n < 1024) "$n B" else if (n < 1024 * 1024) "${n / 1024} kB" else "%.1f MB".format(n / 1048576.0)
 
 /** Hands an attachment to the app that opens it; the file lives in the cache and is cleared with it. */
 private suspend fun openAttachment(ctx: android.content.Context, model: MailModel, item: Item, a: Attachment) {

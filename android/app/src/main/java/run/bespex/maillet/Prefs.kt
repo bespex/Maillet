@@ -11,6 +11,11 @@ class Prefs(context: Context) {
         get() = p.getBoolean("useContacts", false)
         set(v) = p.edit().putBoolean("useContacts", v).apply()
 
+    /** Whether the offer to use the address book, shown when writing, was put away. */
+    var contactsOfferDone: Boolean
+        get() = p.getBoolean("contactsOfferDone", false)
+        set(v) = p.edit().putBoolean("contactsOfferDone", v).apply()
+
     /** Load pictures from the net in mails (A7); default off. */
     var imagesAlways: Boolean
         get() = p.getBoolean("imagesAlways", false)

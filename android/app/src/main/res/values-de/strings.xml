@@ -264,4 +264,11 @@
     <string name="contact_no_app">Keine Kontakte-App gefunden</string>
     <string name="act_add_contact">Zu Kontakten hinzufügen</string>
     <plurals name="sum_contacts"><item quantity="one">%d Adresse</item><item quantity="other">%d Adressen</item></plurals>
+    <string name="f_from">Von</string>
+    <string name="then_done">Danach erledigt</string>
+    <string name="contacts_offer">Vorschläge aus deinen Kontakten?</string>
+    <string name="contacts_offer_yes">Erlauben</string>
+    <string name="attach_add">Anhang hinzufügen</string>
+    <string name="attach_too_big">Zu groß: Höchstens %d MB lassen sich an eine Mail hängen.</string>
+    <string name="attach_title">Anhänge</string>
 </resources>

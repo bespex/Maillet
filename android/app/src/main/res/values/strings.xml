@@ -264,4 +264,11 @@
     <string name="contact_no_app">No contacts app found</string>
     <string name="act_add_contact">Add to contacts</string>
     <plurals name="sum_contacts"><item quantity="one">%d address</item><item quantity="other">%d addresses</item></plurals>
+    <string name="f_from">From</string>
+    <string name="then_done">Then done</string>
+    <string name="contacts_offer">Suggestions from your contacts?</string>
+    <string name="contacts_offer_yes">Allow</string>
+    <string name="attach_add">Add attachment</string>
+    <string name="attach_too_big">Too large: at most %d MB can be sent along in one mail.</string>
+    <string name="attach_title">Attachments</string>
 </resources>
