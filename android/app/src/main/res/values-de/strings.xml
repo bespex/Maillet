@@ -152,7 +152,7 @@
     <string name="msg_not_expected">Erledigt: wartet nicht mehr auf %1$s</string>
     <string name="msg_tidied">%1$d Mails ins Archiv verschoben</string>
     <string name="msg_tidy_back">Die Mails werden zurückgeholt …</string>
-    <string name="msg_aside_done">Nebenbei aufgeräumt: %1$d Mails</string>
+    <string name="msg_aside_done">Nebenbei-Mails erledigt: %1$d</string>
     <plurals name="aside_all">
         <item quantity="one">Diese eine erledigen</item>
         <item quantity="other">Alle %1$d erledigen</item>
@@ -232,9 +232,9 @@
     <string name="sum_wait">%1$d s warten beim Senden</string>
     <string name="sum_wait_none">Senden sofort</string>
     <string name="sum_poll">Abfragen alle %1$d min</string>
-    <string name="sum_aside_on">Nebenbei leise</string>
-    <string name="set_aside">Auch Nebenbei melden</string>
+    <string name="sum_aside_on">Nebenbei-Mails leise</string>
+    <string name="set_aside">Auch Nebenbei-Mails melden</string>
     <string name="set_aside_hint">Newsletter und Massenmails melden sich in einem eigenen Kanal ohne Ton und Vibration.</string>
-    <string name="ch_aside">Nebenbei</string>
+    <string name="ch_aside">Nebenbei-Mails</string>
     <string name="version">Version %1$s</string>
 </resources>

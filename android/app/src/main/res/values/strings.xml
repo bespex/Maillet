@@ -152,7 +152,7 @@
     <string name="msg_not_expected">Done: no longer waiting for %1$s</string>
     <string name="msg_tidied">%1$d mails moved to the archive</string>
     <string name="msg_tidy_back">Bringing the mails back …</string>
-    <string name="msg_aside_done">Aside cleared: %1$d mails</string>
+    <string name="msg_aside_done">Aside mail cleared: %1$d</string>
     <plurals name="aside_all">
         <item quantity="one">Clear this one</item>
         <item quantity="other">Clear all %1$d</item>
@@ -232,9 +232,9 @@
     <string name="sum_wait">Wait %1$d s before sending</string>
     <string name="sum_wait_none">Send at once</string>
     <string name="sum_poll">Check every %1$d min</string>
-    <string name="sum_aside_on">Aside quietly</string>
+    <string name="sum_aside_on">Aside mail quietly</string>
     <string name="set_aside">Announce aside mail too</string>
     <string name="set_aside_hint">Newsletters and bulk mail announce themselves in a channel of their own, without sound or vibration.</string>
-    <string name="ch_aside">Aside</string>
+    <string name="ch_aside">Aside mail</string>
     <string name="version">Version %1$s</string>
 </resources>

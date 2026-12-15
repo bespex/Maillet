@@ -28,10 +28,24 @@ class MailClientTest {
 
     @BeforeTest
     fun start() {
-        val imap = freePort()
-        val smtp = freePort()
-        server = GreenMail(arrayOf(ServerSetup(imap, "127.0.0.1", "imap"), ServerSetup(smtp, "127.0.0.1", "smtp")))
-        server.start()
+        // On a busy CI runner the server may need longer than GreenMail's default two seconds, or a free port may be taken
+        // in between: more time, and fresh ports on a second try.
+        var imap = 0
+        var smtp = 0
+        for (attempt in 1..3) {
+            imap = freePort()
+            smtp = freePort()
+            val setups = arrayOf(ServerSetup(imap, "127.0.0.1", "imap"), ServerSetup(smtp, "127.0.0.1", "smtp"))
+            setups.forEach { it.serverStartupTimeout = 15_000 }
+            server = GreenMail(setups)
+            try {
+                server.start()
+                break
+            } catch (e: IllegalStateException) {
+                server.stop()
+                if (attempt == 3) throw e
+            }
+        }
         user = server.setUser("me@test.example", "me", "pw")
         account = AccountSettings(
             imap = ServerSettings("127.0.0.1", imap, Security.NONE),

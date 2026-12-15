@@ -46,7 +46,8 @@ val LocalOpenSearch = androidx.compose.runtime.staticCompositionLocalOf<() -> Un
 fun Header(title: String, detail: String?, onBack: (() -> Unit)? = null, extra: (@Composable () -> Unit)? = null) {
     HeadRow(onBack, Modifier.padding(end = 4.dp, bottom = 18.dp)) {
         Column(Modifier.weight(1f).padding(start = 12.dp), horizontalAlignment = Alignment.End) {
-            Text(title, fontWeight = FontWeight.Light, fontSize = 26.sp, lineHeight = 30.sp, letterSpacing = (-0.3).sp, textAlign = TextAlign.End,
+            // As large as the name in the logo beside it: the same height of the capitals (A41).
+            Text(title, fontWeight = FontWeight.Light, fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = (-0.2).sp, textAlign = TextAlign.End,
                 modifier = Modifier.paddingFromBaseline(top = LOGO_BASELINE))
             if (extra != null) Box(Modifier.padding(top = 4.dp)) { extra() }
             else if (detail != null) Text(detail, color = mq.muted, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.End, modifier = Modifier.padding(top = 4.dp))
