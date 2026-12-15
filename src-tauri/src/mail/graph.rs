@@ -404,6 +404,15 @@ impl Graph {
         Ok("Deleted Items".into())
     }
 
+    /// Moves a mail of another folder, found by Message-ID, to the deleted items (read).
+    pub async fn trash_by_message_id(&self, account: &AccountConfig, message_id: &str) -> Result<String> {
+        let mail = self.find_by_message_id(account, message_id).await?.context("Mail not found – it may have been moved or deleted elsewhere")?;
+        let id = str_field(&mail, "id").unwrap_or_default();
+        self.patch(account, &id, json!({ "isRead": true })).await?;
+        self.move_id(account, &id, "deleteditems").await?;
+        Ok("Deleted Items".into())
+    }
+
     /// Moves a mail out of the inbox (dealt with: read).
     pub async fn move_to_folder(&self, account: &AccountConfig, uid: u32, folder: &str) -> Result<()> {
         let id = self.graph_id(&account.id, uid).await?;

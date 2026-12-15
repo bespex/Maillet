@@ -600,6 +600,15 @@ impl Commands {
         self.run(account, Unarchive { folder: folder.to_string(), message_ids: message_ids.to_vec(), mailbox: account.mailbox.clone(), keep: false, untouched: true }).await
     }
 
+    /// Moves a mail of another folder (archive, spam, an own folder, drafts), found by Message-ID, to
+    /// the trash. Returns the trash folder, so the move can be undone.
+    pub async fn trash_found(&self, account: &AccountConfig, from: &str, message_id: &str) -> Result<String> {
+        if account.is_graph() {
+            return super::graph::shared().trash_by_message_id(account, message_id).await;
+        }
+        self.run(account, TrashById { from: from.to_string(), message_id: message_id.to_string(), mailbox: account.mailbox.clone() }).await
+    }
+
     /// Moves the mail to the trash (created as `Trash` if the server has none). Returns the folder,
     /// so the move can be undone.
     pub async fn delete(&self, account: &AccountConfig, uid: u32) -> Result<String> {
@@ -1182,17 +1191,41 @@ struct Delete(u32, String);
 impl AsyncOp<String> for Delete {
     async fn call(&self, s: &mut Session) -> Result<String> {
         // Never expunge: without a trash folder one is created, so deleting can be undone.
-        let trash = match find_folder(s, &[NameAttribute::Trash], &super::roles::current().names_of("trash"), &self.1).await? {
-            Some(trash) => trash,
-            None => {
-                ensure_folder(s, "Trash").await?;
-                "Trash".to_string()
-            }
-        };
+        let trash = trash_folder(s, &self.1).await?;
         // Deleted mails count as dealt with: read.
         SetSeen(self.0, true).call(s).await?;
         SetFlag(self.0, "\\Flagged", false).call(s).await?;
         move_to(s, self.0, &trash).await?;
+        Ok(trash)
+    }
+}
+
+/// The trash folder, created as `Trash` if the server has none: deleting never expunges.
+async fn trash_folder(s: &mut Session, mailbox: &str) -> Result<String> {
+    Ok(match find_folder(s, &[NameAttribute::Trash], &super::roles::current().names_of("trash"), mailbox).await? {
+        Some(trash) => trash,
+        None => {
+            ensure_folder(s, "Trash").await?;
+            "Trash".to_string()
+        }
+    })
+}
+
+struct TrashById {
+    from: String,
+    message_id: String,
+    mailbox: String,
+}
+impl AsyncOp<String> for TrashById {
+    async fn call(&self, s: &mut Session) -> Result<String> {
+        let trash = trash_folder(s, &self.mailbox).await?;
+        let id = self.message_id.trim_matches(['<', '>']).replace('"', "");
+        with_timeout(s.select(encode(&self.from))).await.context("SELECT failed")?;
+        let uid = with_timeout(s.uid_search(format!("HEADER Message-ID \"{id}\""))).await?.into_iter().max()
+            .context("Mail not found – it may have been moved or deleted elsewhere")?;
+        SetSeen(uid, true).call(s).await?;
+        SetFlag(uid, "\\Flagged", false).call(s).await?;
+        move_to(s, uid, &trash).await?;
         Ok(trash)
     }
 }

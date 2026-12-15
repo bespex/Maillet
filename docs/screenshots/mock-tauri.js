@@ -206,6 +206,8 @@
     // A folder of the mailboxes as a list by day, like on the phone.
     inbox: () => openInbox('*', ''),
     'folder-sent': () => openInbox('acc-work', 'Sent'),
+    // A folder where anyone may delete: hovering a row shows the trash button (forced visible here).
+    'folder-archive': async () => { document.getElementById('navBoxes').click(); await new Promise(r => setTimeout(r, 200)); openInbox('acc-work', 'Archive'); await new Promise(r => setTimeout(r, 300)); const r = document.querySelector('.nrow .nacts'); if (r) r.style.display = 'flex' },
     // Nothing kept and nothing waited for: only the title and the empty state in the middle.
     'kept-empty': async () => { document.getElementById('navKept').click(); await new Promise(r => setTimeout(r, 300)); S.data = { ...S.data, kept: [] }; S.tasks = []; S.out = []; render() },
     'old-hidden': () => { S.accounts = S.accounts.map(a => ({ ...a, old_before: Math.floor(now / 86400000) + 1 })); render() },

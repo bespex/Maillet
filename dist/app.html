@@ -1180,7 +1180,7 @@ function inboxView(d) {
   if (!S.inbox) return `<div class="inbox-head">${back}<div class="hero"><h1>${esc(title)}</h1><p>${esc(where)} · ${t('app.loading')}</p></div></div>${skeleton()}`;
   const list = S.inbox;
   return `<div class="inbox-head">${back}<div class="hero"><h1>${esc(title)}</h1><p>${esc(where)} · ${t(S.inboxDays >= ALL_DAYS ? 'inbox.summary_all' : 'inbox.summary', { n: list.length, u: list.filter(m => !m.seen).length, d: S.inboxDays })}</p></div></div>
-    ${folder ? `<div class="folder-note">${t('inbox.folder_note')}</div>` : ''}
+    ${folder ? `<div class="folder-note">${t(list.length && freeDelete(list[0]) ? 'inbox.folder_note_delete' : 'inbox.folder_note')}</div>` : ''}
     ${(S.inboxErrors || []).map(e => `<div class="folder-note">${esc(e)}</div>`).join('')}
     ${list.length ? folderList(list) : `<div class="cards">${empty(t('inbox.empty', { d: S.inboxDays }))}</div>`}
     ${S.inboxMore ? `<div class="more"><button class="btn" data-act="inboxMore">${t('inbox.load_more', { d: S.inboxBase })}</button></div>` : ''}`;
@@ -1195,7 +1195,7 @@ function folderList(list) {
     if (!g.length) return '';
     const head = `<div class="zone">${t(DAY_KEYS[i])}<span class="grow"></span>${first ? densitySwitch() : ''}</div>`;
     first = false;
-    return `${head}<div class="nlist">${g.map(m => mailRow(m, { attrs: openAttrs(m), name: esc(who(m)), cls: m.seen ? 'read' : '', tags: codeTags(m), acts: m.folder ? '' : rowActs(m, true), byDay: true })).join('')}</div>`;
+    return `${head}<div class="nlist">${g.map(m => mailRow(m, { attrs: openAttrs(m), name: esc(who(m)), cls: m.seen ? 'read' : '', tags: codeTags(m), acts: m.folder ? (freeDelete(m) ? actButton('delete', m) : '') : rowActs(m, true), byDay: true })).join('')}</div>`;
   }).join('');
 }
 const codeTags = m => (m.findings || []).filter(f => f.feature === 'otp').map(f => `<span class="tag code">${f.kind === 'link' ? t('mail.login_link') : esc(f.value)}</span>`).join('');
@@ -1416,6 +1416,9 @@ async function openTask(key) {
   if (S.open && S.open.key === key) renderReader();
 }
 const readerRole = m => m.task ? 'task' : m.folder ? ((S.boxes || []).flatMap(b => b.folders).find(f => f.path === m.folder)?.role || (m.folder === outOf(m.account_id).drafts_folder ? 'drafts' : m.folder === outOf(m.account_id).sent ? 'sent' : 'folder')) : 'inbox';
+// Löschen aus „Im Blick“ und dem Eingang folgt der Wahl der Aktionen (manche löschen nie); aus Archiv, Spam, Entwürfen
+// und eigenen Ordnern darf jeder löschen. Im Papierkorb hieße es endgültig, das gibt es nicht per Knopf.
+const freeDelete = m => !!m.folder && ['archive', 'junk', 'folder', 'drafts'].includes(readerRole(m));
 const waitingFor = m => (outOf(m.account_id).waiting || []).find(w => w.message_id && w.message_id === m.message_id);
 function readerToolbar(m) {
   const id = esc(m.id || ''), role = readerRole(m), waiting = waitingFor(m), out = [];
@@ -1425,7 +1428,7 @@ function readerToolbar(m) {
   if (canWrite(m.account_id)) out.push(waiting ? `<button class="ab" data-act="chase" data-key="${esc(outKey(waiting))}" title="${t('wait.chase_tip')}">${ic('reply', 'sm')}<span>${t('wait.chase')}</span></button>` : button('reply', 'reply', t('reader.reply')));
   if (!m.folder && !waiting && role !== 'trash') out.push(button('keep', 'bookmark', isKept(m.id) ? t('reader.kept') : t('reader.keep'), isKept(m.id) ? 'on' : ''));
   if ((!m.folder && !waiting) || (waiting && m.id)) out.push(button('filePick', 'folder', `${t('reader.file')} ▾`));
-  if (((!m.folder && !waiting) || (waiting && m.id)) && can('delete')) out.push(button('readerDelete', 'trash', S.readerDeleteArmed === m.id ? t('reader.delete_confirm') : t('reader.delete')));
+  if ((((!m.folder && !waiting) || (waiting && m.id)) && can('delete')) || freeDelete(m)) out.push(button('readerDelete', 'trash', S.readerDeleteArmed === m.id ? t('reader.delete_confirm') : t('reader.delete')));
   if (waiting) out.push(`<button class="ab main" data-act="expect" data-key="${esc(outKey(waiting))}" data-on="0">${ic('check', 'sm')}<span>${t('wait.end')}</span></button>`);
   else if (!m.folder || role === 'sent') out.push(button(role === 'sent' ? 'expect' : 'archive', role === 'sent' ? 'clock' : 'check', role === 'sent' ? t('wait.start') : t('reader.done'), 'main', role === 'sent' ? `data-key="${esc(outKey(m))}" data-on="1"` : ''));
   return out.join('');
@@ -1785,7 +1788,7 @@ function openReaderMore(anchor) {
   const row = (act, icon, key, extra = '') => rows.push(`<div class="pk-opt" data-run="${act}" ${extra}>${ic(icon, 'sm')}${esc(t(key))}</div>`);
   if (role === 'drafts') {
     row('writeOn', 'pen', 'reader.write_on');
-    if (can('delete')) row('delete', 'trash', 'reader.delete');
+    row('delete', 'trash', 'reader.delete');
   } else if (role === 'task') {
     row('taskDone', 'check', 'reader.done'); row('taskFocus', 'focus', 'reader.focus');
     if (canWrite(m.account_id)) row('reply', 'reply', 'reader.reply');
@@ -1798,6 +1801,7 @@ function openReaderMore(anchor) {
   } else if (m.folder) {
     if (canWrite(m.account_id)) row('reply', 'reply', 'reader.reply');
     if (canWrite(m.account_id)) row('forward', 'forward', 'card.forward');
+    if (freeDelete(m)) row('delete', 'trash', 'reader.delete');
   } else if (!m.folder) {
     if (canWrite(m.account_id)) row(waiting ? 'chase' : 'reply', 'reply', waiting ? 'wait.chase' : 'reader.reply');
     if (canWrite(m.account_id)) row('forward', 'forward', 'card.forward');
@@ -2096,6 +2100,8 @@ function runAction(a, id, anchor) {
   else if (a === 'noise' && m.from_addr) setKind(m.from_addr, !m.bulk);
 }
 async function trashMail(id) {
+  const fm = mailById(id) || (S.open && S.open.id === id ? S.open : null);
+  if (fm && freeDelete(fm)) { trashFolderMail(fm); return; }
   try {
     const was = mailById(id), waited = answerTo(was), dec = willDecide(was);
     const gone = await invoke('trash_mail', { id });
@@ -2104,6 +2110,16 @@ async function trashMail(id) {
     inboxDrop(id);
     if (S.open && S.open.id === id) closeReader();
     toast(said('toast.trashed', was), false, undoBack(gone, rewait));
+  } catch (e) { toast(String(e), true); }
+}
+// Eine Mail aus Archiv, Spam oder einem eigenen Ordner in den Papierkorb; Rückgängig holt sie in ihren Ordner zurück.
+async function trashFolderMail(m) {
+  if (!m.message_id) { toast(t('toast.no_mid'), true); return; }
+  try {
+    const trash = await invoke('trash_folder_mail', { accountId: m.account_id, folder: m.folder, messageId: m.message_id });
+    inboxDrop(m.id);
+    if (S.open && S.open.id === m.id) closeReader();
+    toast(said('toast.trashed', m), false, { label: t('toast.undo'), run: () => invoke('move_folder_mail', { accountId: m.account_id, from: trash, messageId: m.message_id, to: m.folder }).then(() => refreshInbox()).catch(e => toast(String(e), true)) });
   } catch (e) { toast(String(e), true); }
 }
 // Altbestand aus dem Ordner „Tasks“: erledigen (Archiv) oder in den Eingang zurückholen (dann im Fokus).

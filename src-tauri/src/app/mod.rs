@@ -172,6 +172,21 @@ async fn file_mail(state: State<'_, AppState>, id: String, category: String) -> 
     Ok(Filed { account_id: account.id, message_id, folder, kept })
 }
 
+/// Deletes a mail of another folder (archive, spam, an own folder, drafts): into the trash. Unlike
+/// deleting from "In view", this is always allowed (A47 of the Android app). Returns the trash folder.
+#[tauri::command]
+async fn trash_folder_mail(state: State<'_, AppState>, account_id: String, folder: String, message_id: String) -> Result<String, String> {
+    let account = account_by_id(&state, &account_id).await?;
+    state.commands.trash_found(&account, &folder, &message_id).await.map_err(err)
+}
+
+/// Undo of [`trash_folder_mail`]: from the trash back into the folder it came from.
+#[tauri::command]
+async fn move_folder_mail(state: State<'_, AppState>, account_id: String, from: String, message_id: String, to: String) -> Result<String, String> {
+    let account = account_by_id(&state, &account_id).await?;
+    state.commands.move_found(&account, &[from], &message_id, Some(&to), false).await.map_err(err)
+}
+
 /// Undo of [`file_mail`]: back to the inbox.
 #[tauri::command]
 async fn unfile_mail(state: State<'_, AppState>, account_id: String, message_id: String, folder: String, kept: Option<bool>) -> Result<(), String> {
@@ -1275,7 +1290,7 @@ pub fn run() {
         .manage(windows::MainWindowState::default())
         .manage(attachments::AttachmentCache::default())
         .invoke_handler(tauri::generate_handler![
-            list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, set_notify_aside, report_blick, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
+            list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, set_notify_aside, trash_folder_mail, move_folder_mail, report_blick, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
             get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, find_provider, list_providers, empty_moments, restart_imap,
             tidy::old_scan, tidy::old_archive, tidy::old_restore, tidy::old_choose, tidy::tidy_old_inbox, compose::send_mail, compose::cancel_send, compose::start_answer, compose::save_draft, compose::read_draft, compose::discard_draft, compose::list_outgoing, compose::set_expected, compose::set_send_wait,
             get_status, get_log, clear_log,

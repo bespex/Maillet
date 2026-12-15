@@ -671,5 +671,6 @@
  "day.older": "Older",
  "set.notifications.aside": "Announce aside mail too, quietly",
  "tip.aside": "Maillet – only aside mail left ({n})",
- "home.only_aside": "Only aside mail left"
+ "home.only_aside": "Only aside mail left",
+ "inbox.folder_note_delete": "Read and delete here; the other actions work on mails in the inbox."
 }

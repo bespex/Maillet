@@ -671,5 +671,6 @@
  "day.older": "Älter",
  "set.notifications.aside": "Auch Nebenbei-Mails melden, leise",
  "tip.aside": "Maillet – nur noch Nebenbei-Mails ({n})",
- "home.only_aside": "Nur noch Nebenbei-Mails"
+ "home.only_aside": "Nur noch Nebenbei-Mails",
+ "inbox.folder_note_delete": "Hier lässt sich lesen und löschen; die übrigen Aktionen gelten im Eingang."
 }
