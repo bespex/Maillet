@@ -78,6 +78,11 @@ class Prefs(context: Context) {
         get() = p.getInt("pollMinutes", 30)
         set(v) = p.edit().putInt("pollMinutes", v.coerceAtLeast(15)).apply()
 
+    /** Whether bulk mail ("Nebenbei") is announced too, in a quiet channel of its own (A44). Off by default. */
+    var notifyAside: Boolean
+        get() = p.getBoolean("notifyAside", false)
+        set(v) = p.edit().putBoolean("notifyAside", v).apply()
+
     /** The highest inbox UID that has been announced (or was there when watching began); -1 = not yet known. */
     fun lastUid(account: String): Long = p.getLong("last-$account", -1)
     fun setLastUid(account: String, uid: Long) = p.edit().putLong("last-$account", uid).apply()

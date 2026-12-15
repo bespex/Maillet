@@ -115,7 +115,13 @@
     <string name="act_keep">Keep</string>
     <string name="act_unkeep">Remove from kept</string>
     <string name="msg_kept">Kept</string>
-    <string name="label_noise">Aside (%1$d)</string>
+    <string name="label_aside">Aside</string>
+    <plurals name="n_aside">
+        <item quantity="one">%1$d aside</item>
+        <item quantity="other">%1$d aside</item>
+    </plurals>
+    <string name="aside_only_title">The important things are done.</string>
+    <string name="aside_only_text">Just a few small things left aside.</string>
     <string name="label_to_do">To do</string>
     <string name="kept_empty">Nothing kept.</string>
     <plurals name="n_open">
@@ -147,7 +153,10 @@
     <string name="msg_tidied">%1$d mails moved to the archive</string>
     <string name="msg_tidy_back">Bringing the mails back …</string>
     <string name="msg_aside_done">Aside cleared: %1$d mails</string>
-    <string name="aside_all">Clear all</string>
+    <plurals name="aside_all">
+        <item quantity="one">Clear this one</item>
+        <item quantity="other">Clear all %1$d</item>
+    </plurals>
     <string name="label_old">Old inbox (%1$d)</string>
     <plurals name="n_more">
         <item quantity="one">%1$d older mail in the inbox is not loaded here.</item>
@@ -215,4 +224,17 @@
     <string name="att_hide">Hide</string>
     <plurals name="n_attachments"><item quantity="one">%d attachment</item><item quantity="other">%d attachments</item></plurals>
     <plurals name="n_more_attachments"><item quantity="one">Show %d more</item><item quantity="other">Show %d more</item></plurals>
+    <string name="set_cat_actions">Actions</string>
+    <string name="sum_images_on">Load pictures</string>
+    <string name="sum_images_off">No pictures from the net</string>
+    <string name="sum_delete_on">Delete offered</string>
+    <string name="sum_delete_off">No delete</string>
+    <string name="sum_wait">Wait %1$d s before sending</string>
+    <string name="sum_wait_none">Send at once</string>
+    <string name="sum_poll">Check every %1$d min</string>
+    <string name="sum_aside_on">Aside quietly</string>
+    <string name="set_aside">Announce aside mail too</string>
+    <string name="set_aside_hint">Newsletters and bulk mail announce themselves in a channel of their own, without sound or vibration.</string>
+    <string name="ch_aside">Aside</string>
+    <string name="version">Version %1$s</string>
 </resources>

@@ -14,8 +14,12 @@ import run.bespex.maillet.core.MailSummary
 object Notifier {
     const val CHANNEL_MAIL = "mail"
     const val CHANNEL_SERVICE = "service2"
+    /** "Nebenbei", when the user wants it announced (A44): shown, but without sound or vibration. */
+    const val CHANNEL_ASIDE = "aside"
     private const val CHANNEL_SERVICE_OLD = "service"
     private const val GROUP = "new-mail"
+    private const val GROUP_ASIDE = "aside-mail"
+    private const val SUMMARY_ASIDE = 2
 
     fun channels(c: Context) {
         val nm = c.getSystemService(NotificationManager::class.java)
@@ -24,6 +28,7 @@ object Notifier {
         // setting once created, hence a new id; the old one goes.
         nm.deleteNotificationChannel(CHANNEL_SERVICE_OLD)
         nm.createNotificationChannel(NotificationChannel(CHANNEL_SERVICE, c.getString(R.string.ch_service), NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) })
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_ASIDE, c.getString(R.string.ch_aside), NotificationManager.IMPORTANCE_LOW))
     }
 
     fun id(account: String, uid: Long) = (account.hashCode() * 31 + uid.toInt()) and 0x7fffffff or 0x100
@@ -36,11 +41,13 @@ object Notifier {
         val last = prefs.lastUid(a.id)
         if (top > last) prefs.setLastUid(a.id, top)
         if (last < 0) return
-        val fresh = mails.filter { it.uid > last && !it.seen && !it.bulk }.sortedBy { it.uid }
+        val aside = prefs.notifyAside
+        val fresh = mails.filter { it.uid > last && !it.seen && (!it.bulk || aside) }.sortedBy { it.uid }
         if (fresh.isEmpty() || !NotificationManagerCompat.from(c).areNotificationsEnabled()) return
         channels(c)
         fresh.forEach { post(c, a, it) }
-        summary(c)
+        if (fresh.any { !it.bulk }) summary(c, CHANNEL_MAIL, GROUP, 1)
+        if (fresh.any { it.bulk }) summary(c, CHANNEL_ASIDE, GROUP_ASIDE, SUMMARY_ASIDE)
     }
 
     private fun post(c: Context, a: Account, m: MailSummary) {
@@ -54,21 +61,21 @@ object Notifier {
             ),
         ).build()
         val open = PendingIntent.getActivity(c, nid, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
-        val n = NotificationCompat.Builder(c, CHANNEL_MAIL)
+        val n = NotificationCompat.Builder(c, if (m.bulk) CHANNEL_ASIDE else CHANNEL_MAIL)
             .setSmallIcon(R.drawable.ic_stat_mail)
             .setContentTitle(m.from?.display ?: "")
             .setContentText(m.subject.ifBlank { c.getString(R.string.no_subject) })
             .setSubText(a.label)
-            .setGroup(GROUP).setAutoCancel(true).setContentIntent(open)
+            .setGroup(if (m.bulk) GROUP_ASIDE else GROUP).setAutoCancel(true).setContentIntent(open)
             .addAction(action(MailActionReceiver.DONE, R.string.act_done))
             .addAction(action(MailActionReceiver.KEEP, R.string.act_keep))
             .build()
         runCatching { NotificationManagerCompat.from(c).notify(nid, n) }
     }
 
-    private fun summary(c: Context) {
-        val n = NotificationCompat.Builder(c, CHANNEL_MAIL).setSmallIcon(R.drawable.ic_stat_mail).setGroup(GROUP).setGroupSummary(true).setAutoCancel(true).build()
-        runCatching { NotificationManagerCompat.from(c).notify(1, n) }
+    private fun summary(c: Context, channel: String, group: String, id: Int) {
+        val n = NotificationCompat.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_mail).setGroup(group).setGroupSummary(true).setAutoCancel(true).build()
+        runCatching { NotificationManagerCompat.from(c).notify(id, n) }
     }
 
     fun cancel(c: Context, account: String, uid: Long) = NotificationManagerCompat.from(c).cancel(id(account, uid))
@@ -81,13 +88,15 @@ object Notifier {
         val nm = c.getSystemService(NotificationManager::class.java)
         val waiting = items.filter { (it.kind == Kind.NEW || it.kind == Kind.NOISE || it.kind == Kind.OLD) && !it.mail.seen }
             .map { id(it.account.id, it.mail.uid) }.toSet()
-        var left = 0
+        val left = mutableMapOf(CHANNEL_MAIL to 0, CHANNEL_ASIDE to 0)
         for (n in nm.activeNotifications) {
-            if (n.id == 1 || n.notification.channelId != CHANNEL_MAIL) continue
-            if (n.id in waiting) { left++; continue }
+            val ch = n.notification.channelId
+            if (n.id == 1 || n.id == SUMMARY_ASIDE || ch !in left) continue
+            if (n.id in waiting) { left[ch] = left.getValue(ch) + 1; continue }
             nm.cancel(n.id)
         }
-        if (left == 0) nm.cancel(1)
+        if (left[CHANNEL_MAIL] == 0) nm.cancel(1)
+        if (left[CHANNEL_ASIDE] == 0) nm.cancel(SUMMARY_ASIDE)
     }
 
     /** Looks into the inbox of every account once (for the periodic check and "check now"); returns how many accounts failed. */

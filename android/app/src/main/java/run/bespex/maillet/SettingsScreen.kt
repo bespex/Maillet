@@ -30,21 +30,131 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Settings: accounts first (with a warning when one cannot be read), then how mail is shown. */
+/** The parts of the settings (A44): the overview lists them, each opens a page of its own. */
+enum class SettingsPage { ACCOUNTS, DISPLAY, ACTIONS, NOTIFY }
+
+/**
+ * Settings: an overview of the parts, each with a line of how it stands now; a tap opens its page, whose logo leads back
+ * (A41, A44). [page] is kept by the app so that the back key closes the page first.
+ */
 @Composable
-fun SettingsScreen(model: MailModel, onEditAccount: (Account?) -> Unit) {
+fun SettingsScreen(model: MailModel, page: SettingsPage?, onPage: (SettingsPage?) -> Unit, onEditAccount: (Account?) -> Unit) {
+    when (page) {
+        null -> SettingsOverview(model, onPage)
+        SettingsPage.ACCOUNTS -> SettingsPageFrame(stringResource(R.string.label_accounts), { onPage(null) }) { AccountsPart(model, onEditAccount) }
+        SettingsPage.DISPLAY -> SettingsPageFrame(stringResource(R.string.label_display), { onPage(null) }) { DisplayPart(model) }
+        SettingsPage.ACTIONS -> SettingsPageFrame(stringResource(R.string.set_cat_actions), { onPage(null) }) { ActionsPart(model) }
+        SettingsPage.NOTIFY -> SettingsPageFrame(stringResource(R.string.label_notify), { onPage(null) }) { NotifyPart(model) }
+    }
+}
+
+@Composable
+private fun SettingsOverview(model: MailModel, onPage: (SettingsPage?) -> Unit) {
     val accounts by model.accounts.collectAsState()
     val focus by model.focus.collectAsState()
+    val theme by model.theme.collectAsState()
+    val p = model.prefs
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
+        Header(stringResource(R.string.settings), null)
+        // An account that cannot be read shows here already, in amber.
+        val broken = accounts.firstOrNull { !it.disabled && focus.errors[it.id] != null }
+        PartRow(
+            stringResource(R.string.label_accounts),
+            broken?.let { "${it.label}: ${focus.errors[it.id]}" } ?: accounts.joinToString(" · ") { it.label }.ifEmpty { stringResource(R.string.no_account) },
+            warn = broken != null,
+        ) { onPage(SettingsPage.ACCOUNTS) }
+        val themeName = stringResource(when (theme) { "light" -> R.string.theme_light; "dark" -> R.string.theme_dark; else -> R.string.theme_system })
+        PartRow(stringResource(R.string.label_display), "$themeName · ${stringResource(if (p.imagesAlways) R.string.sum_images_on else R.string.sum_images_off)}") { onPage(SettingsPage.DISPLAY) }
+        val wait = p.undoSendSeconds
+        PartRow(
+            stringResource(R.string.set_cat_actions),
+            "${stringResource(if (p.deleteOffered) R.string.sum_delete_on else R.string.sum_delete_off)} · ${if (wait > 0) stringResource(R.string.sum_wait, wait) else stringResource(R.string.sum_wait_none)}",
+        ) { onPage(SettingsPage.ACTIONS) }
+        val mode = when (p.notifyMode) { "poll" -> stringResource(R.string.sum_poll, p.pollMinutes); "push" -> stringResource(R.string.notify_push); else -> stringResource(R.string.notify_off) }
+        PartRow(stringResource(R.string.label_notify), if (p.notifyMode != "off" && p.notifyAside) "$mode · ${stringResource(R.string.sum_aside_on)}" else mode) { onPage(SettingsPage.NOTIFY) }
+        val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() }
+        if (version != null) Text(stringResource(R.string.version, version), color = mq.muted, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(top = 24.dp, start = 6.dp))
+    }
+}
+
+/** A part in the overview: its name, how it stands now, a chevron. */
+@Composable
+private fun PartRow(title: String, summary: String, warn: Boolean = false, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Text(summary, color = if (warn) mq.amber else mq.muted, fontSize = 13.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        Ic("chev", mq.muted, modifier = Modifier.padding(start = 8.dp).rotate(-90f))
+    }
+}
+
+/** A page of the settings: the head with the way back, then its content. */
+@Composable
+private fun SettingsPageFrame(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
+        Header(title, null, onBack)
+        content()
+    }
+}
+
+@Composable
+private fun AccountsPart(model: MailModel, onEditAccount: (Account?) -> Unit) {
+    val accounts by model.accounts.collectAsState()
+    val focus by model.focus.collectAsState()
+    accounts.forEach { a ->
+        val err = focus.errors[a.id]
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).clickable { onEditAccount(a) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(12.dp).clip(CircleShape).background(when { a.disabled -> mq.muted; err != null -> mq.amber; focus.loaded -> mq.ok; else -> mq.muted }))
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Text(a.label, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(err ?: if (a.disabled) stringResource(R.string.disabled) else a.settings.address, color = if (err != null) mq.amber else mq.muted, fontSize = 13.sp)
+            }
+            Ic("chev", mq.muted)
+        }
+    }
+    SecondaryButton(stringResource(R.string.add_account), { onEditAccount(null) }, Modifier.padding(top = 4.dp))
+}
+
+@Composable
+private fun DisplayPart(model: MailModel) {
+    val theme by model.theme.collectAsState()
     var images by remember { mutableStateOf(model.prefs.imagesAlways) }
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).padding(16.dp)) {
+        Text(stringResource(R.string.set_theme), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("system" to R.string.theme_system, "light" to R.string.theme_light, "dark" to R.string.theme_dark).forEach { (t, name) ->
+                Pill(stringResource(name), theme == t) { model.setTheme(t) }
+            }
+        }
+    }
+    SwitchRow(stringResource(R.string.set_images), stringResource(R.string.set_images_hint), images) { images = it; model.prefs.imagesAlways = it }
+}
+
+@Composable
+private fun ActionsPart(model: MailModel) {
     var delete by remember { mutableStateOf(model.prefs.deleteOffered) }
     var wait by remember { mutableStateOf(model.prefs.undoSendSeconds) }
+    SwitchRow(stringResource(R.string.set_delete), stringResource(R.string.set_delete_hint), delete) { delete = it; model.prefs.deleteOffered = it }
+    SettingRow(stringResource(R.string.set_undo), stringResource(R.string.set_undo_hint)) {
+        Stepper("−") { if (wait > 0) { wait = (wait - 5).coerceAtLeast(0); model.prefs.undoSendSeconds = wait } }
+        Text("$wait s", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 8.dp))
+        Stepper("+") { if (wait < 60) { wait = (wait + 5).coerceAtMost(60); model.prefs.undoSendSeconds = wait } }
+    }
+}
+
+@Composable
+private fun NotifyPart(model: MailModel) {
     var mode by remember { mutableStateOf(model.prefs.notifyMode) }
     var poll by remember { mutableStateOf(model.prefs.pollMinutes) }
+    var aside by remember { mutableStateOf(model.prefs.notifyAside) }
     var checking by remember { mutableStateOf(false) }
     var checked by remember { mutableStateOf<Int?>(null) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -55,60 +165,27 @@ fun SettingsScreen(model: MailModel, onEditAccount: (Account?) -> Unit) {
         if (m != "off" && android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) askPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         choose(m)
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
-        Header(stringResource(R.string.settings), null)
-        Label(stringResource(R.string.label_accounts), accounts.size)
-        accounts.forEach { a ->
-            val err = focus.errors[a.id]
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).clickable { onEditAccount(a) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(12.dp).clip(CircleShape).background(when { a.disabled -> mq.muted; err != null -> mq.amber; focus.loaded -> mq.ok; else -> mq.muted }))
-                Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(a.label, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text(err ?: if (a.disabled) stringResource(R.string.disabled) else a.settings.address, color = if (err != null) mq.amber else mq.muted, fontSize = 13.sp)
-                }
-                Ic("chev", mq.muted)
+    listOf("off" to R.string.notify_off, "poll" to R.string.notify_poll, "push" to R.string.notify_push).forEach { (m, title) ->
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).selectable(mode == m, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = { pick(m) }).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.RadioButton(mode == m, null)
+            Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                Text(stringResource(title), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                Text(stringResource(when (m) { "off" -> R.string.notify_off_hint; "poll" -> R.string.notify_poll_hint; else -> R.string.notify_push_hint }), color = mq.muted, fontSize = 13.sp)
             }
         }
-        SecondaryButton(stringResource(R.string.add_account), { onEditAccount(null) }, Modifier.padding(top = 4.dp))
-        Label(stringResource(R.string.label_display))
-        val theme by model.theme.collectAsState()
-        Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).padding(16.dp)) {
-            Text(stringResource(R.string.set_theme), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("system" to R.string.theme_system, "light" to R.string.theme_light, "dark" to R.string.theme_dark).forEach { (t, name) ->
-                    Pill(stringResource(name), theme == t) { model.setTheme(t) }
-                }
-            }
-        }
-        SwitchRow(stringResource(R.string.set_images), stringResource(R.string.set_images_hint), images) { images = it; model.prefs.imagesAlways = it }
-        SwitchRow(stringResource(R.string.set_delete), stringResource(R.string.set_delete_hint), delete) { delete = it; model.prefs.deleteOffered = it }
-        SettingRow(stringResource(R.string.set_undo), stringResource(R.string.set_undo_hint)) {
-            Stepper("−") { if (wait > 0) { wait = (wait - 5).coerceAtLeast(0); model.prefs.undoSendSeconds = wait } }
-            Text("$wait s", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 8.dp))
-            Stepper("+") { if (wait < 60) { wait = (wait + 5).coerceAtMost(60); model.prefs.undoSendSeconds = wait } }
-        }
-        Label(stringResource(R.string.label_notify))
-        listOf("off" to R.string.notify_off, "poll" to R.string.notify_poll, "push" to R.string.notify_push).forEach { (m, title) ->
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).card(RoundedCornerShape(20.dp)).selectable(mode == m, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = { pick(m) }).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.RadioButton(mode == m, null)
-                Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                    Text(stringResource(title), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                    Text(stringResource(when (m) { "off" -> R.string.notify_off_hint; "poll" -> R.string.notify_poll_hint; else -> R.string.notify_push_hint }), color = mq.muted, fontSize = 13.sp)
-                }
-            }
-        }
-        if (mode == "poll") SettingRow(stringResource(R.string.set_poll), null) {
-            Stepper("−") { if (poll > 15) { poll = (poll - 15).coerceAtLeast(15); model.prefs.pollMinutes = poll; Background.apply(ctx, model.prefs) } }
-            Text("$poll min", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 8.dp))
-            Stepper("+") { if (poll < 240) { poll += 15; model.prefs.pollMinutes = poll; Background.apply(ctx, model.prefs) } }
-        }
-        SecondaryButton(stringResource(if (checking) R.string.checking else R.string.check_now), {
-            if (checking) return@SecondaryButton
-            checking = true; checked = null
-            scope.launch { checked = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Notifier.checkAll(ctx) }; checking = false; model.refresh() }
-        })
-        checked?.let { f -> Text(stringResource(if (f == 0) R.string.check_ok else R.string.check_failed, f), color = if (f == 0) mq.ok else mq.amber, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp)) }
     }
+    if (mode == "poll") SettingRow(stringResource(R.string.set_poll), null) {
+        Stepper("−") { if (poll > 15) { poll = (poll - 15).coerceAtLeast(15); model.prefs.pollMinutes = poll; Background.apply(ctx, model.prefs) } }
+        Text("$poll min", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 8.dp))
+        Stepper("+") { if (poll < 240) { poll += 15; model.prefs.pollMinutes = poll; Background.apply(ctx, model.prefs) } }
+    }
+    if (mode != "off") SwitchRow(stringResource(R.string.set_aside), stringResource(R.string.set_aside_hint), aside) { aside = it; model.prefs.notifyAside = it }
+    SecondaryButton(stringResource(if (checking) R.string.checking else R.string.check_now), {
+        if (checking) return@SecondaryButton
+        checking = true; checked = null
+        scope.launch { checked = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Notifier.checkAll(ctx) }; checking = false; model.refresh() }
+    }, Modifier.padding(top = 8.dp))
+    checked?.let { f -> Text(stringResource(if (f == 0) R.string.check_ok else R.string.check_failed, f), color = if (f == 0) mq.ok else mq.amber, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp)) }
 }
 
 @Composable

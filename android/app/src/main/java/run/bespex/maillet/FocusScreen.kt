@@ -1,6 +1,10 @@
 package run.bespex.maillet
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,7 +28,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +51,11 @@ fun inView(items: List<Item>, focusKey: String?): InView {
     return InView(news, items.filter { it.kind == Kind.NOISE && it !== wanted }.sortedByDescending { it.mail.date }, items.filter { it.kind == Kind.OLD }.sortedByDescending { it.mail.date })
 }
 
-/** "Im Blick": the focus card with the oldest undecided mail, "Danach" with the others; "Nebenbei" and the old inbox folded away at the foot (A30, A32). */
+/**
+ * "Im Blick": the focus card with the oldest undecided mail, "Danach" with the others, then "Nebenbei", always open and short (A43);
+ * the old inbox folded away at the foot (A30, A32). "Im Blick" is empty only when "Nebenbei" is empty too. When only "Nebenbei" is
+ * left there is no card: a quiet note, "clear all" as the main button, and the list in the chosen density.
+ */
 @Composable
 fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> Unit, onAddAccount: () -> Unit) {
     val state by model.focus.collectAsState()
@@ -58,14 +65,14 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
     val oldOpen by model.oldOpen.collectAsState()
     val v = inView(state.items, wish)
     val news = v.news
-    var noiseOpen by rememberSaveable { mutableStateOf(false) }
     val impulse = rememberImpulse()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val reduced = remember { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
     // The big moment is the step from some mails to none while the screen is open; a screen that opens on an empty inbox shows the tick at rest.
     val hadMails = remember { booleanArrayOf(false) }
-    if (news.isNotEmpty()) hadMails[0] = true
-    val empty = state.loaded && news.isEmpty() && state.errors.isEmpty() && state.more == 0
+    if (news.isNotEmpty() || v.noise.isNotEmpty()) hadMails[0] = true
+    val empty = state.loaded && news.isEmpty() && v.noise.isEmpty() && state.errors.isEmpty() && state.more == 0
+    val onlyAside = state.loaded && news.isEmpty() && v.noise.isNotEmpty()
     val moment = empty && hadMails[0]
     LaunchedEffect(moment) { if (moment) impulse() }
 
@@ -77,9 +84,13 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Box(Modifier.onSizeChanged { headHeight = with(density) { it.height.toDp() } }) {
             Header(stringResource(R.string.nav_focus), null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (news.isNotEmpty()) Rolling(news.size) { n -> Text(pluralStringResource(R.plurals.n_open, n, n), color = mq.muted, fontSize = 13.sp) }
-                    if (news.isNotEmpty() && decided > 0) Text(" · ", color = mq.muted, fontSize = 13.sp)
+                // The mails from people in full ink, "Nebenbei" quietly beside them: both count, not with the same weight.
+                Column(horizontalAlignment = Alignment.End) {
+                    if (news.isNotEmpty() || v.noise.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (news.isNotEmpty()) Rolling(news.size) { n -> Text(pluralStringResource(R.plurals.n_open, n, n), color = mq.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
+                        if (news.isNotEmpty() && v.noise.isNotEmpty()) Text(" · ", color = mq.muted, fontSize = 13.sp)
+                        if (v.noise.isNotEmpty()) Text(pluralStringResource(R.plurals.n_aside, v.noise.size, v.noise.size), color = mq.muted, fontSize = 13.sp)
+                    }
                     if (decided > 0) Text(stringResource(R.string.decided_today, decided), color = mq.muted, fontSize = 13.sp)
                 }
             }
@@ -111,12 +122,18 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
             }
             if (state.more > 0) Text(pluralStringResource(R.plurals.n_more, state.more, state.more), color = mq.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 24.dp, start = 6.dp))
             if (v.noise.isNotEmpty()) {
-                // Machine mail, not current, counted nowhere: folded away until asked for.
-                Fold(stringResource(R.string.label_noise, v.noise.size), noiseOpen) { noiseOpen = !noiseOpen }
-                if (noiseOpen) {
-                    MailList(model, v.noise, onOpen, most = Density.COMPACT) { rowSwipes(model, it) }
+                val clearAll = pluralStringResource(R.plurals.aside_all, v.noise.size, v.noise.size)
+                if (onlyAside) {
+                    AsideNote()
+                    SecondaryButton(clearAll, model::clearAside)
+                    Label(stringResource(R.string.label_aside), v.noise.size) { DensitySwitch(model) }
+                    AsideList(model, v.noise, onOpen, Density.FULL)
+                } else {
+                    // Next to mail from people it stays short: one line each.
+                    Label(stringResource(R.string.label_aside), v.noise.size)
+                    AsideList(model, v.noise, onOpen, Density.COMPACT)
                     Text(
-                        stringResource(R.string.aside_all), color = mq.accent, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 15.sp,
+                        clearAll, color = mq.accent, fontWeight = FontWeight.Bold, fontSize = 15.sp,
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { model.clearAside() }.padding(horizontal = 6.dp, vertical = 14.dp),
                     )
                 }
@@ -145,6 +162,34 @@ private fun Fold(label: String, open: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** A mail under "Danach", "Nebenbei" or the old inbox: right takes it into focus, left keeps it. */
+/**
+ * The note when only "Nebenbei" is left: no card, so that it is not taken for a mail; air above and below, a plain tick and
+ * one general sentence.
+ */
 @Composable
-private fun rowSwipes(model: MailModel, item: Item) = Swipes(takeIntoFocus(model, item), keepAction(model, item))
+private fun AsideNote() {
+    Column(Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        SymbolIcon(TickMark, mq.ok, size = 44.dp, stroke = 2f)
+        Text(stringResource(R.string.aside_only_title), fontSize = 17.sp, lineHeight = 24.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
+        Text(stringResource(R.string.aside_only_text), color = mq.muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+/**
+ * "Nebenbei" (A43): always by day, newest first, in the quiet look; the day heads carry a hairline to their right. Only the
+ * density changes with the situation, never the shape.
+ */
+@Composable
+private fun AsideList(model: MailModel, items: List<Item>, onOpen: (Item) -> Unit, most: Density) {
+    items.groupBy { dayGroup(it.mail.date) }.entries.forEachIndexed { i, (day, part) ->
+        Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = if (i == 0) 2.dp else 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(day).uppercase(), color = mq.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+            Box(Modifier.padding(start = 10.dp).weight(1f).height(1.dp).background(mq.line))
+        }
+        MailList(model, part, onOpen, most = most, byDay = true, quiet = true) { rowSwipes(model, it) }
+    }
+}
+
+/** A mail in a list of "Im Blick": right is done, left keeps it (A43). */
+@Composable
+private fun rowSwipes(model: MailModel, item: Item) = Swipes(doneAction(model, item), keepAction(model, item))

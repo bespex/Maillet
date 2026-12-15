@@ -29,7 +29,7 @@ fun keptView(items: List<Item>): KeptView {
 }
 
 /**
- * "Gemerkt" (A30): what was kept with the star. Open it, answer it, finish it; right takes a mail into focus. Below, in
+ * "Gemerkt" (A30): what was kept with the star. Open it, answer it, finish it; right is done (A43). Below, in
  * a quieter look, the sent mails that wait for an answer.
  */
 @Composable
@@ -51,7 +51,7 @@ fun KeptScreen(model: MailModel, onOpen: (Item) -> Unit, onAddAccount: () -> Uni
             }
             if (v.toDo.isNotEmpty()) {
                 Label(stringResource(R.string.label_to_do), v.toDo.size) { DensitySwitch(model) }
-                MailList(model, v.toDo, onOpen, age = true) { Swipes(right = takeIntoFocus(model, it)) }
+                MailList(model, v.toDo, onOpen, age = true) { Swipes(right = doneAction(model, it)) }
             }
             if (v.waiting.isNotEmpty()) {
                 Label(stringResource(R.string.label_waiting), v.waiting.size, extra = if (v.toDo.isEmpty()) ({ DensitySwitch(model) }) else null)

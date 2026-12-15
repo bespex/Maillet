@@ -74,6 +74,8 @@ class MainActivity : ComponentActivity() {
 private fun App(model: MailModel) {
     var tab by remember { mutableStateOf(Tab.FOCUS) }
     var layers by remember { mutableStateOf(listOf<Layer>()) }
+    // The open page of the settings; kept here so that the back key closes it before it leaves the tab.
+    var settingsPage by remember { mutableStateOf<SettingsPage?>(null) }
     // The logo in every head opens the search over the area of what is on screen (A30).
     var scope by remember { mutableStateOf<Scope?>(null) }
     val focus by model.focus.collectAsState()
@@ -100,13 +102,13 @@ private fun App(model: MailModel) {
                         Tab.FOCUS -> FocusScreen(model, onOpen = { push(Layer.Reader(it)) }, onCompose = { push(Layer.Compose(it)) }, onAddAccount = { push(Layer.Setup(null)) })
                         Tab.KEPT -> KeptScreen(model, onOpen = { push(Layer.Reader(it)) }, onAddAccount = { push(Layer.Setup(null)) })
                         Tab.BOXES -> BoxesScreen(model, covered = layers.isNotEmpty(), onFolder = { push(Layer.Folder(it)) }, onAddAccount = { push(Layer.Setup(null)) })
-                        Tab.SETTINGS -> SettingsScreen(model, onEditAccount = { push(Layer.Setup(it)) })
+                        Tab.SETTINGS -> SettingsScreen(model, settingsPage, { settingsPage = it }, onEditAccount = { push(Layer.Setup(it)) })
                     }
                 }
             }
-            BottomBar(tab, { tab = it }, alert = warn) { if (model.accounts.value.isNotEmpty()) push(Layer.Compose(Seed(Mode.NEW))) else push(Layer.Setup(null)) }
+            BottomBar(tab, { if (it == Tab.SETTINGS && tab == Tab.SETTINGS) settingsPage = null; tab = it }, alert = warn) { if (model.accounts.value.isNotEmpty()) push(Layer.Compose(Seed(Mode.NEW))) else push(Layer.Setup(null)) }
         }
-        androidx.activity.compose.BackHandler(enabled = layers.isEmpty() && tab != Tab.FOCUS) { tab = Tab.FOCUS }
+        androidx.activity.compose.BackHandler(enabled = layers.isEmpty() && tab != Tab.FOCUS) { if (tab == Tab.SETTINGS && settingsPage != null) settingsPage = null else tab = Tab.FOCUS }
         TidyDialog(model)
         // The search lies under the layers: a hit opens in the reader and the search stays behind it.
         scope?.let { sc -> SearchScreen(model, sc, { push(Layer.Reader(it)) }) { scope = null } }

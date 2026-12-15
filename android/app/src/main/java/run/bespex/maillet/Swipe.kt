@@ -40,10 +40,6 @@ import kotlin.math.roundToInt
 class SwipeAction(val label: String, val symbol: Symbol, val ground: Color, val ink: Color, val run: () -> Unit)
 
 @Composable
-fun takeIntoFocus(model: MailModel, item: Item) =
-    SwipeAction(stringResource(R.string.act_focus), FocusMark, mq.accent, mq.onAccent) { model.takeIntoFocus(item) }
-
-@Composable
 fun keepAction(model: MailModel, item: Item) =
     SwipeAction(stringResource(R.string.act_keep), KeepMark, mq.amberSoft, mq.amber) { model.decide(item, Act.KEEP) }
 

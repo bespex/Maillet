@@ -115,7 +115,13 @@
     <string name="act_keep">Merken</string>
     <string name="act_unkeep">Merken aufheben</string>
     <string name="msg_kept">Gemerkt</string>
-    <string name="label_noise">Nebenbei (%1$d)</string>
+    <string name="label_aside">Nebenbei</string>
+    <plurals name="n_aside">
+        <item quantity="one">%1$d nebenbei</item>
+        <item quantity="other">%1$d nebenbei</item>
+    </plurals>
+    <string name="aside_only_title">Das Wichtige ist erledigt.</string>
+    <string name="aside_only_text">Nur noch ein paar Kleinigkeiten nebenbei.</string>
     <string name="label_to_do">Zu erledigen</string>
     <string name="kept_empty">Nichts gemerkt.</string>
     <plurals name="n_open">
@@ -147,7 +153,10 @@
     <string name="msg_tidied">%1$d Mails ins Archiv verschoben</string>
     <string name="msg_tidy_back">Die Mails werden zurückgeholt …</string>
     <string name="msg_aside_done">Nebenbei aufgeräumt: %1$d Mails</string>
-    <string name="aside_all">Alles erledigen</string>
+    <plurals name="aside_all">
+        <item quantity="one">Diese eine erledigen</item>
+        <item quantity="other">Alle %1$d erledigen</item>
+    </plurals>
     <string name="label_old">Altbestand (%1$d)</string>
     <plurals name="n_more">
         <item quantity="one">%1$d ältere Mail im Eingang ist hier nicht geladen.</item>
@@ -215,4 +224,17 @@
     <string name="att_hide">Verbergen</string>
     <plurals name="n_attachments"><item quantity="one">%d Anhang</item><item quantity="other">%d Anhänge</item></plurals>
     <plurals name="n_more_attachments"><item quantity="one">%d weiteren zeigen</item><item quantity="other">%d weitere zeigen</item></plurals>
+    <string name="set_cat_actions">Aktionen</string>
+    <string name="sum_images_on">Bilder laden</string>
+    <string name="sum_images_off">Keine Bilder aus dem Netz</string>
+    <string name="sum_delete_on">Löschen angeboten</string>
+    <string name="sum_delete_off">Kein Löschen</string>
+    <string name="sum_wait">%1$d s warten beim Senden</string>
+    <string name="sum_wait_none">Senden sofort</string>
+    <string name="sum_poll">Abfragen alle %1$d min</string>
+    <string name="sum_aside_on">Nebenbei leise</string>
+    <string name="set_aside">Auch Nebenbei melden</string>
+    <string name="set_aside_hint">Newsletter und Massenmails melden sich in einem eigenen Kanal ohne Ton und Vibration.</string>
+    <string name="ch_aside">Nebenbei</string>
+    <string name="version">Version %1$s</string>
 </resources>

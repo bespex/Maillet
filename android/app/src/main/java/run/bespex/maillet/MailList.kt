@@ -67,13 +67,14 @@ fun Hairline(start: androidx.compose.ui.unit.Dp = TEXT_START, end: androidx.comp
 
 /**
  * Mails as a plain list on the page, hairlines between them (A40, "Verzeichnis"). The short preview texts come after the list;
- * they are asked for only when the density shows them. [swipes] gives the actions of a row, [most] limits the density (bulk mail
- * stays compact), [age] says how long a mail has been there instead of when it came.
+ * they are asked for only when the density shows them. [swipes] gives the actions of a row, [most] limits the density, [age] says
+ * how long a mail has been there instead of when it came. A [quiet] list is "Nebenbei" (A43): the subject in the plain font and
+ * smaller, a grey stroke for unread, at most one line of preview, so that it never passes for a list of mail from people.
  */
 @Composable
 fun MailList(
     model: MailModel, items: List<Item>, onOpen: (Item) -> Unit, modifier: Modifier = Modifier,
-    most: Density = Density.FULL, age: Boolean = false, byDay: Boolean = false, swipes: (@Composable (Item) -> Swipes)? = null,
+    most: Density = Density.FULL, age: Boolean = false, byDay: Boolean = false, quiet: Boolean = false, swipes: (@Composable (Item) -> Swipes)? = null,
 ) {
     if (items.isEmpty()) return
     val chosen by model.density.collectAsState()
@@ -87,7 +88,7 @@ fun MailList(
         items.forEachIndexed { i, item ->
             key(item.key) {
                 if (i > 0) Hairline(timeWidth() + 12.dp, 0.dp)
-                val row = @Composable { MailRow(item, density, previews[item.key].orEmpty(), accounts.size > 1, age, byDay, item.key in seenNow) { onOpen(item) } }
+                val row = @Composable { MailRow(item, density, previews[item.key].orEmpty(), accounts.size > 1, age, byDay, quiet, item.key in seenNow) { onOpen(item) } }
                 if (swipes == null) row() else swipes(item).let { SwipeRow(it.right, it.left, joined = true) { Box(Modifier.background(mq.page)) { row() } } }
             }
         }
@@ -100,7 +101,7 @@ fun MailList(
  * state without colour; the sender is never bold.
  */
 @Composable
-private fun MailRow(item: Item, density: Density, preview: String, showAccount: Boolean, age: Boolean, byDay: Boolean, seenNow: Boolean, onOpen: () -> Unit) {
+private fun MailRow(item: Item, density: Density, preview: String, showAccount: Boolean, age: Boolean, byDay: Boolean, quiet: Boolean, seenNow: Boolean, onOpen: () -> Unit) {
     val ctx = LocalContext.current
     val m = item.mail
     val unread = !m.seen && !seenNow && !item.outgoing
@@ -111,10 +112,10 @@ private fun MailRow(item: Item, density: Density, preview: String, showAccount: 
     val base = Modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable(onClick = onOpen).semantics { if (unread) stateDescription = unreadText }
     Row(base) {
         // Short of the row's ends, so that the strokes of unread neighbours stay apart.
-        Box(Modifier.width(2.dp).fillMaxHeight().padding(vertical = 5.dp).then(if (unread) Modifier.clip(RoundedCornerShape(1.dp)).background(mq.accent) else Modifier))
+        Box(Modifier.width(2.dp).fillMaxHeight().padding(vertical = 5.dp).then(if (unread) Modifier.clip(RoundedCornerShape(1.dp)).background(if (quiet) mq.muted else mq.accent) else Modifier))
         val compact = density == Density.COMPACT
         Row(
-            Modifier.weight(1f).then(if (compact) Modifier.heightIn(min = 46.dp) else Modifier).padding(vertical = if (compact) 6.dp else 12.dp),
+            Modifier.weight(1f).then(if (compact) Modifier.heightIn(min = if (quiet) 42.dp else 46.dp) else Modifier).padding(vertical = if (compact) 6.dp else if (quiet) 9.dp else 12.dp),
             verticalAlignment = if (compact) Alignment.CenterVertically else Alignment.Top,
         ) {
             Column(Modifier.width(timeWidth()), horizontalAlignment = Alignment.End) {
@@ -131,9 +132,9 @@ private fun MailRow(item: Item, density: Density, preview: String, showAccount: 
                         buildAnnotatedString {
                             withStyle(SpanStyle(color = mq.muted)) { append(who(item)) }
                             append(" · ")
-                            withStyle(SpanStyle(fontFamily = MailFont, color = ink)) { append(subject) }
+                            withStyle(SpanStyle(fontFamily = if (quiet) FontFamily.Default else MailFont, color = ink)) { append(subject) }
                         },
-                        fontSize = 14.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        fontSize = if (quiet) 14.sp else 14.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     return@Column
                 }
@@ -147,9 +148,9 @@ private fun MailRow(item: Item, density: Density, preview: String, showAccount: 
                         append(subject)
                         if (density == Density.NORMAL && preview.isNotEmpty()) withStyle(SpanStyle(fontFamily = FontFamily.Default, fontSize = 13.5.sp, color = muted)) { append(" – $preview") }
                     },
-                    color = ink, fontFamily = MailFont, fontSize = 17.sp, lineHeight = 23.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = ink, fontFamily = if (quiet) FontFamily.Default else MailFont, fontSize = if (quiet) 15.sp else 17.sp, lineHeight = if (quiet) 21.sp else 23.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                if (density == Density.FULL && preview.isNotEmpty()) Text(preview, color = muted, fontSize = 13.5.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (density == Density.FULL && preview.isNotEmpty()) Text(preview, color = muted, fontSize = if (quiet) 13.sp else 13.5.sp, lineHeight = 19.sp, maxLines = if (quiet) 1 else 2, overflow = TextOverflow.Ellipsis)
                 if (item.kind == Kind.WAIT || item.kind == Kind.TASK || item.answerTo != null) Box(Modifier.padding(top = 5.dp)) { Tag(item) }
             }
         }
