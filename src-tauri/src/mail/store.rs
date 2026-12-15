@@ -54,13 +54,15 @@ pub struct MailStore {
     accounts: Mutex<HashMap<String, AccountMails>>,
     /// What "In view" in the window shows per account, as the window last reported it.
     blick: Mutex<Option<HashMap<String, usize>>>,
+    /// How many mails "Nebenbei" shows, as the window last reported it.
+    aside: Mutex<Option<usize>>,
     /// Bumped on every change; tray and window listen to it.
     version: watch::Sender<u64>,
 }
 
 impl Default for MailStore {
     fn default() -> Self {
-        Self { accounts: Mutex::default(), blick: Mutex::default(), version: watch::channel(0).0 }
+        Self { accounts: Mutex::default(), blick: Mutex::default(), aside: Mutex::default(), version: watch::channel(0).0 }
     }
 }
 
@@ -188,9 +190,11 @@ impl MailStore {
 
     /// The window reports how many mails "In view" shows per account. Only the window knows it
     /// exactly (answers to one's own mails and the mail in focus count there even from bulk senders).
-    pub fn report_blick(&self, counts: HashMap<String, usize>) {
+    /// With it, how many mails "Nebenbei" shows: the tray marks them when nothing else is left.
+    pub fn report_blick(&self, counts: HashMap<String, usize>, aside: usize) {
         let changed = self.blick.lock().unwrap().replace(counts.clone()) != Some(counts);
-        if changed {
+        let aside_changed = self.aside.lock().unwrap().replace(aside) != Some(aside);
+        if changed || aside_changed {
             self.changed();
         }
     }
@@ -208,6 +212,14 @@ impl MailStore {
 
     pub fn blick_total(&self) -> usize {
         self.blick_counts().values().sum()
+    }
+
+    /// Mails under "Nebenbei": as reported by the window, until then the loaded bulk mails without a star.
+    pub fn aside_total(&self) -> usize {
+        if let Some(n) = *self.aside.lock().unwrap() {
+            return n;
+        }
+        self.accounts.lock().unwrap().values().map(|a| a.mails.iter().filter(|m| m.bulk && !m.flagged).count()).sum()
     }
 
     pub fn clear(&self) {
@@ -355,16 +367,20 @@ mod tests {
         store.set_account("a", "Arbeit", 3, 11, vec![mail("a", 1, 100), bulk, starred.clone(), read], vec![starred, kept_only]);
         // 1 (unread person) + 1 (read person) + 11 - 5 distinct loaded = 7 not loaded... the bulk mail is loaded, so not counted.
         assert_eq!(store.blick_total(), 2 + (11 - 5));
+        assert_eq!(store.aside_total(), 1, "the loaded bulk mail, until the window reports");
         let mut rx = store.subscribe();
         rx.mark_unchanged();
         // The window knows better (an answer from a bulk sender counts there).
-        store.report_blick(HashMap::from([("a".to_string(), 9)]));
+        store.report_blick(HashMap::from([("a".to_string(), 9)]), 0);
         assert_eq!(store.blick_total(), 9);
+        assert_eq!(store.aside_total(), 0);
         assert!(rx.has_changed().unwrap());
         rx.mark_unchanged();
-        store.report_blick(HashMap::from([("a".to_string(), 9)]));
+        store.report_blick(HashMap::from([("a".to_string(), 9)]), 0);
         assert!(!rx.has_changed().unwrap(), "the same report is no change");
-        store.report_blick(HashMap::from([("a".to_string(), 0)]));
+        store.report_blick(HashMap::from([("a".to_string(), 0)]), 3);
         assert_eq!(store.blick_total(), 0);
+        assert_eq!(store.aside_total(), 3);
+        assert!(rx.has_changed().unwrap());
     }
 }

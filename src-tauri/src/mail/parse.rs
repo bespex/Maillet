@@ -124,14 +124,23 @@ fn preview(msg: &Message) -> String {
     out
 }
 
-/// Newsletters, mailing lists, automatic mails.
+/// Newsletters, mailing lists, automatic mails. Like the Android app, a sender that asks not to be
+/// answered (`noreply@`, `do-not-reply@`, `mailer-daemon@`, `bounce…@`) counts as automatic too.
 fn is_bulk(msg: &Message) -> bool {
     let precedence = msg.header_raw("Precedence").unwrap_or("").trim().to_ascii_lowercase();
     let auto = msg.header_raw("Auto-Submitted").unwrap_or("no").trim().to_ascii_lowercase();
+    let from = msg.from().and_then(|f| f.first()).and_then(|a| a.address()).unwrap_or("");
     msg.header_raw("List-Unsubscribe").is_some()
         || msg.header_raw("List-Id").is_some()
         || matches!(precedence.as_str(), "bulk" | "list" | "junk")
         || !auto.starts_with("no")
+        || is_noreply(from)
+}
+
+fn is_noreply(addr: &str) -> bool {
+    static NOREPLY: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"^(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|bounce.*)$").unwrap());
+    addr.split('@').next().is_some_and(|local| NOREPLY.is_match(&local.to_ascii_lowercase()))
 }
 
 /// Only the header is known for sure: `multipart/mixed` usually carries attachments.
@@ -353,6 +362,16 @@ Content-Type: text/html; charset=utf-8\r\n\r\n";
         assert!(s.bulk);
         assert_eq!(s.from_name, None);
         assert_eq!(s.preview, "Nur heute: alles billiger");
+    }
+
+    #[test]
+    fn test_noreply_sender_counts_as_bulk() {
+        for from in ["noreply@bank.example", "No-Reply@bank.example", "do_not_reply@x.example", "bounces+42@x.example"] {
+            let header = format!("From: Bank <{from}>\r\nSubject: Ihr Umsatzwecker\r\n\r\n");
+            assert!(summarize(&ORIGIN, header.as_bytes(), b"x").bulk, "{from}");
+        }
+        let header = b"From: Jana <jana.noreply.fan@firma.example>\r\nSubject: Hallo\r\n\r\n";
+        assert!(!summarize(&ORIGIN, header, b"x").bulk);
     }
 
     #[test]

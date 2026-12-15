@@ -12,6 +12,8 @@ use crate::base::i18n::t;
 pub struct MailletTray {
     app: AppHandle,
     count: usize,
+    /// Mails under "Nebenbei": marked with a quiet dot when nothing else is left.
+    aside: usize,
     tooltip: String,
     icons: Vec<(i32, Vec<u8>)>,
 }
@@ -28,7 +30,7 @@ impl MailletTray {
                 if img.width() == 128 { (64, downscale_half(&argb, 128)) } else { (img.width() as i32, argb) }
             })
             .collect();
-        Self { app, count: 0, tooltip: "Maillet".into(), icons }
+        Self { app, count: 0, aside: 0, tooltip: "Maillet".into(), icons }
     }
 }
 
@@ -47,10 +49,11 @@ pub async fn spawn(app: AppHandle) -> Option<TrayHandle> {
     }
 }
 
-pub async fn update(handle: &TrayHandle, count: usize, tooltip: String) {
+pub async fn update(handle: &TrayHandle, count: usize, aside: usize, tooltip: String) {
     handle
         .update(move |t: &mut MailletTray| {
             t.count = count;
+            t.aside = aside;
             t.tooltip = tooltip;
         })
         .await;
@@ -72,6 +75,8 @@ impl Tray for MailletTray {
                 let mut data = data.clone();
                 if self.count > 0 {
                     draw_badge(&mut data, *size, self.count);
+                } else if self.aside > 0 {
+                    draw_aside_dot(&mut data, *size);
                 }
                 Icon { width: *size, height: *size, data }
             })
@@ -180,6 +185,25 @@ fn draw_badge(data: &mut [u8], size: i32, count: usize) {
     }
 }
 
+/// Only "Nebenbei" left: instead of a 0, a small grey dot in the top right corner, quieter than the red count.
+fn draw_aside_dot(data: &mut [u8], size: i32) {
+    let s = (size / 32).max(1);
+    let r = 5 * s;
+    let (cx, cy) = (size - r - s, r + s);
+    for y in 0..size {
+        for x in 0..size {
+            let d = (x - cx).pow(2) + (y - cy).pow(2);
+            let i = ((y * size + x) * 4) as usize;
+            // A white rim keeps the dot apart from the icon below it.
+            if d <= r * r {
+                data[i..i + 4].copy_from_slice(&[255, 128, 128, 128]);
+            } else if d <= (r + s) * (r + s) {
+                data[i..i + 4].copy_from_slice(&[255, 255, 255, 255]);
+            }
+        }
+    }
+}
+
 /// Fallback when there is no tray: show the window on start.
 pub fn no_tray_fallback(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(windows::MAIN) {
@@ -190,6 +214,17 @@ pub fn no_tray_fallback(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_aside_dot_is_grey_and_inside() {
+        for size in [32, 64] {
+            let mut data = vec![0u8; (size * size * 4) as usize];
+            draw_aside_dot(&mut data, size);
+            let px = data.as_chunks::<4>().0;
+            assert!(px.contains(&[255, 128, 128, 128]));
+            assert!(!px.contains(&[255, 229, 72, 77]), "not the red of the count");
+        }
+    }
 
     #[test]
     fn test_badge_stays_inside_and_draws_digits() {

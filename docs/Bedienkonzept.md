@@ -41,8 +41,8 @@ Maillet ist bewusst **kein vollständiger Mail-Client mit allem**. Es ist schlan
             ┌───────────────────────────────────────────────┐
             │                  IM BLICK                      │
             │  die älteste Mail ist IM FOKUS, die anderen    │
-            │  stehen unter DANACH; Nebenbei eingeklappt am   │
-            │  Fuß, Codes als betonte Karte                  │
+            │  stehen unter DANACH; darunter NEBENBEI, offen, │
+            │  Codes als betonte Karte                       │
             └───────────────────────┬───────────────────────┘
                                     │  sichten
                                     ▼
@@ -74,7 +74,7 @@ Der Zustand liegt auf dem Server: Der Stern ist das IMAP-Kennzeichen `\Flagged`,
 | **Ablegen** | Verschiebt die Mail in einen Ordner auf dem Server (eine Kategorie). |
 | **Wartet auf Antwort** | Eine gesendete Mail mit Stern. Kommt die Antwort, steht sie als „Antwort da“ ganz oben in „Im Blick“. Die Zeile zeigt, wie lange sie schon wartet („● wartet seit 9 Tagen“; der Punkt nennt nur den Zustand und wird nie nach Alter gefärbt), die älteste steht oben. Zwei Ausgänge: *Nachhaken* (Antwort auf die eigene Mail an dieselben Empfänger mit „Antwort erwartet“; der Stern wandert auf die neue Mail, die Zeile zeigt dann „nachgehakt“) und *Nicht mehr erwarten* (beendet den Stern). „Antwort da“ erkennt nur echte Antworten (`In-Reply-To`, `References`); schreibt jemand neu oder von einer anderen Adresse, bleibt die Mail wartend, bis man sie beendet. |
 | **Gruppe** | Automatische Grobeinteilung jeder Mail: *Menschen* oder *Nebenbei*. Steuert Aufmerksamkeit. |
-| **Nebenbei** | Newsletter und Massenmails; sie werden bei Gelegenheit angesehen, nicht jetzt entschieden. Sie stehen eingeklappt am Fuß von „Im Blick“ und zählen nirgends. |
+| **Nebenbei** | Newsletter und Massenmails; sie werden bei Gelegenheit angesehen, nicht jetzt entschieden. Sie stehen offen unter „Danach“, ruhiger dargestellt und nach Tagen gegliedert, und müssen erledigt sein, bevor „Im Blick“ leer ist; die Zahl am Tray zählen sie nicht, sind nur sie übrig, steht dort ein grauer Punkt und am Reiter ihre Zahl in Grau. |
 | **Regel** | Erkennt Codes und Login-Links. Entsteht aus dem Katalog oder aus einer geöffneten Mail. |
 | **Fluss** | Alles, was erscheint, um abgearbeitet zu werden und wieder zu verschwinden. |
 | **Bestand** | Alles, was dauerhaft da ist. |
@@ -88,7 +88,7 @@ Altbestand: Mails im Ordner `Tasks` aus der Zeit der Aufgaben bleiben unter Geme
 | Zweck | erscheint, um abgearbeitet zu werden | bleibt, um nachzuschlagen |
 | Beispiele | Im Blick, Gemerkt, Nebenbei, Codes | Postfächer mit ihren Ordnern, Konten |
 | Zielzustand | **leer** | **stabil** |
-| Zähler | Im Blick: ja, Ziel ist 0. Gemerkt: eine leise Zahl. Nebenbei: zählt nicht | nein: erzeugt keinen Druck |
+| Zähler | Im Blick: ja, Ziel ist 0. Gemerkt: eine leise Zahl. Nebenbei: eine leise Zahl an der Liste, nicht am Tray | nein: erzeugt keinen Druck |
 
 Was dauerhaft gebraucht wird, steht nicht zwischen dem, was abgearbeitet werden soll. Gemerktes gehört zum Fluss: Es ist aufgehoben, nicht abgelegt, und soll wieder verschwinden.
 
@@ -111,13 +111,13 @@ Jede tiefere Ebene ist einen Klick entfernt, und `Esc` führt immer eine Ebene z
 
 | Reiter | Frage, die er beantwortet | Darstellung |
 |---|---|---|
-| **Im Blick** | Was braucht mich jetzt? | Fokus-Karte, „Danach“ als Zeilen, Nebenbei eingeklappt. |
+| **Im Blick** | Was braucht mich jetzt? | Fokus-Karte, „Danach“ als Zeilen, Nebenbei offen darunter. Ist nur noch Nebenbei übrig: „Das Wichtige ist erledigt.“ und „Alle n erledigen“. |
 | **Gemerkt** | Was ist noch zu erledigen, worauf warte ich? | Zeilen, „Wartet auf Antwort“ leiser darunter. |
 | **Postfächer** | Was ist in meinen Konten los? | Überblick aus Abschnitten, siehe unten. |
 
 **Kopf und Fuß** sind gebaut wie in Tasqlet (dort D52, D54): links das Logo der Handy-App, es öffnet und schließt die Suche (`Strg+F`); in der Mitte die Ansichten als ein Umschalter, die offene als abgesetzte Kachel; rechts Neue Mail, Einstellungen und ganz außen Anheften. Beide Leisten schweben mit Schatten über dem Inhalt, ohne Trennlinie.
 
-**Mails in Listen** gibt es in drei Stufen, umzuschalten rechts in der Kopfzeile der Liste: *Kompakt* (eine Zeile), *Normal* (zwei, Vorgabe) und *Ausführlich* (Betreff für sich, bis zu zwei Zeilen Vorschau). Die Wahl gilt für „Danach“, Gemerkt und die Suche zugleich. Nebenbei bleibt kompakt, „Wartet auf Antwort“ geht höchstens bis Normal.
+**Mails in Listen** gibt es in drei Stufen, umzuschalten rechts in der Kopfzeile der Liste: *Kompakt* (eine Zeile), *Normal* (zwei, Vorgabe) und *Ausführlich* (Betreff für sich, bis zu zwei Zeilen Vorschau). Die Wahl gilt für „Danach“, Gemerkt, die Suche und die Ordner der Postfächer zugleich; Ordner zeigen ihre Mails wie am Handy als Zeilen, nach Tagen gegliedert (Heute, Gestern, Letzte 7 Tage, Älter), nicht als Karten. Jede Zeile ist gebaut wie am Handy: vorn die Zeit in eigener Spalte (älter als heute: Tag, darunter die Uhrzeit; bei Gemerkt das Alter), dann der Absender in kleinen Großbuchstaben, der Betreff in der Schrift der Mail und die Vorschau; ungelesen trägt einen Strich am linken Rand, gelesen tritt ins Grau; Linien erst ab dem Text, keine Bilder. Nebenbei ist neben Wichtigem kompakt und folgt der Wahl, wenn es allein steht; es hat immer seine eigene, ruhige Form (Tagesköpfe, Betreff in der gewöhnlichen Schrift und kleiner, grauer Strich), damit man es nie mit „Danach“ verwechselt. „Wartet auf Antwort“ geht höchstens bis Normal.
 
 **Suche:** Feld oben, Treffer darunter, `Esc` zurück. Sie beginnt in der offenen Ansicht, „Überall“ nimmt alle geladenen Mails dazu. Eingrenzen mit `von:`, `konto:`, `hat:anhang`, `vor:`. Auf dem Server sucht sie noch nicht.
 
@@ -187,7 +187,7 @@ Animationen sind kurz und zeigen, **wohin** etwas gegangen ist. Wer reduzierte B
 |---|---|---|
 | **Laut** | Menschen, Codes (OTP) | Desktop-Benachrichtigung, Zahl am Tray-Icon |
 | **Leise** | Maschinen (Systeme, Bestellungen, Tickets) | Keine Benachrichtigung, zählt im Popup |
-| **Stumm** | Nebenbei (Newsletter, Werbung) | Gedämpft dargestellt, zählt nirgends mit |
+| **Stumm** | Nebenbei (Newsletter, Werbung) | Gedämpft dargestellt, keine Benachrichtigung (auf Wunsch eine leise), zählt nicht am Tray (grauer Punkt, wenn nur noch Nebenbei da ist), muss aber erledigt werden, bevor „Im Blick“ leer ist |
 
 ### 6.2 Tray-Icon
 

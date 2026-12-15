@@ -11,7 +11,7 @@
 :root{
   /* Colours come from the be spex kit (kit/sx.css, roles --sx-*), chosen in the settings (look.js). */
   --shadow:var(--sx-shadow-1); --shadow-lg:var(--sx-shadow-2);
-  --font:"Inter","Cantarell","Noto Sans","Segoe UI",system-ui,sans-serif; --mono:"JetBrains Mono","Fira Code",ui-monospace,monospace;
+  --font:"Inter","Cantarell","Noto Sans","Segoe UI",system-ui,sans-serif; --mailfont:"Noto Serif","Source Serif 4","Literata",Georgia,serif; --mono:"JetBrains Mono","Fira Code",ui-monospace,monospace;
   --railw:0px; --toph:48px; --sth:30px;
 }
 *{box-sizing:border-box}
@@ -130,6 +130,7 @@ main{display:flex;flex-direction:column;min-width:0;flex:1;min-height:0}
 .tab:not(.on) .n{color:var(--sx-ink-2)}
 .tab .n{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
 .tab .n[hidden],.tab[hidden]{display:none}
+.tab .n.aside{color:var(--sx-ink-3);font-weight:500}
 #pinBtn[hidden]{display:none}
 #pinBtn.on{color:var(--sx-accent-ink);background:var(--sx-accent-soft)}
 /* Statusleiste: links der Zustand (Klick: Details), mittig Jetzt prüfen, rechts der Esc-Hinweis */
@@ -206,21 +207,6 @@ h1{font-size:20px;margin:0;letter-spacing:-.02em}
 .mc-tags{display:flex;gap:6px;flex-wrap:wrap}
 .tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:var(--sx-radius-m);background:var(--sx-raised);color:var(--sx-ink-2);border:1px solid var(--sx-line)}
 .tag.code{background:var(--sx-accent-soft);color:var(--sx-accent-ink);border-color:transparent;font-family:var(--mono)}
-/* Aktionsleiste als Teil der Karte: ein L aus einem Stück in der Ecke oben rechts.
-   Waagerecht oben die Ausgänge bis in die rechte Ecke (dort Erledigt), senkrecht
-   darunter die Markierungen. Die Karte hält rechts Platz frei. */
-.mcard.has-acts{padding-right:44px;min-height:116px}
-.mc-acts{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .15s}
-.mcard:hover .mc-acts,.mcard:focus-within .mc-acts{opacity:1}
-.acts-v,.acts-h{position:absolute;top:0;display:flex;align-items:center;background:var(--sx-raised);pointer-events:auto}
-.acts-v{right:0;bottom:0;width:36px;flex-direction:column;padding:4px 0;border-left:1px solid var(--sx-line);border-radius:0 var(--sx-radius-l) var(--sx-radius-l) 0}
-.acts-h{right:0;height:36px;padding:0 4px 0 5px;border-bottom:1px solid var(--sx-line);border-left:1px solid var(--sx-line);border-radius:0 var(--sx-radius-l) 0 var(--sx-radius-l);z-index:1}
-/* Beide zusammen bilden ein L: die senkrechte Leiste beginnt unter der waagerechten,
-   ohne Trennlinie dazwischen. */
-.acts-h+.acts-v,.acts-v.under{padding-top:32px;border-radius:0 var(--sx-radius-l) var(--sx-radius-l) 0}
-.acts-h.over::after{content:"";position:absolute;right:0;bottom:-1px;width:35px;height:1px;background:var(--sx-raised)}
-.acts-v .ib,.acts-h .ib{width:28px;height:27px}
-.acts-h .ib.main{color:var(--sx-accent-ink)}
 .cdot{width:8px;height:8px;border-radius:50%;background:var(--c,#3b82f6);flex:none;display:inline-block}
 .float{position:fixed;z-index:60;background:var(--sx-surface);border:1px solid var(--sx-line);border-radius:var(--sx-radius-l);box-shadow:var(--shadow-lg);padding:6px;animation:pop .12s ease}
 .picker{width:240px}
@@ -399,18 +385,7 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 #view>.zone:first-child{margin-top:0}
 .noise-head{margin-top:18px}
 /* Nebenbei als einzeilige Liste unter dem Raster; Werkzeuge nur beim Überfahren oder bei Fokus */
-.nlist{display:flex;flex-direction:column}
-.nrow{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 8px;border-bottom:1px solid var(--sx-line);border-radius:var(--sx-radius-m);cursor:pointer;font-size:13px;color:var(--sx-ink-2)}
-.nrow:hover,.nrow:focus-visible{background:var(--sx-hover);outline:none}
-.nrow .grow{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nrow b{color:var(--sx-ink);font-weight:600}
-.nrow.read b{font-weight:500;color:var(--sx-ink-2)}
-.nrow .when{font-size:12px;white-space:nowrap}
-.nrow .nacts{display:none;align-items:center;gap:2px}
-.nrow:hover .nacts,.nrow:focus-within .nacts{display:flex}
-.nrow:hover .when,.nrow:focus-within .when{display:none}
-.nrow .ib.main{color:var(--sx-accent-ink)}
-/* Im Blick: die Karte „Im Fokus“, darunter „Danach“ als Zeilen, das Nebenbei eingeklappt am Fuß */
+/* Im Blick: die Karte „Im Fokus“, darunter „Danach“ als Zeilen, dann Nebenbei, immer offen */
 .mcard.focus{padding:16px 18px 14px;gap:8px;--bar:var(--sx-accent);box-shadow:inset 4px 0 0 var(--bar),0 6px 22px color-mix(in srgb,var(--sx-accent) 14%,transparent)}
 .mcard.focus.read{opacity:1}
 .mcard.focus .mc-subj{font-size:16px}
@@ -420,36 +395,62 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .focus-tag{align-self:flex-start;font-size:10.5px;font-weight:800;letter-spacing:.09em;color:var(--sx-accent-ink);background:color-mix(in srgb,var(--sx-accent) 13%,transparent);padding:2px 8px;border-radius:20px}
 .focus-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
 .focus-acts .grow{flex:1}
-/* Mailzeilen in drei Stufen: kompakt (eine Zeile), normal (zwei), ausführlich (Betreff und Vorschau für sich). */
-.nrow.d2,.nrow.d3{position:relative;align-items:flex-start;padding:9px 8px}
-.nrow .rb{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.nrow .l1{display:flex;align-items:center;gap:8px;min-width:0}
-.nrow .l1 b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nrow .l1 .acc{flex:1;min-width:0;font-size:12px;color:var(--sx-ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nrow .l1 .tag{flex:none}
-.nrow .l2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nrow.d2 .l2 .sj,.nrow.d3 .l2{color:var(--sx-ink)}
-.nrow.read .l2 .sj,.nrow.d3.read .l2{color:var(--sx-ink-2)}
-.nrow.d3{padding:12px 8px;gap:12px}
-.nrow.d3 .l2{white-space:normal;font-size:13.5px}
-.nrow .l3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:12.5px;color:var(--sx-ink-2)}
-/* Die Aktionen liegen über der Zeile, damit sie beim Überfahren nicht springt. */
-.nrow.d2 .nacts{top:50%;transform:translateY(-50%)}
-.nrow.d3 .nacts{top:4px}
-.nrow.d2 .nacts,.nrow.d3 .nacts{position:absolute;right:6px;padding:1px 3px;border-radius:var(--sx-radius-l);background:var(--sx-bg);box-shadow:0 0 0 1px var(--sx-line),0 2px 8px -2px var(--sx-shadow)}
+/* Mailzeilen wie am Handy (A40, A43): die Zeit in eigener Spalte vorn, der Absender in kleinen Großbuchstaben, der Betreff
+   in der Schrift der Mail. Ungelesen: ein Strich am linken Rand und volle Tinte; gelesen tritt ins Grau. Linien ab dem Text. */
+.nlist{display:flex;flex-direction:column}
+.nrow{--tw:54px;position:relative;display:flex;align-items:flex-start;gap:12px;padding:11px 8px 11px 10px;cursor:pointer;color:var(--sx-ink-3);border-radius:var(--sx-radius-m)}
+.nrow+.nrow::after{content:"";position:absolute;top:0;left:calc(var(--tw) + 22px);right:0;height:1px;background:var(--sx-line)}
+.nrow:hover,.nrow:focus-visible{background:var(--sx-hover);outline:none}
+.nrow.unread::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:2px;border-radius:1px;background:var(--sx-accent)}
+.nrow .tcol{flex:none;width:var(--tw);display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-size:12px;line-height:16px;padding-top:3px;font-variant-numeric:tabular-nums}
+.nrow .tcol .row-stamp{white-space:nowrap}
+.nrow.unread .tcol .row-stamp{color:var(--sx-ink)}
+.nrow .tcol.age .row-stamp{white-space:normal}
+.nrow .tcol .i{margin-top:6px}
+.nrow .rb{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.nrow .l1{display:flex;align-items:center;gap:6px;min-width:0;font-size:11.5px;font-weight:500;letter-spacing:.05em}
+.nrow .l1 .who{text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nrow .l1 .acc{flex:none;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:0;font-weight:400}
+.nrow .l2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mailfont);font-size:16px;line-height:22px}
+.nrow.unread .sj{color:var(--sx-ink)}
+.nrow .sub,.nrow .l3{font-family:var(--font);font-size:13px;color:var(--sx-ink-3)}
+.nrow .l3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:19px}
+.nrow .l4{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+.nrow .l4 .tag{flex:none}
+.nrow.d1{align-items:center;min-height:44px;padding-top:6px;padding-bottom:6px}
+.nrow.d1 .tcol{padding-top:0}
+.nrow .rb.one{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.nrow .rb.one .sj{font-family:var(--mailfont);font-size:14.5px}
+.nrow .rb.one .tag{margin-left:8px}
+/* Werkzeuge beim Überfahren, über der Zeile, damit sie nicht springt */
+.nrow .nacts{display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);align-items:center;gap:2px;padding:1px 3px;border-radius:var(--sx-radius-l);background:var(--sx-bg);box-shadow:0 0 0 1px var(--sx-line),0 2px 8px -2px var(--sx-shadow)}
+.nrow:hover .nacts,.nrow:focus-within .nacts{display:flex}
+.nrow .ib.main{color:var(--sx-accent-ink)}
+/* Nebenbei (A43): Betreff in der gewöhnlichen Schrift und kleiner, grauer Strich, höchstens eine Zeile Vorschau */
+.nrow.quiet{padding-top:8px;padding-bottom:8px}
+.nrow.quiet.unread::before{background:var(--sx-ink-3)}
+.nrow.quiet .l2,.nrow.quiet .rb.one .sj{font-family:var(--font)}
+.nrow.quiet .l2{font-size:14px;line-height:20px}
+.nrow.quiet .rb.one{font-size:13.5px}
+.nrow.quiet .rb.one .sj{font-size:13.5px}
+.nrow.quiet .l3{-webkit-line-clamp:1;font-size:12.5px}
+.nrow.quiet.d1{min-height:40px}
 .dens{display:inline-flex;gap:1px;margin-left:6px;text-transform:none;letter-spacing:0}
 .dens button{display:grid;place-items:center;width:24px;height:22px;padding:0;border-radius:var(--sx-radius-m);color:var(--sx-ink-3)}
 .dens button:hover{background:var(--sx-hover);color:var(--sx-ink)}
 .dens button.on{color:var(--sx-accent-ink);background:var(--sx-accent-soft)}
-.nrow.then{min-height:44px;color:var(--sx-ink-2)}
-.nrow.then b{font-weight:650}
-.nrow.then .sub{color:var(--sx-ink-3)}
-.nrow.then.read{opacity:.8}
-.nrow .grow~.tag,.nrow .grow .tag{margin-left:8px}
-.nrow>.tag{flex:none}
-.noise-head{cursor:pointer}
-.noise-head .twist{display:inline-block;width:10px;transition:transform .15s}
-.noise-head.open .twist{transform:rotate(90deg)}
+.noise-head{margin-top:22px}
+/* Nebenbei in der ruhigen Form: Tagesköpfe mit Linie, kleinere graue Schrift, Absender nicht fett */
+.nday{display:flex;align-items:center;gap:10px;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sx-ink-3);margin:12px 8px 2px}
+.nday:first-child{margin-top:2px}
+.nday::after{content:"";flex:1;height:1px;background:var(--sx-line)}
+.aside-all{margin:8px 8px 0;font-weight:700}
+/* Nur noch Nebenbei: keine Karte, ein Haken und ein allgemeiner Satz */
+.aside-note{display:flex;flex-direction:column;align-items:center;text-align:center;padding:30px 16px 22px;color:var(--sx-ink-2)}
+.aside-note svg{width:34px;height:34px;color:var(--sx-ok,var(--sx-accent));stroke-width:2.2}
+.aside-note b{margin-top:12px;font-size:16px;font-weight:500;color:var(--sx-ink)}
+.aside-note p{margin:3px 0 0;font-size:13.5px}
+.aside-note .btn{margin-top:16px}
 /* Ein frischer Code ist eine betonte Karte vorn im Raster */
 #codes{display:contents}
 .mcard.otp-card{--bar:transparent;border:1.5px solid var(--sx-accent);background:var(--sx-bg);gap:8px;animation:pop .3s ease}
@@ -482,6 +483,8 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 @keyframes flyl{to{transform:translateX(-70%);opacity:0}}
 .tab .n.tick{animation:roll .2s ease}
 @keyframes roll{from{transform:translateY(-70%);opacity:0}to{transform:none;opacity:1}}
+.fill{min-height:100%;display:flex;flex-direction:column}
+.fill>.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .empty.done{min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
 .empty.done p{margin:14px 0 0}
 .empty.done .head{font-size:24px;line-height:30px;font-weight:300;letter-spacing:-.3px;color:var(--sx-ink);margin-top:24px}
@@ -628,7 +631,6 @@ const TABS = [['tabHome', 'home', 'app.inbox_tab'], ['navKept', 'kept', 'app.kep
 const TAB_VIEWS = { inbox: 'boxes' };
 const DEFAULT_ACTIONS = ['archive', 'keep', 'file', 'noise'];
 const EXITS = ['archive', 'file', 'delete'], MARKS = ['keep', 'read', 'noise'];
-const MAX_EXITS = 4, MAX_MARKS = 3;
 const KEYS = { archive: 'E', keep: 'K', file: 'F', delete: 'Del', read: 'U', noise: 'N', focus: 'I', reply: 'R', forward: 'W' };
 const actList = () => (S.status && S.status.actions) || DEFAULT_ACTIONS;
 const can = a => actList().includes(a);
@@ -645,7 +647,7 @@ async function loadI18n() {
   document.querySelectorAll('[data-t-title]').forEach(el => { el.title = t(el.dataset.tTitle); });
 }
 
-const S = { data: null, accounts: null, filter: 'all', noiseOpen: false, view: 'home', tasks: null, inbox: null, inboxBase: null, inboxDays: null, emptyMoment: null, moments: null, momentsDay: null, attOpen: false, readerDeleteArmed: null,
+const S = { data: null, accounts: null, filter: 'all', view: 'home', tasks: null, inbox: null, inboxBase: null, inboxDays: null, emptyMoment: null, moments: null, momentsDay: null, attOpen: false, readerDeleteArmed: null,
   // Inbox je Konto; der gewählte Ordner gilt, solange die App läuft (nicht gespeichert).
   inboxAccount: null, inboxFolder: {}, boxes: null, boxAccount: null, boxPath: {}, boxQuery: '', newFolder: null, open: null, content: null, codes: [], loading: true, pinned: false, form: null,
   // Entwürfe, erwartete Antworten und die Ordner dazu je Konto; laufende Sendungen dieses Fensters.
@@ -680,9 +682,12 @@ function render() {
   const total = blickCount(d, 'all');
   reportBlick(d);
   const badge = $('#navBadge');
-  const shown = total > 99 ? '99+' : String(total);
+  // Nur noch Nebenbei: statt einer 0 deren Zahl in Grau; ein eigenes Zeichen stünde gegen die Symbole der Reiter.
+  const asideN = total ? 0 : blickLists(d, 'all').noise.length, aside = asideN > 0;
+  const shown = aside ? (asideN > 99 ? '99+' : String(asideN)) : total > 99 ? '99+' : String(total);
   if (badge.textContent !== shown && !badge.hidden) { badge.classList.remove('tick'); void badge.offsetWidth; badge.classList.add('tick'); }
-  badge.hidden = !total; badge.textContent = shown;
+  badge.hidden = !total && !aside; badge.textContent = shown; badge.classList.toggle('aside', aside);
+  badge.title = aside ? t('home.only_aside') : '';
   // Ein neuer Eingang setzt die Auswahl zurück; beim nächsten Leeren wird ein neues Paar gewählt.
   if (S.data && S.prevBlick === 0 && total > 0) S.emptyMoment = null;
   if (total > 0) S.readerDeleteArmed = null;
@@ -730,7 +735,8 @@ function onboarding() {
 
 // „Im Blick“ zeigt alles, was im Eingang liegt und keinen Stern hat, gelesen oder nicht: die älteste
 // Mail als Karte „Im Fokus“ (oder die, die man selbst in den Fokus genommen hat), den Rest als „Danach“,
-// „Nebenbei“ eingeklappt am Fuß. Gemerkte Mails (Stern) stehen unter „Gemerkt“.
+// darunter „Nebenbei“, immer offen und erst leer, wenn auch das erledigt ist (A43 der Android-App).
+// Gemerkte Mails (Stern) stehen unter „Gemerkt“.
 const FOCUS_KEY = 'maillet.focus';
 const mailKey = m => m.message_id || m.id;
 const getFocusKey = () => { try { return localStorage.getItem(FOCUS_KEY); } catch (e) { return null; } };
@@ -778,10 +784,11 @@ function reportBlick(d) {
   if (!S.data || !S.accounts) return;
   const counts = {};
   d.accounts.forEach(a => { counts[a.account_id] = blickCount(d, a.account_id); });
-  const key = JSON.stringify(counts);
+  const aside = blickLists(d, 'all').noise.length;
+  const key = JSON.stringify([counts, aside]);
   if (key === blickSent) return;
   blickSent = key;
-  invoke('report_blick', { counts }).catch(() => { blickSent = ''; });
+  invoke('report_blick', { counts, aside }).catch(() => { blickSent = ''; });
 }
 function home(d) {
   const multi = d.accounts.length > 1;
@@ -793,10 +800,14 @@ function home(d) {
   const checking = S.loading || (!d.accounts.length && d.status.some(s => s.state === 'connecting'));
   const olderText = older > 0 ? t(older > 1 ? 'home.older' : 'home.older_one', { n: older }) : '';
   const achips = multi ? `<div class="chips"><button class="chip ${S.filter === 'all' ? 'on' : ''}" data-act="filter" data-f="all">${t('home.all_accounts')}</button>${d.accounts.map(a => `<button class="chip ${S.filter === a.account_id ? 'on' : ''}" data-act="filter" data-f="${esc(a.account_id)}">${esc(a.account)}${(n => n ? ` <span class="faint">${n}</span>` : '')(blickCount(d, a.account_id))}</button>`).join('')}</div>` : '';
-  const quiet = !focus && !S.codes.length;
+  // Leer ist „Im Blick“ erst, wenn auch Nebenbei leer ist; ist nur noch Nebenbei übrig, steht statt der Karte ein Hinweis.
+  const onlyAside = !focus && !S.codes.length && noise.length > 0;
+  const quiet = !focus && !S.codes.length && !noise.length;
   const done = !checking && !olderText;
   if (!quiet || !done) S.emptyMoment = null;
-  const noiseHead = `<div class="zone noise-head ${S.noiseOpen ? 'open' : ''}" data-act="noiseToggle" role="button" tabindex="0" aria-expanded="${S.noiseOpen}"><span class="twist">▸</span>${ic('mute', 'sm')}${t('home.noise')}<span class="faint">${noise.length}</span><span class="grow"></span>${S.noiseOpen ? `<button class="link" data-act="archiveNoise" title="${t('home.noise_all_tip')}">${t('home.noise_all')}</button>` : ''}</div>`;
+  const clearAll = t(noise.length > 1 ? 'home.noise_all' : 'home.noise_all_one', { n: noise.length });
+  const noiseHead = `<div class="zone noise-head">${ic('mute', 'sm')}${t('home.noise')}<span class="grow"></span><span class="faint">${noise.length}</span>${onlyAside ? densitySwitch() : ''}</div>`;
+  const asideNote = `<div class="aside-note">${ic('check')}<b>${t('home.aside_head')}</b><p>${t('home.aside_line')}</p><button class="btn" data-act="archiveNoise" title="${t('home.noise_all_tip')}">${clearAll}</button></div>`;
   return `${achips}
     ${!quiet && decidedToday() ? `<div class="decided faint">${t(decidedToday() > 1 ? 'home.decided' : 'home.decided_one', { n: decidedToday() })}</div>` : ''}
     <div class="cards"><div id="codes"></div></div>
@@ -806,7 +817,8 @@ function home(d) {
       const note = kept.length ? `<button class="link" data-act="kept">${t(kept.length > 1 ? 'home.kept' : 'home.kept_one', { n: kept.length })}</button>` : '';
       return done ? doneEmpty(note) : greetEmpty(checking ? t('home.checking') : olderText || t('home.none'), note);
     })()) : ''}
-    ${noise.length ? `${noiseHead}${S.noiseOpen ? `<div class="nlist">${noise.map(noiseRow).join('')}</div>` : ''}` : ''}
+    ${onlyAside ? asideNote : ''}
+    ${noise.length ? `${noiseHead}${asideList(noise, onlyAside ? 'full' : 'compact')}${onlyAside ? '' : `<button class="link aside-all" data-act="archiveNoise" title="${t('home.noise_all_tip')}">${clearAll}</button>`}` : ''}
     ${olderText && !quiet ? `<div class="more">${olderText}</div>` : ''}
     ${oldHidden ? `<div class="more">${t(oldHidden > 1 ? 'home.old' : 'home.old_one', { n: oldHidden })}</div>` : ''}
     `;
@@ -884,28 +896,48 @@ const rowActs = (m, withFocus) => {
   const exits = [...list.filter(a => EXITS.includes(a) && a !== 'archive'), ...(list.includes('archive') ? ['archive'] : [])];
   return (withFocus ? writeButtons(m) : '') + [...(withFocus ? ['focus'] : []), ...marks, ...exits].map(a => actButton(a, m)).join('');
 };
-const noiseRow = m => `<div class="nrow ${m.seen ? 'read' : ''}" data-act="open" data-id="${esc(m.id)}" tabindex="0">
-    <span class="grow"><b>${esc(sender(m))}</b> · ${esc(m.subject || t('mail.no_subject'))}</span>
-    <span class="faint when">${esc(when(m.date))}</span>
-    <span class="nacts">${rowActs(m, false)}</span>
-  </div>`;
-/* Wie ausführlich Mails in Listen stehen: eine Wahl für „Danach“, Gemerkt und die Suche. Nebenbei bleibt kompakt. */
+// Nebenbei (A43): immer nach Tagen, die neueste zuerst, in der ruhigen Form (kleiner, grau, Absender nicht fett), damit es
+// nie wie „Danach“ aussieht. Es ändert nur die Dichte: neben Wichtigem kompakt, allein die gewählte.
+const DAY_KEYS = ['day.today', 'day.yesterday', 'day.week', 'day.older'];
+function dayIndex(ts) {
+  if (ts == null) return 3;
+  const a = new Date(ts * 1000), b = new Date(); a.setHours(0, 0, 0, 0); b.setHours(0, 0, 0, 0);
+  const days = Math.round((b - a) / 86400000);
+  return days <= 0 ? 0 : days === 1 ? 1 : days < 7 ? 2 : 3;
+}
+function asideList(list, max) {
+  const groups = [[], [], [], []];
+  list.forEach(m => groups[dayIndex(m.date)].push(m));
+  return `<div class="nlist aside">${groups.map((g, i) => g.length ? `<div class="nday">${t(DAY_KEYS[i])}</div>${g.map(m => mailRow(m, { attrs: openAttrs(m), cls: `quiet ${m.seen ? 'read' : ''}`, acts: rowActs(m, false), max, byDay: true })).join('')}` : '').join('')}</div>`;
+}
+/* Wie ausführlich Mails in Listen stehen: eine Wahl für „Danach“, Gemerkt, die Suche und Nebenbei, wenn es allein steht. */
 const DENSITY = ['compact', 'normal', 'full'], DENSITY_KEY = 'maillet.density';
 let density = (() => { try { const d = localStorage.getItem(DENSITY_KEY); return DENSITY.includes(d) ? d : 'normal'; } catch (e) { return 'normal'; } })();
 function setDensity(d) { density = d; try { localStorage.setItem(DENSITY_KEY, d); } catch (e) { /* gilt bis zum Neustart */ } render(); }
 const densitySwitch = () => `<span class="dens" role="group" aria-label="${t('density.label')}">${DENSITY.map((d, i) => `<button class="${density === d ? 'on' : ''}" data-act="density" data-v="${d}" aria-pressed="${density === d}" title="${t('density.' + d)}">${ic('dens' + (i + 1), 'sm')}</button>`).join('')}</span>`;
 /** Eine Mail als Zeile. attrs: was ein Klick öffnet; name: fertiges HTML; tags davor, note hinter dem Betreff; max: höchste Stufe. */
-function mailRow(m, { attrs, name = esc(sender(m)), tags = '', note = '', acts = '', cls = '', max, lead = '' }) {
+// Zeit vorn wie am Handy: heute (und unter „Gestern“) die Uhrzeit, sonst der Tag und die Uhrzeit darunter.
+function listTime(ts, byDay) {
+  if (!ts) return ['', ''];
+  const clock = new Date(ts * 1000).toLocaleTimeString(LOCALE(), { hour: '2-digit', minute: '2-digit' });
+  const days = ageDays(ts);
+  return days === 0 || (days === 1 && byDay) ? [clock, ''] : [when(ts), clock];
+}
+function mailRow(m, { attrs, name = esc(sender(m)), tags = '', note = '', acts = '', cls = '', max, lead = '', byDay = false }) {
   const d = max && DENSITY.indexOf(max) < DENSITY.indexOf(density) ? max : density;
   const subj = esc(m.subject || t('mail.no_subject')), prev = m.preview ? esc(m.preview) : '';
-  const time = `<span class="faint when">${esc(when(m.date))}</span>`, nacts = acts ? `<span class="nacts">${acts}</span>` : '';
-  const open = k => `<div class="nrow then ${k} ${cls}" ${attrs} tabindex="0">`;
-  const lh = lead ? `<span class="faint age">${esc(lead)} · </span>` : '';
-  if (d === 'compact') return `${open('')}${tags}<span class="grow">${lh}<b>${name}</b> · ${subj}${note}${prev ? ` <span class="sub">– ${prev}</span>` : ''}</span>${time}${nacts}</div>`;
-  const acc = (S.accounts || []).filter(a => !a.disabled).length > 1 ? esc(m.account) : '';
-  const clip = m.has_attachments ? ic('clip', 'sm') : '';
-  if (d === 'normal') return `${open('d2')}<div class="rb"><div class="l1">${lh}<b>${name}</b>${tags}${note}<span class="acc">${acc}</span>${clip}${time}</div><div class="l2"><span class="sj">${subj}</span>${prev ? ` <span class="sub">– ${prev}</span>` : ''}</div></div>${nacts}</div>`;
-  return `${open('d3')}${avatar(m)}<div class="rb"><div class="l1">${lh}<b>${name}</b>${tags}${note}<span class="acc">${acc}</span>${clip}${time}</div><div class="l2">${subj}</div>${prev ? `<div class="l3">${prev}</div>` : ''}</div>${nacts}</div>`;
+  // Ungelesen nur, was hereinkam; Entwürfe und Gesendetes tragen keinen Strich.
+  const unread = !m.seen && !String(attrs).includes('openOut');
+  const compact = d === 'compact';
+  const [stamp, clock] = lead ? [lead, ''] : listTime(m.date, byDay);
+  const clip = m.has_attachments && !compact ? ic('clip', 'sm') : '';
+  const time = `<span class="tcol${lead ? ' age' : ''}"><span class="row-stamp">${esc(stamp)}</span>${clock && !compact ? `<span class="row-clock">${esc(clock)}</span>` : ''}${clip}</span>`;
+  const nacts = acts ? `<span class="nacts">${acts}</span>` : '';
+  const open = `<div class="nrow ${compact ? 'd1' : d === 'normal' ? 'd2' : 'd3'} ${unread ? 'unread' : ''} ${cls}" ${attrs} tabindex="0">`;
+  if (compact) return `${open}${time}<span class="rb one"><span class="who">${name}</span> · <span class="sj">${subj}</span>${note}${tags}</span>${nacts}</div>`;
+  const acc = (S.accounts || []).filter(a => !a.disabled).length > 1 ? `<span class="acc">· ${esc(m.account)}</span>` : '';
+  const below = tags || note ? `<div class="l4">${tags}${note}</div>` : '';
+  return `${open}${time}<div class="rb"><div class="l1"><span class="who">${name}</span>${acc}</div><div class="l2"><span class="sj">${subj}</span>${d === 'normal' && prev ? `<span class="sub"> – ${prev}</span>` : ''}</div>${d !== 'normal' && prev ? `<div class="l3">${prev}</div>` : ''}${below}</div>${nacts}</div>`;
 }
 const openAttrs = m => `data-act="open" data-id="${esc(m.id)}"`, outAttrs = m => `data-act="openOut" data-key="${esc(outKey(m))}"`;
 // „Heute entschieden“: lokal je Gerät, ab Mitternacht neu. Bestätigung, kein Ziel. Gezählt wird, was „Im Blick“
@@ -918,7 +950,7 @@ function bumpDecided(by) {
   if (by > 0) S.decidedAt = Date.now();
   render();
 }
-const inBlick = m => !!(m && !m.folder && !m.task && S.data && blickLists(S.data, 'all').people.some(x => x.id === m.id));
+const inBlick = m => !!(m && !m.folder && !m.task && S.data && (l => [...l.people, ...l.noise])(blickLists(S.data, 'all')).some(x => x.id === m.id));
 // Merkt sich vor der Handlung, ob die Mail in „Im Blick“ stand; zählt erst nach dem Erfolg, und Rückgängig zählt zurück.
 const willDecide = m => { const was = inBlick(m); return { count: () => { if (was) bumpDecided(1); }, back: () => { if (was) bumpDecided(-1); } }; };
 // Die Karte gleitet weg (nach rechts: voran, nach links: gemerkt); die nächste steht sofort da.
@@ -1005,9 +1037,12 @@ function keptView(d) {
   const answered = new Set(d.mails.map(answerTo).filter(Boolean).map(w => w.message_id));
   const waiting = allWaiting().filter(m => (S.filter === 'all' || m.account_id === S.filter) && !answered.has(m.message_id)).sort(byDate(1));
   const loading = !S.tasks && !mails.length;
-  return `<div class="hero"><h1>${t('app.kept')}</h1><p>${t('kept.summary', { n: items.length })}</p></div>
+  // Nichts gemerkt und nichts, worauf man wartet: nur die Überschrift und mittig der leere Zustand, ohne „0 gemerkt“ und Kopfzeile.
+  if (!items.length && !waiting.length && !loading) return `<div class="fill"><div class="hero"><h1>${t('app.kept')}</h1></div>${empty(t('kept.empty'))}</div>`;
+  return `<div class="hero"><h1>${t('app.kept')}</h1>${items.length ? `<p>${t('kept.summary', { n: items.length })}</p>` : ''}</div>
+    ${!items.length && !loading ? '' : `
     <div class="zone">${ic('bookmark', 'sm')}${t('kept.todo')}<span class="grow"></span><span class="faint">${items.length}${items.length && ageDays(items[0].date) >= 1 ? ` · ${t('kept.oldest', { a: ageText(items[0].date) })}` : ''}</span>${densitySwitch()}</div>
-    ${items.length ? `<div class="nlist">${items.map(i => i.html).join('')}</div>` : loading ? skeleton() : empty(t('kept.empty'))}
+    ${items.length ? `<div class="nlist">${items.map(i => i.html).join('')}</div>` : skeleton()}`}
     ${waiting.length ? `<div class="zone">${ic('clock', 'sm')}${t('kept.waiting')}<span class="grow"></span><span class="faint">${waiting.length}</span></div><div class="nlist">${waiting.map(waitRow).join('')}</div>` : ''}`;
 }
 // Altbestand: eine Mail im Ordner „Tasks“. Erledigt archiviert sie, „In den Fokus nehmen“ holt sie in den Eingang.
@@ -1144,9 +1179,23 @@ function inboxView(d) {
   return `<div class="inbox-head">${back}<div class="hero"><h1>${esc(title)}</h1><p>${esc(where)} · ${t(S.inboxDays >= ALL_DAYS ? 'inbox.summary_all' : 'inbox.summary', { n: list.length, u: list.filter(m => !m.seen).length, d: S.inboxDays })}</p></div></div>
     ${folder ? `<div class="folder-note">${t('inbox.folder_note')}</div>` : ''}
     ${(S.inboxErrors || []).map(e => `<div class="folder-note">${esc(e)}</div>`).join('')}
-    <div class="cards">${list.map(card).join('') || empty(t('inbox.empty', { d: S.inboxDays }))}</div>
+    ${list.length ? folderList(list) : `<div class="cards">${empty(t('inbox.empty', { d: S.inboxDays }))}</div>`}
     ${S.inboxMore ? `<div class="more"><button class="btn" data-act="inboxMore">${t('inbox.load_more', { d: S.inboxBase })}</button></div>` : ''}`;
 }
+// Die Mails eines Ordners wie am Handy (A35, A40 der Android-App): Zeilen statt Karten, nach Tagen gegliedert, die neueste
+// zuerst, in der gewählten Dichte; der Schalter steht im ersten Tageskopf. Mails im Eingang behalten ihre Aktionen.
+function folderList(list) {
+  const groups = [[], [], [], []];
+  [...list].sort(byDate(-1)).forEach(m => groups[dayIndex(m.date)].push(m));
+  let first = true;
+  return groups.map((g, i) => {
+    if (!g.length) return '';
+    const head = `<div class="zone">${t(DAY_KEYS[i])}<span class="grow"></span>${first ? densitySwitch() : ''}</div>`;
+    first = false;
+    return `${head}<div class="nlist">${g.map(m => mailRow(m, { attrs: openAttrs(m), name: esc(who(m)), cls: m.seen ? 'read' : '', tags: codeTags(m), acts: m.folder ? '' : rowActs(m, true), byDay: true })).join('')}</div>`;
+  }).join('');
+}
+const codeTags = m => (m.findings || []).filter(f => f.feature === 'otp').map(f => `<span class="tag code">${f.kind === 'link' ? t('mail.login_link') : esc(f.value)}</span>`).join('');
 const ALL_DAYS = 3650;
 const isDrafts = (acc, folder) => folder === 'role:drafts' || !!folder && (S.boxes || []).some(b => b.account_id === acc && b.folders.some(f => f.role === 'drafts' && f.path === folder));
 function openInbox(acc, folder) {
@@ -1238,36 +1287,9 @@ function mailButtons(m) {
   if (can('delete')) out.push(actButton('delete', m));
   return out.join('');
 }
-function cardActs(m) {
-  const list = actList();
-  // Von links nach rechts in der Reihenfolge der Einstellungen; Erledigt fest in der Ecke.
-  const others = list.filter(a => EXITS.includes(a) && a !== 'archive');
-  const done = list.includes('archive');
-  const room = MAX_EXITS - (done ? 1 : 0);
-  const marks = list.filter(a => MARKS.includes(a) && (a !== 'noise' || m.from_addr));
-  const more = [...others.slice(room), ...marks.slice(MAX_MARKS)];
-  const exits = [...others.slice(0, room), ...(done ? ['archive'] : [])];
-  const v = marks.slice(0, MAX_MARKS).map(a => actButton(a, m)).join('');
-  const h = (more.length ? `<button class="ib sm" data-act="more" data-id="${esc(m.id)}" data-more="${more.join(',')}" title="${t('card.more')}">${ic('more', 'sm')}</button>` : '')
-    + exits.map(a => actButton(a, m)).join('');
-  return `${h ? `<div class="acts-h ${v ? 'over' : ''}">${h}</div>` : ''}${v ? `<div class="acts-v">${v}</div>` : ''}`;
-}
 // Eigene Mails (Gesendet, Entwürfe) nennen den Empfänger.
 const isOwn = m => !!m.folder && (m.folder === outOf(m.account_id).sent || m.folder === outOf(m.account_id).drafts_folder);
 const who = m => isOwn(m) && (m.to || []).length ? t('mail.to', { a: m.to.join(', ') }) : sender(m);
-function card(m) {
-  const codes = (m.findings || []).filter(f => f.feature === 'otp');
-  return `<div class="mcard ${m.folder ? '' : 'has-acts'} ${m.bulk ? 'bulk' : ''} ${m.seen ? 'read' : ''} ${fresh(m.id)}" data-act="open" data-id="${esc(m.id)}" tabindex="0">
-    <div class="mc-head">${statusAvatar(m)}<div class="mc-from"><b>${esc(who(m))}</b><small>${esc(m.account)} · ${esc(when(m.date))}${m.has_attachments ? ' · 📎' : ''}</small></div></div>
-    <div class="mc-subj">${esc(m.subject || t('mail.no_subject'))}</div>
-    ${m.preview ? `<div class="mc-prev">${esc(m.preview)}</div>` : ''}
-    ${codes.length || m.bulk ? `<div class="mc-tags">${codes.map(f => `<span class="tag code">${f.kind === 'link' ? t('mail.login_link') : esc(f.value)}</span>`).join('')}${m.bulk ? `<span class="tag">${t('mail.newsletter')}</span>` : ''}</div>` : ''}
-    ${m.folder ? '' : `<div class="mc-acts">
-${cardActs(m)}
-    </div>`}
-  </div>`;
-}
-
 
 /* ---- Status (Kopfzeile) ---- */
 async function refreshStatus() {
@@ -2566,7 +2588,6 @@ document.addEventListener('click', e => {
     case 'inboxMore': S.inboxDays += S.inboxBase; refreshInbox(); break;
     case 'keep': toggleKeep(id); break;
     case 'focus': takeFocus(id); break;
-    case 'noiseToggle': S.noiseOpen = !S.noiseOpen; render(); break;
     case 'filePick': openPicker(id, el); break;
     case 'more': openMore(id, el.dataset.more.split(','), el); break;
     case 'readerMore': openReaderMore(el); break;
@@ -2658,7 +2679,6 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && TD) { if (TD.phase === 'ask') closeTidy(); return; }
   if (e.key === 'Escape') { if (document.querySelector('.float')) closeFloat(); else if (S.rule) closeRulePane(); else if ($('#statusPop').classList.contains('show')) toggleStatus(false); else if (S.open) closeReader(); else if (Q) closeSearch(); else if (S.view === 'inbox') { S.view = 'boxes'; render(); } else invoke('hide_main'); return; }
   if (e.key === 'Enter' && S.rule && e.target.closest && e.target.closest('#rulePane input')) { e.preventDefault(); ruleSave(); return; }
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('noise-head')) { e.preventDefault(); S.noiseOpen = !S.noiseOpen; render(); return; }
   if (e.key === 'Enter' && e.target.classList && (e.target.classList.contains('mcard') || e.target.classList.contains('nrow'))) {
     if (e.target.dataset.act === 'code' || e.target.dataset.act === 'openTask' || e.target.dataset.act === 'openOut') e.target.click(); else openMail(e.target.dataset.id);
     return;

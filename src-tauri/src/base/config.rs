@@ -166,6 +166,9 @@ pub struct AppConfig {
     /// Desktop notifications for new mails; missing means on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notifications: Option<bool>,
+    /// Announce bulk mail ("Nebenbei") too, quietly; missing means off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notify_aside: Option<bool>,
     /// UI language code (`en`, `de`); missing means English.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
@@ -746,6 +749,12 @@ pub fn sender_kinds(config: &AppConfig) -> std::collections::HashMap<String, boo
 pub fn set_notifications(config: &SharedConfig, on: bool) -> Result<()> {
     let mut cfg = config.blocking_lock();
     cfg.notifications = Some(on);
+    save_config(&cfg)
+}
+
+pub fn set_notify_aside(config: &SharedConfig, on: bool) -> Result<()> {
+    let mut cfg = config.blocking_lock();
+    cfg.notify_aside = Some(on);
     save_config(&cfg)
 }
 

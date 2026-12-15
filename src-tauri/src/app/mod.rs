@@ -40,6 +40,8 @@ pub struct AppState {
     pipeline: OnceLock<Arc<Pipeline>>,
     /// Desktop notifications for new mails on/off.
     notifications: Arc<std::sync::atomic::AtomicBool>,
+    /// Notifications for "Nebenbei" too (quiet), on/off.
+    notify_aside: Arc<std::sync::atomic::AtomicBool>,
     /// The user's person/bulk corrections per sender.
     kinds: Arc<crate::mail::classify::SenderKinds>,
     /// Mails waiting to be sent (undoable).
@@ -561,6 +563,7 @@ fn get_app_status(app: AppHandle, state: State<AppState>, statuses: State<status
         "api": api.status(),
         "shortcut": app.state::<shortcut::ShortcutStatus>().get(),
         "notifications": state.notifications.load(std::sync::atomic::Ordering::Relaxed),
+        "notify_aside": state.notify_aside.load(std::sync::atomic::Ordering::Relaxed),
         "inbox_days": cfg.inbox_days.unwrap_or(INBOX_DAYS),
         "actions": cfg.actions.clone().map(config::clean_actions).unwrap_or_else(|| config::DEFAULT_ACTIONS.map(String::from).to_vec()),
         "all_actions": config::ALL_ACTIONS,
@@ -644,8 +647,8 @@ async fn set_shortcut(app: AppHandle, keys: String) -> Result<shortcut::Status, 
 
 /// The window tells how many mails "In view" shows per account; the tray counts the same.
 #[tauri::command]
-fn report_blick(app: AppHandle, counts: std::collections::HashMap<String, usize>) {
-    app.state::<AppState>().store.report_blick(counts);
+fn report_blick(app: AppHandle, counts: std::collections::HashMap<String, usize>, aside: Option<usize>) {
+    app.state::<AppState>().store.report_blick(counts, aside.unwrap_or(0));
 }
 
 /// Marks a sender as person (`bulk = false`), bulk mail (`true`) or back to automatic (`None`).
@@ -721,6 +724,14 @@ async fn set_notifications(app: AppHandle, enabled: bool) -> Result<(), String> 
     state.notifications.store(enabled, std::sync::atomic::Ordering::Relaxed);
     let shared = state.config.clone();
     async_runtime::spawn_blocking(move || config::set_notifications(&shared, enabled)).await.map_err(|e| e.to_string())?.map_err(err)
+}
+
+#[tauri::command]
+async fn set_notify_aside(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    state.notify_aside.store(enabled, std::sync::atomic::Ordering::Relaxed);
+    let shared = state.config.clone();
+    async_runtime::spawn_blocking(move || config::set_notify_aside(&shared, enabled)).await.map_err(|e| e.to_string())?.map_err(err)
 }
 
 #[tauri::command]
@@ -1182,7 +1193,9 @@ fn tray_tooltip(app: &AppHandle) -> String {
     let total: usize = counts.values().sum();
     let errors = app.state::<status::StatusStore>().all().into_iter().filter(|s| s.state == "error").count();
     use crate::base::i18n::t;
+    let aside = app.state::<AppState>().store.aside_total();
     let mut text = match total {
+        0 if aside > 0 => t("tip.aside", &[("n", &aside.to_string())]),
         0 => t("tip.none", &[]),
         1 => t("tip.one", &[]),
         n => t("tip.n", &[("n", &n.to_string())]),
@@ -1208,7 +1221,7 @@ fn spawn_store_listener(app: AppHandle, tray: Option<tray::TrayHandle>) {
             let state = app.state::<AppState>();
             let count = state.store.blick_total();
             if let Some(tray) = &tray {
-                tray::update(tray, count, tray_tooltip(&app)).await;
+                tray::update(tray, count, state.store.aside_total(), tray_tooltip(&app)).await;
             }
             let _ = app.emit("mails-changed", count);
         }
@@ -1231,6 +1244,7 @@ pub fn run() {
     crate::base::i18n::set_language(config.language.as_deref().unwrap_or(crate::base::i18n::DEFAULT));
     let (rules, _) = watch::channel(config.rules.clone());
     let notifications = Arc::new(std::sync::atomic::AtomicBool::new(config.notifications.unwrap_or(true)));
+    let notify_aside = Arc::new(std::sync::atomic::AtomicBool::new(config.notify_aside.unwrap_or(false)));
     let kinds = Arc::new(crate::mail::classify::SenderKinds::new(config::sender_kinds(&config)));
     let state = AppState {
         config: Arc::new(Mutex::new(config)),
@@ -1241,6 +1255,7 @@ pub fn run() {
         commands: Arc::new(Commands::default()),
         pipeline: OnceLock::new(),
         notifications,
+        notify_aside,
         kinds,
         outbox: Arc::new(Default::default()),
     };
@@ -1260,7 +1275,7 @@ pub fn run() {
         .manage(windows::MainWindowState::default())
         .manage(attachments::AttachmentCache::default())
         .invoke_handler(tauri::generate_handler![
-            list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, report_blick, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
+            list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, set_notify_aside, report_blick, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
             get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, find_provider, list_providers, empty_moments, restart_imap,
             tidy::old_scan, tidy::old_archive, tidy::old_restore, tidy::old_choose, tidy::tidy_old_inbox, compose::send_mail, compose::cancel_send, compose::start_answer, compose::save_draft, compose::read_draft, compose::discard_draft, compose::list_outgoing, compose::set_expected, compose::set_send_wait,
             get_status, get_log, clear_log,
@@ -1288,7 +1303,7 @@ pub fn run() {
             let state = handle.state::<AppState>();
             // Features in order; notifications last, so they see what OTP found.
             let otp = otp::OtpFeature::new(handle.clone(), state.rules.subscribe());
-            let notify = crate::features::notify::NotifyFeature::new(handle.clone(), state.notifications.clone());
+            let notify = crate::features::notify::NotifyFeature::new(handle.clone(), state.notifications.clone(), state.notify_aside.clone());
             let _ = state.pipeline.set(Arc::new(Pipeline::new(vec![Arc::new(otp), Arc::new(notify)])));
 
             async_runtime::spawn(api::restart(handle.clone()));

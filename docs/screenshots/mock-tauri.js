@@ -201,6 +201,13 @@
     'tidy-busy': async () => { await openTidy('acc-work'); document.querySelector('[data-act=tidyDo][data-v=archive]').click() },
     // Everything decided today: the big check and the sentence.
     done: () => { S.prevBlick = 0; S.data = { ...S.data, mails: [], kept: [], accounts: S.data.accounts.map(a => ({ ...a, inbox_total: 0 })) }; bumpDecided(14) },
+    // Only bulk mail left: the note, "clear all" and the quiet list (A43).
+    aside: () => { S.codes = []; const mails = S.data.mails.filter(x => x.bulk || x.flagged); S.data = { ...S.data, mails, accounts: S.data.accounts.map(a => ({ ...a, inbox_total: mails.filter(x => x.account_id === a.account_id).length })) }; render() },
+    // A folder of the mailboxes as a list by day, like on the phone.
+    inbox: () => openInbox('*', ''),
+    'folder-sent': () => openInbox('acc-work', 'Sent'),
+    // Nothing kept and nothing waited for: only the title and the empty state in the middle.
+    'kept-empty': async () => { document.getElementById('navKept').click(); await new Promise(r => setTimeout(r, 300)); S.data = { ...S.data, kept: [] }; S.tasks = []; S.out = []; render() },
     'old-hidden': () => { S.accounts = S.accounts.map(a => ({ ...a, old_before: Math.floor(now / 86400000) + 1 })); render() },
     compose: async () => { document.querySelector('.mcard.focus [data-act=reply]').click() },
     kept: () => document.getElementById('navKept').click(),

@@ -1,6 +1,7 @@
 //! Desktop notifications for new mails from people. Newsletters and other
-//! bulk mail stay silent, and mails the OTP feature already showed as a code
-//! are not announced twice. A burst of mails is collapsed into one summary.
+//! bulk mail ("Nebenbei") stay silent unless the user wants them too; then they
+//! come quietly (low urgency, no sound). Mails the OTP feature already showed as
+//! a code are not announced twice. A burst of mails is collapsed into one summary.
 
 use async_trait::async_trait;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -23,6 +24,7 @@ const BODY_LEN: usize = 140;
 pub struct NotifyFeature {
     app: AppHandle,
     enabled: Arc<AtomicBool>,
+    aside: Arc<AtomicBool>,
     burst: Arc<Mutex<Burst>>,
 }
 
@@ -35,8 +37,8 @@ struct Burst {
 }
 
 impl NotifyFeature {
-    pub fn new(app: AppHandle, enabled: Arc<AtomicBool>) -> Self {
-        Self { app, enabled, burst: Arc::default() }
+    pub fn new(app: AppHandle, enabled: Arc<AtomicBool>, aside: Arc<AtomicBool>) -> Self {
+        Self { app, enabled, aside, burst: Arc::default() }
     }
 
     /// True if the mail may get its own notification; otherwise it is counted
@@ -75,7 +77,8 @@ impl Feature for NotifyFeature {
 
     async fn analyse(&self, account: &AccountConfig, mail: &MailSummary, _body: Option<&MailBody>) -> Vec<Finding> {
         let code_shown = mail.findings.iter().any(|f| f.feature == "otp");
-        if !self.enabled.load(Ordering::Relaxed) || mail.bulk || code_shown || !self.admit() {
+        let bulk_silent = mail.bulk && !self.aside.load(Ordering::Relaxed);
+        if !self.enabled.load(Ordering::Relaxed) || bulk_silent || code_shown || !self.admit() {
             return vec![];
         }
         let sender = mail.from_name.clone().or_else(|| mail.from_addr.clone()).unwrap_or_else(|| t("mail.new", &[]));
@@ -85,10 +88,12 @@ impl Feature for NotifyFeature {
             body += &format!("\n{preview}{}", if mail.preview.chars().count() > BODY_LEN { "…" } else { "" });
         }
         let (app, id) = (self.app.clone(), mail.id.clone());
-        notify::show_clickable(format!("{sender} · {}", account.label), body, move || {
+        let open = move || {
             windows::show_main(&app, None);
             let _ = app.emit_to(windows::MAIN, "open-mail", id);
-        });
+        };
+        let title = format!("{sender} · {}", account.label);
+        if mail.bulk { notify::show_quiet(title, body, open) } else { notify::show_clickable(title, body, open) }
         vec![]
     }
 }

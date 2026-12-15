@@ -621,6 +621,7 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
   <div class="page-head"><h1 data-t="set.nav.notifications">Notifications</h1></div>
   <div class="card">
     <label class="check"><input type="checkbox" id="nt-enabled" onchange="setNotifications(this.checked)"> <span data-t="set.notifications.desktop_notification_for_new">Desktop notification for new mails from people</span></label>
+    <label class="check" style="margin-top:10px"><input type="checkbox" id="nt-aside" onchange="setNotifyAside(this.checked)"> <span data-t="set.notifications.aside">Announce aside mail too, quietly</span></label>
     <div class="hint" style="margin-left:24px" data-t="set.notifications.newsletters_bulk_mail_and">Newsletters, bulk mail and login codes never notify. A click on the notification opens the mail; a burst of mails is collapsed into one notification.</div>
     <div class="hint" data-t="set.notifications.tray_counts">The number on the tray icon counts the mails under “In view”, read or not. It is gone when everything is decided.</div>
   </div>
@@ -1940,6 +1941,7 @@ async function loadPreferences() {
   const [i18n, st] = await Promise.all([invoke('get_i18n'), invoke('get_app_status')])
   document.getElementById('lang-seg').innerHTML = i18n.languages.map(l => `<button class="${l.code === i18n.language ? 'on' : ''}" aria-pressed="${l.code === i18n.language}" onclick="pickLanguage('${l.code}')">${esc(l.name)}</button>`).join('')
   document.getElementById('nt-enabled').checked = st.notifications
+  document.getElementById('nt-aside').checked = !!st.notify_aside
   showShortcut(st.shortcut)
   document.getElementById('inbox-days').value = st.inbox_days || 7
   showWindowForm(st.window_form || 'popup', st.sidebar_side || 'auto')
@@ -2155,6 +2157,9 @@ async function saveShortcut(keys) {
 }
 async function setLanguage(code) {
   try { await invoke('set_language', { code }); location.reload() } catch (e) { showToast(String(e), 'error') }
+}
+async function setNotifyAside(on) {
+  try { await invoke('set_notify_aside', { enabled: on }) } catch (e) { showToast(String(e), 'error') }
 }
 async function setNotifications(on) {
   try { await invoke('set_notifications', { enabled: on }); showToast(on ? t('set.js.nt_on') : t('set.js.nt_off'), 'success') } catch (e) { showToast(String(e), 'error') }
