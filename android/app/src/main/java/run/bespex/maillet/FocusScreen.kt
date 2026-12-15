@@ -186,10 +186,18 @@ private fun AsideList(model: MailModel, items: List<Item>, onOpen: (Item) -> Uni
             Text(stringResource(day).uppercase(), color = mq.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
             Box(Modifier.padding(start = 10.dp).weight(1f).height(1.dp).background(mq.line))
         }
-        MailList(model, part, onOpen, most = most, byDay = true, quiet = true) { rowSwipes(model, it) }
+        MailList(model, part, onOpen, most = most, byDay = true, quiet = true) { asideSwipes(model, it) }
     }
 }
 
 /** A mail in a list of "Im Blick": right is done, left keeps it (A43). */
 @Composable
 private fun rowSwipes(model: MailModel, item: Item) = Swipes(doneAction(model, item), keepAction(model, item))
+
+/**
+ * A mail under "Nebenbei": right is done as everywhere; left deletes it, since a newsletter is hardly ever kept (A43). Only when
+ * delete is offered (A13); otherwise left keeps it, as in the other lists.
+ */
+@Composable
+private fun asideSwipes(model: MailModel, item: Item) =
+    Swipes(doneAction(model, item), if (model.prefs.deleteOffered) trashAction(model, item) else keepAction(model, item))
