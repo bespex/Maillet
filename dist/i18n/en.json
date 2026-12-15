@@ -463,8 +463,8 @@
  "set.nav.one_time_passwords": "One-Time Passwords",
  "set.nav.theme": "Theme",
  "set.notifications.desktop_notification_for_new": "Desktop notification for new mails from people",
- "set.notifications.newsletters_bulk_mail_and": "Newsletters and bulk mail (Aside) only notify when switched on above, and then without sound; login codes never. A click on the notification opens the mail; a burst of mails is collapsed into one notification.",
- "set.notifications.tray_counts": "The number on the tray icon counts the mails from people under “In view”, read or not. When only Aside is left, a grey dot shows instead (on the “In view” tab their number in grey); it is gone when everything is decided.",
+ "set.notifications.newsletters_bulk_mail_and": "Newsletters and bulk mail (aside mail) only notify when switched on above, and then without sound; login codes never. A click on the notification opens the mail; a burst of mails is collapsed into one notification.",
+ "set.notifications.tray_counts": "The number on the tray icon counts the mails from people under “In view”, read or not. When only aside mail is left, a grey dot shows instead (on the “In view” tab their number in grey); it is gone when everything is decided.",
  "set.rules.api": "API",
  "set.rules.catalog": "Catalog",
  "set.rules.copy_to_clipboard": "Copy to clipboard",
@@ -534,7 +534,7 @@
  "toast.is_person": "Mails from {a} now arrive in view",
  "toast.kept_plain": "Kept",
  "toast.no_mid": "This mail has no Message-ID and cannot be moved",
- "toast.noise_done": "Aside cleared: {n} mails",
+ "toast.noise_done": "Aside mail cleared: {n}",
  "toast.not_found": "Mail not found any more – it is still in the target folder",
  "toast.restored": "{n} mails restored",
  "toast.task_archived": "Archived",
@@ -670,6 +670,6 @@
  "day.week": "Last 7 days",
  "day.older": "Older",
  "set.notifications.aside": "Announce aside mail too, quietly",
- "tip.aside": "Maillet – only aside left ({n})",
- "home.only_aside": "Only aside left"
+ "tip.aside": "Maillet – only aside mail left ({n})",
+ "home.only_aside": "Only aside mail left"
 }
