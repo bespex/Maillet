@@ -382,7 +382,9 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .toast{display:flex;align-items:center;gap:10px}
 .toast button{padding:4px 9px;border-radius:var(--sx-radius-m);font-weight:700;color:inherit;text-decoration:underline}
 .toast button:hover{background:rgba(127,127,127,.25)}
-#view>.zone:first-child{margin-top:0}
+/* Hauptseiten ohne Überschrift: Abstand zur Kopfzeile, damit der Inhalt nicht an ihr klebt */
+#view>.zone:first-child{margin-top:10px}
+#view>.chips:first-child{margin-top:4px}
 .noise-head{margin-top:18px}
 /* Nebenbei als einzeilige Liste unter dem Raster; Werkzeuge nur beim Überfahren oder bei Fokus */
 /* Im Blick: die Karte „Im Fokus“, darunter „Danach“ als Zeilen, dann Nebenbei, immer offen */
@@ -1037,10 +1039,10 @@ function keptView(d) {
   const answered = new Set(d.mails.map(answerTo).filter(Boolean).map(w => w.message_id));
   const waiting = allWaiting().filter(m => (S.filter === 'all' || m.account_id === S.filter) && !answered.has(m.message_id)).sort(byDate(1));
   const loading = !S.tasks && !mails.length;
-  // Nichts gemerkt und nichts, worauf man wartet: nur die Überschrift und mittig der leere Zustand, ohne „0 gemerkt“ und Kopfzeile.
-  if (!items.length && !waiting.length && !loading) return `<div class="fill"><div class="hero"><h1>${t('app.kept')}</h1></div>${empty(t('kept.empty'))}</div>`;
-  return `<div class="hero"><h1>${t('app.kept')}</h1>${items.length ? `<p>${t('kept.summary', { n: items.length })}</p>` : ''}</div>
-    ${!items.length && !loading ? '' : `
+  // Keine Überschrift: der markierte Reiter sagt, wo man ist, die Zahl steht am Reiter und im Kopf von „Zu tun“.
+  // Nichts gemerkt und nichts, worauf man wartet: mittig der leere Zustand.
+  if (!items.length && !waiting.length && !loading) return `<div class="fill">${empty(t('kept.empty'))}</div>`;
+  return `${!items.length && !loading ? '' : `
     <div class="zone">${ic('bookmark', 'sm')}${t('kept.todo')}<span class="grow"></span><span class="faint">${items.length}${items.length && ageDays(items[0].date) >= 1 ? ` · ${t('kept.oldest', { a: ageText(items[0].date) })}` : ''}</span>${densitySwitch()}</div>
     ${items.length ? `<div class="nlist">${items.map(i => i.html).join('')}</div>` : skeleton()}`}
     ${waiting.length ? `<div class="zone">${ic('clock', 'sm')}${t('kept.waiting')}<span class="grow"></span><span class="faint">${waiting.length}</span></div><div class="nlist">${waiting.map(waitRow).join('')}</div>` : ''}`;
@@ -1122,7 +1124,8 @@ function glanceOpen(id, acc, folder) {
   if (isDrafts(acc, folder) && m.message_id && sendable().some(a => a.id === acc)) writeOn(m); else showMail({ ...m, folder });
 }
 function boxesView(d) {
-  const head = `<div class="hero"><h1>${t('app.boxes')}</h1></div>`;
+  // Keine Überschrift: der markierte Reiter sagt, wo man ist. Ein geöffneter Ordner behält seinen Kopf.
+  const head = '';
   if (!S.boxes) return head + skeleton();
   if (!S.boxes.length) return head + empty(t('boxes.none'));
   const sel = boxAccount(), multi = S.boxes.length > 1;
