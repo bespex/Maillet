@@ -250,4 +250,18 @@
         <item quantity="one">Delete this one mail for good?</item>
         <item quantity="other">Delete all %1$s mails for good?</item>
     </plurals>
+    <string name="label_contacts">Address book</string>
+    <string name="set_contacts">Use the address book</string>
+    <string name="set_contacts_hint">Suggests addresses when writing, brings mail from contacts into view even when it looks like a newsletter, and marks known senders. Read only; nothing leaves the phone.</string>
+    <string name="sum_contacts_off">Not in use</string>
+    <string name="contacts_denied">Maillet may not read the contacts. You can allow it in the system settings of the app.</string>
+    <string name="open_app_settings">Open app settings</string>
+    <string name="contacts_where">The address book of your mail service shows up here once the phone syncs it: Google and Exchange by themselves, others (mailbox.org, Posteo, GMX …) over CardDAV, for example with DAVx5.</string>
+    <string name="contact_known">In your contacts</string>
+    <string name="contact_unknown">Not in your contacts</string>
+    <string name="contact_add">Add</string>
+    <string name="contact_lookalike">Careful: your contact “%1$s” writes from %2$s, this mail comes from another address.</string>
+    <string name="contact_no_app">No contacts app found</string>
+    <string name="act_add_contact">Add to contacts</string>
+    <plurals name="sum_contacts"><item quantity="one">%d address</item><item quantity="other">%d addresses</item></plurals>
 </resources>

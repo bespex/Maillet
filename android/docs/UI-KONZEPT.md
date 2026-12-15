@@ -94,7 +94,8 @@ auch ohne). Nutzen: bekannte Absender kennzeichnen („In Kontakten“; unbekann
 Feld „An“, Hilfe bei der Einstufung Mensch oder Nebenbei (A13). Hinzufügen geht ohne Schreibrecht: Die App öffnet den
 „Kontakt anlegen“-Bildschirm der Kontakte-App mit Name und Adresse, gespeichert wird dort. Die Daten bleiben auf
 dem Handy. Kontakte eines Mail-Dienstes (z. B. mailbox.org per CardDAV) erscheinen, sobald sie das Handy
-synchronisiert, etwa mit DAVx5.
+synchronisiert, etwa mit DAVx5. Umgesetzt mit A49: Schalter in den Einstellungen, Kontakte kommen in den Blick, Warnung bei
+fremder Adresse unter bekanntem Namen.
 
 ## 6. Konversationen
 

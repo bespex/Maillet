@@ -43,13 +43,14 @@ object Notifier {
         if (last < 0) return
         // An open app shows it at once, also mail that is not announced (aside mail with its notifications off).
         if (top > last) MailEvents.arrived.tryEmit(Unit)
+        Contacts.ensure(c)
         val aside = prefs.notifyAside
-        val fresh = mails.filter { it.uid > last && !it.seen && (!it.bulk || aside) }.sortedBy { it.uid }
+        val fresh = mails.filter { it.uid > last && !it.seen && (!Contacts.aside(it) || aside) }.sortedBy { it.uid }
         if (fresh.isEmpty() || !NotificationManagerCompat.from(c).areNotificationsEnabled()) return
         channels(c)
         fresh.forEach { post(c, a, it) }
-        if (fresh.any { !it.bulk }) summary(c, CHANNEL_MAIL, GROUP, 1)
-        if (fresh.any { it.bulk }) summary(c, CHANNEL_ASIDE, GROUP_ASIDE, SUMMARY_ASIDE)
+        if (fresh.any { !Contacts.aside(it) }) summary(c, CHANNEL_MAIL, GROUP, 1)
+        if (fresh.any { Contacts.aside(it) }) summary(c, CHANNEL_ASIDE, GROUP_ASIDE, SUMMARY_ASIDE)
     }
 
     private fun post(c: Context, a: Account, m: MailSummary) {
@@ -63,12 +64,12 @@ object Notifier {
             ),
         ).build()
         val open = PendingIntent.getActivity(c, nid, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
-        val n = NotificationCompat.Builder(c, if (m.bulk) CHANNEL_ASIDE else CHANNEL_MAIL)
+        val n = NotificationCompat.Builder(c, if (Contacts.aside(m)) CHANNEL_ASIDE else CHANNEL_MAIL)
             .setSmallIcon(R.drawable.ic_stat_mail)
             .setContentTitle(m.from?.display ?: "")
             .setContentText(m.subject.ifBlank { c.getString(R.string.no_subject) })
             .setSubText(a.label)
-            .setGroup(if (m.bulk) GROUP_ASIDE else GROUP).setAutoCancel(true).setContentIntent(open)
+            .setGroup(if (Contacts.aside(m)) GROUP_ASIDE else GROUP).setAutoCancel(true).setContentIntent(open)
             .addAction(action(MailActionReceiver.DONE, R.string.act_done))
             .addAction(action(MailActionReceiver.KEEP, R.string.act_keep))
             .build()

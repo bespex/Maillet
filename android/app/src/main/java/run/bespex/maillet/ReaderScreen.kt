@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -86,6 +87,7 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
             Text(m.subject.ifBlank { stringResource(R.string.no_subject) }, fontFamily = MailFont, fontWeight = FontWeight.Bold, fontSize = 25.sp, lineHeight = 30.sp)
             val who = if (item.outgoing) stringResource(R.string.to_x, m.to.joinToString { it.display }) else stringResource(R.string.from_x, m.from?.let { "${it.display} <${it.address}>" } ?: "")
             Text("$who · ${whenText(ctx, m.date)} · ${item.account.label}", color = mq.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp))
+            if (!item.outgoing) SenderMark(m)
             item.answerTo?.let {
                 Text(stringResource(R.string.answer_to, it.subject), color = mq.accent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(16.dp)).background(mq.accentSoft).padding(14.dp))
             }
@@ -117,6 +119,43 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
             }
         }
     }
+}
+
+/**
+ * What the address book says about the sender (A49), when it is in use: a contact; or a warning when someone uses the name of a
+ * contact under another address (phishing borrows known names); or, for a person not in the address book, the way to add them.
+ */
+@Composable
+private fun SenderMark(m: run.bespex.maillet.core.MailSummary) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val contacts by Contacts.entries.collectAsState()
+    val from = m.from ?: return
+    if (contacts.isEmpty() || !Contacts.active(ctx)) return
+    val twin = Contacts.lookalike(m)
+    when {
+        Contacts.knows(from.address) -> Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Ic("user", mq.ok, 18.dp)
+            Text(stringResource(R.string.contact_known), color = mq.ok, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
+        }
+        twin != null -> Text(
+            stringResource(R.string.contact_lookalike, twin.name, twin.address), color = mq.amber, fontSize = 14.sp,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(16.dp)).background(mq.surface2).padding(14.dp),
+        )
+        !Contacts.aside(m) && !run.bespex.maillet.core.isNoReply(from.address) -> Row(
+            Modifier.padding(bottom = 10.dp).clip(RoundedCornerShape(14.dp)).clickable { addContact(ctx, from.name, from.address) }.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Ic("userplus", mq.accent, 18.dp)
+            Text(stringResource(R.string.contact_unknown), color = mq.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
+            Text(stringResource(R.string.contact_add), color = mq.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
+        }
+    }
+}
+
+/** Opens "Kontakt anlegen" of the contacts app; the app itself never writes to the address book. */
+fun addContact(ctx: android.content.Context, name: String?, address: String) {
+    runCatching { ctx.startActivity(Contacts.addIntent(name, address)) }
+        .onFailure { android.widget.Toast.makeText(ctx, R.string.contact_no_app, android.widget.Toast.LENGTH_SHORT).show() }
 }
 
 private val REMOTE = Regex("(?i)(<img[^>]+src\\s*=\\s*[\"']?https?:|url\\(\\s*[\"']?https?:|<link[^>]+href\\s*=\\s*[\"']?https?:)")
@@ -159,11 +198,18 @@ private fun MailMenu(model: MailModel, item: Item, kept: Boolean, onKeep: (Boole
             entry("folder", R.string.act_file, onFile)
             if (delete) entry("trash", R.string.act_delete) { model.decide(item, Act.TRASH); onBack() }
             // The mail stays where it is.
-            val star = item.kind != Kind.TASK && !waiting && delete
+            val star = item.kind != Kind.TASK && !waiting && role != FolderRole.TRASH
             val focus = item.kind in setOf(Kind.NEW, Kind.NOISE, Kind.OLD, Kind.KEPT, Kind.TASK) && model.prefs.focusKey != item.key
             if (star || focus) gap()
             if (star) entry("mark", if (kept) R.string.act_unkeep else R.string.act_keep) { onKeep(!kept) }
             if (focus) entry("focus", R.string.act_focus) { model.takeIntoFocus(item); onBack() }
+            // The sender into the address book (A13), when not in it yet.
+            val from = item.mail.from
+            if (!item.outgoing && from != null && from.address.isNotBlank() && !Contacts.knows(from.address)) {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                gap()
+                entry("userplus", R.string.act_add_contact) { addContact(ctx, from.name, from.address) }
+            }
         }
     }
 }

@@ -6,6 +6,11 @@ import android.content.Context
 class Prefs(context: Context) {
     private val p = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
+    /** Use the address book of the phone (A49): suggestions when writing, contacts come into view, marks; default off. */
+    var useContacts: Boolean
+        get() = p.getBoolean("useContacts", false)
+        set(v) = p.edit().putBoolean("useContacts", v).apply()
+
     /** Load pictures from the net in mails (A7); default off. */
     var imagesAlways: Boolean
         get() = p.getBoolean("imagesAlways", false)

@@ -250,4 +250,18 @@
         <item quantity="one">Die eine Mail endgültig löschen?</item>
         <item quantity="other">Alle %1$s Mails endgültig löschen?</item>
     </plurals>
+    <string name="label_contacts">Adressbuch</string>
+    <string name="set_contacts">Adressbuch nutzen</string>
+    <string name="set_contacts_hint">Schlägt beim Schreiben Adressen vor, holt Mails von Kontakten in den Blick, auch wenn sie wie ein Newsletter aussehen, und kennzeichnet bekannte Absender. Nur lesend; nichts verlässt das Handy.</string>
+    <string name="sum_contacts_off">Nicht genutzt</string>
+    <string name="contacts_denied">Maillet darf die Kontakte nicht lesen. Erlauben lässt es sich in den Systemeinstellungen der App.</string>
+    <string name="open_app_settings">App-Einstellungen öffnen</string>
+    <string name="contacts_where">Das Adressbuch deines Mail-Dienstes erscheint hier, sobald das Handy es abgleicht: Google und Exchange von selbst, andere (mailbox.org, Posteo, GMX …) über CardDAV, etwa mit DAVx5.</string>
+    <string name="contact_known">In deinen Kontakten</string>
+    <string name="contact_unknown">Nicht in deinen Kontakten</string>
+    <string name="contact_add">Hinzufügen</string>
+    <string name="contact_lookalike">Vorsicht: Dein Kontakt „%1$s“ schreibt von %2$s, diese Mail kommt von einer anderen Adresse.</string>
+    <string name="contact_no_app">Keine Kontakte-App gefunden</string>
+    <string name="act_add_contact">Zu Kontakten hinzufügen</string>
+    <plurals name="sum_contacts"><item quantity="one">%d Adresse</item><item quantity="other">%d Adressen</item></plurals>
 </resources>

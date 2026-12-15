@@ -153,6 +153,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
         focus.update { it.copy(loading = true) }
         decided.value = prefs.decidedToday()
         viewModelScope.launch(Dispatchers.IO) {
+            Contacts.ensure(getApplication())
             val showOld = oldOpen.value
             val results = active().map { a ->
                 async {
@@ -173,7 +174,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                         val nudges = waiting.filter { w -> w.folder == sent && w.inReplyTo != null && runCatching { c.findByMessageId(sent!!, w.inReplyTo!!) }.getOrNull() != null }.map { it.uid }.toSet()
                         val items = buildList {
                             inbox.filter { !it.flagged }.forEach { m ->
-                                add(Item(a, m, if (m.bulk) Kind.NOISE else Kind.NEW, m.inReplyTo?.trim('<', '>')?.let(byId::get)))
+                                add(Item(a, m, if (Contacts.aside(m)) Kind.NOISE else Kind.NEW, m.inReplyTo?.trim('<', '>')?.let(byId::get)))
                             }
                             kept.forEach { add(Item(a, it, Kind.KEPT)) }
                             tasks.forEach { add(Item(a, it, Kind.TASK)) }
@@ -263,7 +264,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     /** "Merken" sets the star, "Merken aufheben" takes it away; the mail stays in its folder. */
     fun keep(item: Item, on: Boolean) {
         if (item.kind == Kind.TASK || item.kind == Kind.WAIT) return
-        setKind(item, if (on) Kind.KEPT else if (item.mail.bulk) Kind.NOISE else Kind.NEW, on)
+        setKind(item, if (on) Kind.KEPT else if (Contacts.aside(item.mail)) Kind.NOISE else Kind.NEW, on)
         if (on && focusKey.value == item.key) setFocus(null)
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { client(item.account).setFlagged(item.mail.folder, item.mail.uid, on) }.onFailure { problem.value = it.message; refresh() }

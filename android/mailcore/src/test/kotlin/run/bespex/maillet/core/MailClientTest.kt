@@ -94,6 +94,12 @@ class MailClientTest {
         assertTrue(!second.seen)
     }
 
+    @Test
+    fun aMailingListIsBulkLikeOnTheDesktop() {
+        deliver("club@verein.example", "Training", "Dienstag", "List-Id" to "<mitglieder.verein.example>")
+        assertTrue(client.list("INBOX").single().bulk, "List-Id marks bulk mail")
+    }
+
     private fun deliverRaw(text: String) =
         user.deliver(MimeMessage(Session.getInstance(Properties()), text.trimIndent().replace("\n", "\r\n").byteInputStream()))
 

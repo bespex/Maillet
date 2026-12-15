@@ -30,7 +30,7 @@
   - Warum: Die Liste gilt für beide Apps; Android liest sie schon (A26), der Desktop noch nicht.
   - Fertig, wenn: das Einrichten eines Kontos am Desktop Server, Ports und Hinweise aus der Liste füllt, mit mitgelieferter Kopie und Zwischenspeicher wie in `Tasqlet`.
   - Siehe: ../Data/mail-providers/README.md
-- [ ] T14 Schreiben ausbauen: Kontakt-Vorschläge, Anhänge, Senden ohne Netz
+- [ ] T14 Schreiben ausbauen: Anhänge, Senden ohne Netz (Kontakt-Vorschläge erledigt, A49)
   - Warum: E5 schreibt Text-Mails; es fehlen Vorschläge aus dem Adressbuch (nur lesen, A13), Anhänge und ein Postausgang, der ohne Netz wartet und später sendet (bisher bleibt die Mail als Entwurf liegen und es erscheint ein Fehler).
   - Fertig, wenn: die drei Punkte im Schreiben nutzbar sind; ein Senden im Flugmodus geht nach der Rückkehr des Netzes hinaus.
 - [ ] T13 Entscheidungen nachziehen: Nebenbei, Kontakte, Ablegen-Kategorien
@@ -43,3 +43,8 @@
 
 ## Ideen
 <!-- Entwürfe. Nicht ohne ausdrückliche Freigabe umsetzen. -->
+
+- **Einteilung Im Blick / Nebenbei korrigieren, auf beiden Geräten gleich**
+  - Was: Am Handy im Menü der geöffneten Mail „Künftig nebenbei“ bzw. „Künftig im Blick“ für den Absender, mit Rückgängig; die Liste ordnet sich sofort um. Die Ausnahmen liegen nicht im Gerät, sondern als kleine Einstellungs-Mail in einem eigenen Ordner auf dem Mail-Server (etwa „Maillet“); Desktop und Android lesen und schreiben sie, die bisherigen Desktop-Ausnahmen werden beim ersten Start übernommen.
+  - Warum: Die Einteilung stützt sich nur auf Kopfzeilen (Abmeldelink, `List-Id`, `Precedence`, `Auto-Submitted`, noreply-Absender). Bankwarnungen, Rechnungen oder Vereinsmails landen so unter Nebenbei, Werbung ohne Abmeldelink im Blick. Korrigieren geht heute nur am Desktop, und die Korrektur liegt nur auf dem Rechner – gegen den Grundsatz „Zustand auf dem Server“.
+  - Später vielleicht: feiner als pro Absender (Domain, Mailingliste), wenn ein Absender Wichtiges und Werbung mischt.

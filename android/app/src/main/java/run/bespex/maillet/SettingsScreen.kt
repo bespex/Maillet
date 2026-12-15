@@ -22,6 +22,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** The parts of the settings (A44): the overview lists them, each opens a page of its own. */
-enum class SettingsPage { ACCOUNTS, DISPLAY, ACTIONS, NOTIFY }
+enum class SettingsPage { ACCOUNTS, DISPLAY, ACTIONS, NOTIFY, CONTACTS }
 
 /**
  * Settings: an overview of the parts, each with a line of how it stands now; a tap opens its page, whose logo leads back
@@ -51,6 +52,7 @@ fun SettingsScreen(model: MailModel, page: SettingsPage?, onPage: (SettingsPage?
         SettingsPage.DISPLAY -> SettingsPageFrame(stringResource(R.string.label_display), { onPage(null) }) { DisplayPart(model) }
         SettingsPage.ACTIONS -> SettingsPageFrame(stringResource(R.string.set_cat_actions), { onPage(null) }) { ActionsPart(model) }
         SettingsPage.NOTIFY -> SettingsPageFrame(stringResource(R.string.label_notify), { onPage(null) }) { NotifyPart(model) }
+        SettingsPage.CONTACTS -> SettingsPageFrame(stringResource(R.string.label_contacts), { onPage(null) }) { ContactsPart(model) }
     }
 }
 
@@ -79,6 +81,11 @@ private fun SettingsOverview(model: MailModel, onPage: (SettingsPage?) -> Unit) 
         ) { onPage(SettingsPage.ACTIONS) }
         val mode = when (p.notifyMode) { "poll" -> stringResource(R.string.sum_poll, p.pollMinutes); "push" -> stringResource(R.string.notify_push); else -> stringResource(R.string.notify_off) }
         PartRow(stringResource(R.string.label_notify), if (p.notifyMode != "off" && p.notifyAside) "$mode · ${stringResource(R.string.sum_aside_on)}" else mode) { onPage(SettingsPage.NOTIFY) }
+        val contacts by Contacts.entries.collectAsState()
+        PartRow(
+            stringResource(R.string.label_contacts),
+            if (Contacts.active(ctx)) pluralStringResource(R.plurals.sum_contacts, contacts.size, contacts.size) else stringResource(R.string.sum_contacts_off),
+        ) { onPage(SettingsPage.CONTACTS) }
         val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() }
         if (version != null) Text(stringResource(R.string.version, version), color = mq.muted, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(top = 24.dp, start = 6.dp))
     }
@@ -186,6 +193,38 @@ private fun NotifyPart(model: MailModel) {
         scope.launch { checked = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Notifier.checkAll(ctx) }; checking = false; model.refresh() }
     }, Modifier.padding(top = 8.dp))
     checked?.let { f -> Text(stringResource(if (f == 0) R.string.check_ok else R.string.check_failed, f), color = if (f == 0) mq.ok else mq.amber, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp)) }
+}
+
+/**
+ * The address book (A49): one switch, which asks for "Kontakte lesen" when turned on. Denied, the switch stays off and a button
+ * leads to the app's page in the system settings, where the permission can still be given.
+ */
+@Composable
+private fun ContactsPart(model: MailModel) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val contacts by Contacts.entries.collectAsState()
+    var on by remember { mutableStateOf(Contacts.active(ctx)) }
+    var denied by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun apply(v: Boolean) {
+        on = v; model.prefs.useContacts = v
+        scope.launch { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Contacts.ensure(ctx) }; model.refresh() }
+    }
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        denied = !granted
+        apply(granted)
+    }
+    SwitchRow(stringResource(R.string.set_contacts), stringResource(R.string.set_contacts_hint), on) { v ->
+        if (v && !Contacts.allowed(ctx)) ask.launch(android.Manifest.permission.READ_CONTACTS) else apply(v)
+    }
+    if (on) Text(pluralStringResource(R.plurals.sum_contacts, contacts.size, contacts.size), color = mq.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 8.dp))
+    if (denied) {
+        Text(stringResource(R.string.contacts_denied), color = mq.amber, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 8.dp))
+        SecondaryButton(stringResource(R.string.open_app_settings), {
+            ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null)))
+        })
+    }
+    Text(stringResource(R.string.contacts_where), color = mq.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, top = 12.dp))
 }
 
 @Composable

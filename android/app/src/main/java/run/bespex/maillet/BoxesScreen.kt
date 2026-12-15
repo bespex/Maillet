@@ -379,7 +379,7 @@ private fun inboxSwipes(model: MailModel, item: Item, drop: (String) -> Unit): S
     fun SwipeAction.leaving() = SwipeAction(label, symbol, ground, ink) { drop(item.key); run() }
     val left = when {
         item.mail.flagged || item.kind == Kind.KEPT -> null
-        item.mail.bulk && model.prefs.deleteOffered -> trashAction(model, item).leaving()
+        Contacts.aside(item.mail) && model.prefs.deleteOffered -> trashAction(model, item).leaving()
         else -> keepAction(model, item)
     }
     return Swipes(doneAction(model, item).leaving(), left)

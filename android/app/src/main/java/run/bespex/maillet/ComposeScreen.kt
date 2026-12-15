@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -77,6 +78,10 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
     var account by remember { mutableStateOf(item?.account ?: accounts.firstOrNull { !it.disabled } ?: accounts.firstOrNull()) }
     var to by remember { mutableStateOf("") }
     var cc by remember { mutableStateOf("") }
+    // Suggestions from the address book (A49) for the field being written in: "to", "cc" or none.
+    var writingIn by remember { mutableStateOf("") }
+    val contacts by Contacts.entries.collectAsState()
+    LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Contacts.ensure(ctx) } }
     var subject by remember { mutableStateOf("") }
     var tv by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
     val text = tv.text
@@ -168,10 +173,12 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
             )
         }
         Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
-            Line(stringResource(R.string.f_to), to, { to = it }, KeyboardType.Email, Modifier.focusRequester(toFocus)) {
+            Line(stringResource(R.string.f_to), to, { to = it }, KeyboardType.Email, Modifier.focusRequester(toFocus).onFocusChanged { if (it.isFocused) writingIn = "to" else if (writingIn == "to") writingIn = "" }) {
                 if (!showCc) Text(stringResource(R.string.cc), color = mq.accent, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.clickable { showCc = true }.padding(12.dp))
             }
-            if (showCc) Line(stringResource(R.string.cc), cc, { cc = it }, KeyboardType.Email)
+            if (writingIn == "to" && contacts.isNotEmpty()) Suggestions(to) { to = it }
+            if (showCc) Line(stringResource(R.string.cc), cc, { cc = it }, KeyboardType.Email, Modifier.onFocusChanged { if (it.isFocused) writingIn = "cc" else if (writingIn == "cc") writingIn = "" })
+            if (showCc && writingIn == "cc" && contacts.isNotEmpty()) Suggestions(cc) { cc = it }
             Line(stringResource(R.string.f_subject), subject, { subject = it }, KeyboardType.Text)
             androidx.compose.foundation.text.BasicTextField(
                 tv, { tv = it },
@@ -200,13 +207,45 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
     }
 }
 
+/**
+ * Contacts for the address being written (the text after the last comma): name and address, a tap puts the address in its place
+ * and makes room for the next one. Nothing shows for an address already complete.
+ */
+@Composable
+private fun Suggestions(value: String, set: (String) -> Unit) {
+    val cut = maxOf(value.lastIndexOf(','), value.lastIndexOf(';')) + 1
+    val typed = value.substring(cut).trim()
+    val hits = remember(typed) { Contacts.suggest(typed) }.filter { it.address != typed.lowercase() }
+    if (typed.isEmpty() || hits.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(start = 64.dp, top = 4.dp, bottom = 4.dp)) {
+        hits.forEach { c ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
+                    val before = value.substring(0, cut).trimEnd()
+                    set((if (before.isEmpty()) "" else "$before ") + c.address + ", ")
+                }.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Ic("user", mq.muted, 20.dp)
+                Column(Modifier.padding(start = 10.dp)) {
+                    if (c.name.isNotBlank()) Text(c.name, fontSize = 15.sp, color = mq.ink, maxLines = 1)
+                    Text(c.address, fontSize = 13.sp, color = mq.muted, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
 /** One line of the head of a mail: the word, the field, hairline below; room for something at the end. */
 @Composable
 private fun Line(label: String, value: String, set: (String) -> Unit, type: KeyboardType, field: Modifier = Modifier, end: @Composable () -> Unit = {}) {
+    // A value set from outside (a suggestion taken, a draft opened) puts the cursor at its end, ready for the next address.
+    var tf by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))) }
+    if (tf.text != value) tf = androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = mq.muted, fontSize = 14.sp, modifier = Modifier.width(64.dp))
         androidx.compose.foundation.text.BasicTextField(
-            value, set, Modifier.weight(1f).then(field), singleLine = true,
+            tf, { tf = it; set(it.text) }, Modifier.weight(1f).then(field), singleLine = true,
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, color = mq.ink),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(mq.accent),
             keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = androidx.compose.ui.text.input.ImeAction.Next),

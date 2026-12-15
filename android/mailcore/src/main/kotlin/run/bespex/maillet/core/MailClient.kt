@@ -538,7 +538,7 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
         add(FetchProfile.Item.FLAGS)
         add(FetchProfile.Item.CONTENT_INFO)
         add(UIDFolder.FetchProfileItem.UID)
-        listOf("Message-ID", "In-Reply-To", "References", "List-Unsubscribe", "Precedence", "Auto-Submitted").forEach(::add)
+        listOf("Message-ID", "In-Reply-To", "References", "List-Unsubscribe", "List-Id", "Precedence", "Auto-Submitted").forEach(::add)
     }
 
     internal fun summarize(f: IMAPFolder, m: Message): MailSummary {
@@ -547,7 +547,7 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
         val from = (mm.from?.firstOrNull() as? InternetAddress)?.let { Person(it.personal, it.address ?: "") }
         val precedence = header("Precedence")?.lowercase()
         val auto = header("Auto-Submitted")?.lowercase()
-        val bulk = header("List-Unsubscribe") != null || precedence in setOf("bulk", "list", "junk") ||
+        val bulk = header("List-Unsubscribe") != null || header("List-Id") != null || precedence in setOf("bulk", "list", "junk") ||
             (auto != null && auto != "no") || from?.address?.substringBefore('@')?.lowercase()?.let { NOREPLY.matches(it) } == true
         return MailSummary(
             folder = f.fullName,
@@ -601,3 +601,6 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
         fun roleOf(fullName: String, attributes: List<String>): FolderRole? = FolderRoles.roleOf(fullName, attributes)
     }
 }
+
+/** Whether the address is one nobody reads (noreply, bounces, the mailer daemon): such mail stays aside even from a contact. */
+fun isNoReply(address: String?): Boolean = address?.substringBefore('@')?.lowercase()?.let { MailClient.NOREPLY.matches(it) } == true
