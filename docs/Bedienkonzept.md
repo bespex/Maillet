@@ -1,6 +1,6 @@
 # Maillet – Bedienkonzept
 
-> **Stand 2026-12-13:** entspricht dem gemeinsamen Bedienkonzept mit Tasqlet und den Apps für Android (`../kit/docs/bedienkonzept/KONZEPT.md`): Merken ersetzt Aufgabe und Anpinnen, die Reiter heißen Im Blick, Gemerkt und Postfächer. Tasten und Reiter entsprechen der App. Offene Vorschläge stehen in [Review.md](Review.md).
+> **Stand 2026-12-13:** entspricht dem gemeinsamen Bedienkonzept mit Tasqlet und den Apps für Android (`../../../kit/docs/bedienkonzept/KONZEPT.md`): Merken ersetzt Aufgabe und Anpinnen, die Reiter heißen Im Blick, Gemerkt und Postfächer. Tasten und Reiter entsprechen der App. Offene Vorschläge stehen in [Review.md](Review.md).
 
 Dieses Dokument beschreibt, **wie** Maillet bedient wird: die Grundhaltung, das mentale Modell und die Regeln, nach denen jede Funktion gestaltet wird. Welche Funktionen es gibt oder geben könnte, steht in [ROADMAP.md](../ROADMAP.md) und [IDEAS.md](../IDEAS.md).
 

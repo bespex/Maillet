@@ -1,9 +1,9 @@
 # Maillet: Review gegen die Ziele
 
 Stand 2026-12-13. Geprüft wurden `docs/Bedienkonzept.md`, `docs/Aktionen.md`, das gemeinsame Bedienkonzept
-(`../kit/docs/bedienkonzept/KONZEPT.md`), Konzept, Oberfläche und Entscheidungen von Maillet für Android sowie der
+(`../../../kit/docs/bedienkonzept/KONZEPT.md`), Konzept, Oberfläche und Entscheidungen von Maillet für Android sowie der
 Quelltext beider Apps, wo das Verhalten nicht in der Doku steht. Das Gegenstück für Tasqlet liegt in
-`../Tasqlet/docs/Review.md`; die Kennungen sind in beiden Dateien eigene (hier `M…`, dort `R…`).
+`../../Tasqlet/Tasqlet-Desktop/docs/Review.md`; die Kennungen sind in beiden Dateien eigene (hier `M…`, dort `R…`).
 Bilder zu den Vorschlägen: `../.scratch/review-vorschau/index.html` (lokal, nicht im Repository).
 
 Die Empfehlungen sind am 2026-12-13 **angenommen**: Wo unten Varianten stehen, gilt die empfohlene; die anderen
@@ -346,7 +346,7 @@ zwei Übersichten. Ist das ein Fall, den die Apps lösen sollen?
 
 **Dafür spricht:** Ziel 1 will eine Übersicht. §10 des Bedienkonzepts sagt schon „Maillet übergibt an solche
 Werkzeuge, statt sie nachzubauen“, Tasqlet nennt den Weg (`tasqlet add --link`), und das Kit plant ihn
-(`../kit/ROADMAP.md` K7: `maillet://message/<id>`, „An Tasqlet“ erscheint nur, wenn Tasqlet installiert ist).
+(`../../../kit/ROADMAP.md` K7: `maillet://message/<id>`, „An Tasqlet“ erscheint nur, wenn Tasqlet installiert ist).
 
 **Dagegen spricht:** Beide Apps sollen für sich stehen. Eine Brücke ist nur am Desktop einfach, und jede Mail in
 zwei Apps zu führen wäre doppelte Buchführung.
@@ -379,7 +379,7 @@ Am 2026-12-13 nachgezogen, weil sie dem gebauten Stand (P4 bis P8) widersprachen
   Tasten (§5.1: `E K F I U N Entf R W Z`), Leitprinzip 10.
 - `docs/Aktionen.md`: Hinweis zum Stand am Kopf, Ausgänge und Markierungen, Leiste, Mail-Ansicht, Tasten.
 - `IDEAS.md`: die Stellen, die noch vom Anpinnen sprachen (A2, B9, I1).
-- `../kit/docs/bedienkonzept/KONZEPT.md`: Stand am Kopf und die zwei Stellen, die Tasqlet noch „Delegiert“
+- `../../../kit/docs/bedienkonzept/KONZEPT.md`: Stand am Kopf und die zwei Stellen, die Tasqlet noch „Delegiert“
   zuschrieben.
 
 Bewusst **nicht** angefasst, weil es zum Release gehört (T20, T21): `README.md` und `docs/outlook.md` beschreiben

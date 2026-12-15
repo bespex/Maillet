@@ -3,7 +3,7 @@
 # (github.com/bespex/Data, `main` branch) into src-tauri/data/. Run before a release.
 #
 #   tools/update-data.sh            from GitHub
-#   tools/update-data.sh ../Data    from a local clone
+#   tools/update-data.sh ../../../Data    from a local clone
 set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"
 base="https://raw.githubusercontent.com/bespex/Data/main"

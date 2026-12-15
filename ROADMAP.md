@@ -2,7 +2,7 @@
 
 <!-- Status: [ ] offen, [~] in Arbeit, [x] erledigt. Etappen in Reihenfolge der Umsetzung. -->
 
-Ziel: Maillet nutzt den gemeinsamen Rahmen der be-spex-Tray-Apps (`../kit/ROADMAP.md` K9, entschieden mit dem Nutzer am 2026-11-26) und hat eine eigene Suche. Es ändert sich, wo Werkzeuge stehen und wie sie bedient werden, nicht der Inhalt.
+Ziel: Maillet nutzt den gemeinsamen Rahmen der be-spex-Tray-Apps (`../../../kit/ROADMAP.md` K9, entschieden mit dem Nutzer am 2026-11-26) und hat eine eigene Suche. Es ändert sich, wo Werkzeuge stehen und wie sie bedient werden, nicht der Inhalt.
 Stand: 2026-12-15
 
 ## P0: Layout des Rahmens
@@ -42,7 +42,7 @@ Prüfung: Suchen mit jedem Filter liefert die passenden Mails, Esc führt zurüc
 
 ---
 
-Ab hier: Angleichung an Maillet Android (Entscheidung mit dem Nutzer am 2026-12-13, Konzept `../kit/docs/bedienkonzept/KONZEPT.md`, Android A30/A31). Gleiche Begriffe, Merken statt Aufgabe und Anpinnen, Postfächer als Kacheln, Schreiben und Senden. Die Kürzel P bleiben (im Projekt eingeführt). Reihenfolge: P4 bis P8, dann P10 bis P12 aus dem Review vom 2026-12-13 (`docs/Review.md`), zuletzt P9; P3 (Suche) läuft unabhängig, nur Gemerkt ist dort als Bereich dazu zu nehmen.
+Ab hier: Angleichung an Maillet Android (Entscheidung mit dem Nutzer am 2026-12-13, Konzept `../../../kit/docs/bedienkonzept/KONZEPT.md`, Android A30/A31). Gleiche Begriffe, Merken statt Aufgabe und Anpinnen, Postfächer als Kacheln, Schreiben und Senden. Die Kürzel P bleiben (im Projekt eingeführt). Reihenfolge: P4 bis P8, dann P10 bis P12 aus dem Review vom 2026-12-13 (`docs/Review.md`), zuletzt P9; P3 (Suche) läuft unabhängig, nur Gemerkt ist dort als Bereich dazu zu nehmen.
 
 ## P4: Begriffe und Merken
 Status: in Arbeit
@@ -68,7 +68,7 @@ Ziel: Gleiche Ordnernamen wie am Handy; Postfächer als Kacheln.
 Voraussetzung: P4
 
 - [x] T7 Lader für Datendateien aus `Data`
-- [x] T8 Ordnerrollen aus `../Data/folder-roles/v1/`
+- [x] T8 Ordnerrollen aus `../../../Data/folder-roles/v1/`
 - [x] T9 Reiter „Postfächer“ als Kacheln
 
 Prüfung: Dieselben Konten zeigen am Desktop und in Android dieselben Namen (Gmail, IONOS, Fastmail, Proton Bridge geprüft).
@@ -80,7 +80,7 @@ Ziel: Konten werden über die Liste der Mail-Dienste eingerichtet, mit IMAP und 
 
 Voraussetzung: P5 (Lader T7)
 
-- [x] T10 Anbieterliste aus `../Data/mail-providers/v1/`
+- [x] T10 Anbieterliste aus `../../../Data/mail-providers/v1/`
 - [x] T11 „Konto hinzufügen“ beginnt mit der Wahl des Mail-Dienstes
 - [x] T12 SMTP-Einstellungen je Konto
 
