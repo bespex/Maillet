@@ -53,6 +53,9 @@ data class Palette(
     val ok: Color,
     val okSoft: Color,
     val onOk: Color,
+    /** The alarm colour for what cannot simply be taken back, such as deleting; the kit's `--sx-danger`. */
+    val danger: Color,
+    val onDanger: Color,
     /** Upper and lower edge of a card: light from above, a darker rim below. */
     val edgeTop: Color,
     val edgeBottom: Color,
@@ -71,6 +74,7 @@ private val Light = Palette(
     onAccent = Color(0xFFFFFFFF), amber = Color(0xFF8A5409), amberSoft = Color(0xFFFAEBD0),
     wait = Color(0xFF4A63B8), waitSoft = Color(0xFFE6EAF8),
     ok = Color(0xFF2A7748), okSoft = Color(0xFFE1F2E7), onOk = Color(0xFFFFFFFF),
+    danger = Color(0xFFAF2B25), onDanger = Color(0xFFFDF9F4),
     edgeTop = Color(0xFFFFFFFF), edgeBottom = Color(0xFFD6D2C8), shadow = Color(0xFF3A3020),
     toast = Color(0xFF25272C), onToast = Color(0xFFFFFFFF), toastAction = Color(0xFF8FE0D4),
 )
@@ -83,6 +87,7 @@ private val Dark = Palette(
     onAccent = Color(0xFF06201C), amber = Color(0xFFEDBD6B), amberSoft = Color(0xFF3A2F1B),
     wait = Color(0xFF8EA2F0), waitSoft = Color(0xFF1E2542),
     ok = Color(0xFF6CC58F), okSoft = Color(0xFF1D3326), onOk = Color(0xFF0B2115),
+    danger = Color(0xFFE66A78), onDanger = Color(0xFF1B1E22),
     edgeTop = Color(0x1FFFFFFF), edgeBottom = Color(0x05FFFFFF), shadow = Color(0xFF000000),
     toast = Color(0xFF2A2D33), onToast = Color(0xFFFFFFFF), toastAction = Color(0xFF8FE0D4),
 )

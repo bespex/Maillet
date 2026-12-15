@@ -41,6 +41,8 @@ object Notifier {
         val last = prefs.lastUid(a.id)
         if (top > last) prefs.setLastUid(a.id, top)
         if (last < 0) return
+        // An open app shows it at once, also mail that is not announced (aside mail with its notifications off).
+        if (top > last) MailEvents.arrived.tryEmit(Unit)
         val aside = prefs.notifyAside
         val fresh = mails.filter { it.uid > last && !it.seen && (!it.bulk || aside) }.sortedBy { it.uid }
         if (fresh.isEmpty() || !NotificationManagerCompat.from(c).areNotificationsEnabled()) return
@@ -107,4 +109,12 @@ object Notifier {
         }
         return failed
     }
+}
+
+/**
+ * Tells an open app that new mail has arrived, found by the push service or the periodic check (both run in the app's
+ * process); "Im Blick" then reads the inbox again. Several arrivals in a row make one reading.
+ */
+object MailEvents {
+    val arrived = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
 }

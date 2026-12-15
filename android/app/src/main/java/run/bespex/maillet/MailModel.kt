@@ -19,6 +19,7 @@ import run.bespex.maillet.core.MailSummary
 import run.bespex.maillet.core.Outgoing
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 /**
  * Where a mail shows up: in the inbox without a decision ([NEW], or [NOISE] when it looks like bulk mail, shown as "Nebenbei"),
@@ -78,7 +79,7 @@ const val TASK_FOLDER = "Tasks"
 const val WAIT_FOLDER = "Wartet"
 
 /** What can be decided about a mail. */
-enum class Act { DONE, KEEP, FILE, TRASH, SEND }
+enum class Act { DONE, KEEP, FILE, TRASH, SEND, RESTORE }
 
 /** The last decision, which can be taken back for a few seconds. */
 data class Undo(val act: Act, val seconds: Int = 6, val text: String? = null, val run: () -> Unit)
@@ -110,6 +111,17 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     private var boxesJob: Job? = null
     /** Mails (`Item.key`) that are on their way out: a folder read meanwhile does not show them again. */
     private val leaving: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    init {
+        // New mail found in the background: read again once a reading under way is done.
+        viewModelScope.launch {
+            MailEvents.arrived.collect {
+                focus.first { !it.loading }
+                delay(500)
+                refresh()
+            }
+        }
+    }
 
     @Synchronized
     fun client(a: Account): MailClient = clients.getOrPut(a.id) { MailClient(a.settings) }
@@ -217,10 +229,12 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                     Act.DONE -> c.archiveFolder(item.account.archiveFolder)
                     Act.FILE -> requireNotNull(target)
                     Act.TRASH -> c.folderFor(FolderRole.TRASH) ?: error("No trash folder on the server")
+                    Act.RESTORE -> "INBOX"
                     else -> error("not a move")
                 }
                 val origin = item.mail.folder
-                c.move(origin, item.mail.uid, dest, flagged = false)
+                // Back into the inbox it comes as it was: read or not.
+                c.move(origin, item.mail.uid, dest, markSeen = act != Act.RESTORE, flagged = false)
                 Notifier.cancel(getApplication(), item.account.id, item.mail.uid)
                 // The answer to a mail that was waited for has been dealt with: the star on the sent mail ends.
                 item.answerTo?.let { w -> runCatching { c.setFlagged(w.folder, w.uid, false) } }
@@ -229,6 +243,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                     val text = when (act) {
                         Act.DONE -> said(act, item.mail, R.string.msg_done_x, R.string.msg_done)
                         Act.TRASH -> said(act, item.mail, R.string.msg_deleted_x, R.string.msg_deleted)
+                        Act.RESTORE -> said(act, item.mail, R.string.msg_restored_x, R.string.msg_restored)
                         else -> null
                     }
                     undo.value = Undo(act, 6, text) {
@@ -566,6 +581,15 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Asks for the numbers of [folders] in small pieces, so that they appear one after the other. */
+    /** Deletes every mail of the folders of [place] for good (spam, trash); returns how many, and what went wrong. */
+    suspend fun emptyPlace(place: Place): Pair<Int, String?> = withContext(Dispatchers.IO) {
+        var n = 0
+        var failed: String? = null
+        place.targets.forEach { (a, f) -> runCatching { n += client(a).empty(f.name) }.onFailure { failed = it.message ?: it.javaClass.simpleName } }
+        place.targets.forEach { (a, f) -> countFolders(a, listOf(f.name)) }
+        n to failed
+    }
+
     suspend fun countFolders(a: Account, folders: List<String>) = withContext(Dispatchers.IO) {
         for (part in folders.chunked(10)) {
             val found = runCatching { client(a).counts(part) }.getOrNull() ?: return@withContext

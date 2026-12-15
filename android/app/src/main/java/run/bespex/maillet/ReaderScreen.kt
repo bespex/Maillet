@@ -141,7 +141,7 @@ private fun MailMenu(model: MailModel, item: Item, kept: Boolean, onKeep: (Boole
             )
             @Composable
             fun gap() = HorizontalDivider(Modifier.padding(vertical = 4.dp), color = mq.line)
-            val delete = role != FolderRole.TRASH
+            val delete = mayDelete(model, item, role)
             if (item.draft) {
                 entry("edit", R.string.act_edit_draft) { onCompose(Seed(Mode.DRAFT, item)) }
                 if (delete) entry("trash", R.string.act_delete) { model.decide(item, Act.TRASH); onBack() }

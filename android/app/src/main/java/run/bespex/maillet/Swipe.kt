@@ -43,10 +43,15 @@ class SwipeAction(val label: String, val symbol: Symbol, val ground: Color, val 
 fun keepAction(model: MailModel, item: Item) =
     SwipeAction(stringResource(R.string.act_keep), KeepMark, mq.amberSoft, mq.amber) { model.decide(item, Act.KEEP) }
 
-/** Moves the mail to the trash; in the colour of the delete button on the focus card. */
+/** Moves the mail to the trash; in the alarm colour of the theme. */
 @Composable
 fun trashAction(model: MailModel, item: Item) =
-    SwipeAction(stringResource(R.string.act_delete), TrashMark, mq.accent, mq.onAccent) { model.decide(item, Act.TRASH) }
+    SwipeAction(stringResource(R.string.act_delete), TrashMark, mq.danger, mq.onDanger) { model.decide(item, Act.TRASH) }
+
+/** Brings a mail back into the inbox: from the archive or an own folder, out of spam ("Kein Spam"), out of the trash. */
+@Composable
+fun restoreAction(model: MailModel, item: Item, label: Int) =
+    SwipeAction(stringResource(label), InboxMark, mq.accent, mq.onAccent) { model.decide(item, Act.RESTORE) }
 
 @Composable
 fun endWaitAction(model: MailModel, item: Item) =

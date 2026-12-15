@@ -49,6 +49,17 @@ fun ActionIcon(icon: String, description: String, tint: androidx.compose.ui.grap
     ) { Ic(icon, tint, 26.dp) }
 }
 
+/**
+ * Whether a mail may be deleted here (A48): out of the inbox ("Im Blick", Gemerkt, the inbox folder) and out of "Gesendet" only
+ * when delete is offered, since some people never delete a mail; out of the archive, spam, drafts and own folders always; out of
+ * the trash never (that would be for good: the button "Papierkorb leeren" does it).
+ */
+fun mayDelete(model: MailModel, item: Item, role: run.bespex.maillet.core.FolderRole?): Boolean = when {
+    role == FolderRole.TRASH -> false
+    item.mail.folder.equals("INBOX", ignoreCase = true) || role == FolderRole.INBOX || role == FolderRole.SENT || item.kind == Kind.WAIT -> model.prefs.deleteOffered
+    else -> true
+}
+
 /** The role of the folder the mail lies in (archive, trash, …), or null for the inbox and plain folders. */
 @Composable
 fun roleOf(model: MailModel, item: Item): run.bespex.maillet.core.FolderRole? {
@@ -88,10 +99,10 @@ fun ActionBar(
                 androidx.compose.material3.DropdownMenuItem({ Text(stringResource(R.string.forward)) }, { more = false; onCompose(Seed(Mode.FORWARD, item)) })
             }
         }
-        if (model.prefs.deleteOffered && role != FolderRole.TRASH) {
+        if (mayDelete(model, item, role)) {
             if (sure) Text(
-                stringResource(R.string.act_sure), color = mq.onAccent, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(mq.accent).clickable { glide(1f) { model.decide(item, Act.TRASH); onDecided() } }.padding(horizontal = 14.dp, vertical = 14.dp),
+                stringResource(R.string.act_sure), color = mq.onDanger, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(mq.danger).clickable { glide(1f) { model.decide(item, Act.TRASH); onDecided() } }.padding(horizontal = 14.dp, vertical = 14.dp),
             ) else ActionIcon("trash", stringResource(R.string.act_delete)) { sure = true }
         }
         if (waiting) ActionIcon("check", stringResource(R.string.act_stop_waiting), mq.ok) { model.endWaiting(item); onDecided() }

@@ -394,4 +394,14 @@ class MailClientTest {
         assertEquals(5, client.listBefore("INBOX", tomorrow).size)
         assertEquals(6, client.listFrom("INBOX", yesterday).size)
     }
+
+    @Test
+    fun emptiesAFolderForGood() {
+        deliver("a@x.example", "One", "1")
+        deliver("b@x.example", "Two", "2")
+        assertEquals(2, client.count("INBOX"))
+        assertEquals(2, client.empty("INBOX"))
+        assertEquals(0, client.count("INBOX"))
+        assertEquals(0, client.empty("INBOX"))
+    }
 }

@@ -336,6 +336,19 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
         }
     }
 
+    /**
+     * Deletes every mail of [folder] for good ("Spam leeren", "Papierkorb leeren"): all are marked deleted and expunged. Mail that
+     * arrives meanwhile is not marked and stays. Returns how many were deleted.
+     */
+    @Synchronized
+    fun empty(folder: String): Int = withFolder(folder, Folder.READ_WRITE) { f ->
+        val messages = f.messages
+        if (messages.isEmpty()) return@withFolder 0
+        f.setFlags(messages, Flags(Flags.Flag.DELETED), true)
+        f.expunge()
+        messages.size
+    }
+
     /** Brings back what [moveMany] moved: each mail is found in [from] by its `Message-ID` and put into [to] again, untouched. Returns how many came back. */
     fun moveBack(from: String, to: String, messageIds: List<String>): Int {
         var back = 0

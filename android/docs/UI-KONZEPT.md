@@ -41,7 +41,7 @@ Eine Liste, drei Bereiche, jede Zeile mit Kennzeichen (Farbe am linken Rand **un
 - **Löschen** ist eine zuschaltbare Entscheidung (Einstellungen → Entscheidungen). Eingeschaltet erscheint ein
   Papierkorb-Symbol; das erste Tippen färbt es um und fragt „Sicher?“ (drei Sekunden), erst das zweite löscht.
   Ausgeschaltet steht Löschen nur im Menü „Mehr“ der geöffneten Mail (A36). Auch hier „Rückgängig“.
-- Wischen in Listen: rechts = erledigt, links = merken (A43); unter Nebenbei ist links Löschen, wenn Löschen angeboten wird (A13).
+- Wischen in Listen: rechts = erledigt, links = merken (A43); unter Nebenbei ist links Löschen, wenn Löschen angeboten wird (A13). Im Eingang unter Postfächer gilt dasselbe (A46). Archiv, eigene Ordner, Spam: rechts in den Eingang, links Löschen; Papierkorb: rechts Wiederherstellen; Entwürfe: links Löschen; Spam und Papierkorb lassen sich leeren (A47). Die Einstellung zum Löschen gilt nur für den Eingang; in Ordnern darf jeder löschen (A48).
 - Einstellung „Im Fokus zeigt“: nur Neues, Aufgaben, Wartendes (Standard) oder zusätzlich der Rest des Eingangs.
 - Der Zustand ist ein **Ordner oder Flag auf dem Server** (Grundsatz in `CLAUDE.md`): Aufgabe = Aufgaben-Ordner,
   Vormerkung = Ordner „Wartet“ (A15).

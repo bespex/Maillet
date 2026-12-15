@@ -48,8 +48,8 @@
     <string name="disabled">Switched off</string>
     <string name="set_images">Load pictures from the net</string>
     <string name="set_images_hint">Off protects from tracking; each mail can still load them</string>
-    <string name="set_delete">Allow delete</string>
-    <string name="set_delete_hint">Moves to the bin</string>
+    <string name="set_delete">Allow delete in the inbox</string>
+    <string name="set_delete_hint">Also from “In view”, Kept and the inbox into the bin. Archive, spam, drafts and own folders can always be deleted from.</string>
     <string name="act_done">Done</string>
     <string name="act_file">File in a folder</string>
     <string name="act_delete">Delete</string>
@@ -227,8 +227,8 @@
     <string name="set_cat_actions">Actions</string>
     <string name="sum_images_on">Load pictures</string>
     <string name="sum_images_off">No pictures from the net</string>
-    <string name="sum_delete_on">Delete offered</string>
-    <string name="sum_delete_off">No delete</string>
+    <string name="sum_delete_on">Delete in the inbox</string>
+    <string name="sum_delete_off">No delete in the inbox</string>
     <string name="sum_wait">Wait %1$d s before sending</string>
     <string name="sum_wait_none">Send at once</string>
     <string name="sum_poll">Check every %1$d min</string>
@@ -237,4 +237,17 @@
     <string name="set_aside_hint">Newsletters and bulk mail announce themselves in a channel of their own, without sound or vibration.</string>
     <string name="ch_aside">Aside mail</string>
     <string name="version">Version %1$s</string>
+    <string name="act_to_inbox">To inbox</string>
+    <string name="act_not_spam">Not spam</string>
+    <string name="act_restore">Restore</string>
+    <string name="msg_restored">Back in the inbox</string>
+    <string name="msg_restored_x">Back in the inbox: %1$s</string>
+    <string name="empty_spam">Empty spam</string>
+    <string name="empty_trash">Empty trash</string>
+    <string name="empty_cannot_undo">This cannot be undone.</string>
+    <string name="empty_now">Delete for good</string>
+    <plurals name="empty_confirm">
+        <item quantity="one">Delete this one mail for good?</item>
+        <item quantity="other">Delete all %1$s mails for good?</item>
+    </plurals>
 </resources>

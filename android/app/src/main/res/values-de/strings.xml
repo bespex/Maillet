@@ -48,8 +48,8 @@
     <string name="disabled">Deaktiviert</string>
     <string name="set_images">Bilder aus dem Netz laden</string>
     <string name="set_images_hint">Aus schützt vor Tracking; jede Mail kann sie trotzdem laden</string>
-    <string name="set_delete">Löschen erlauben</string>
-    <string name="set_delete_hint">Legt in den Papierkorb</string>
+    <string name="set_delete">Löschen im Eingang erlauben</string>
+    <string name="set_delete_hint">Auch aus „Im Blick“, Gemerkt und dem Eingang in den Papierkorb. Aus Archiv, Spam, Entwürfen und eigenen Ordnern lässt sich immer löschen.</string>
     <string name="act_done">Erledigt</string>
     <string name="act_file">In Ordner ablegen</string>
     <string name="act_delete">Löschen</string>
@@ -227,8 +227,8 @@
     <string name="set_cat_actions">Aktionen</string>
     <string name="sum_images_on">Bilder laden</string>
     <string name="sum_images_off">Keine Bilder aus dem Netz</string>
-    <string name="sum_delete_on">Löschen angeboten</string>
-    <string name="sum_delete_off">Kein Löschen</string>
+    <string name="sum_delete_on">Löschen im Eingang</string>
+    <string name="sum_delete_off">Kein Löschen im Eingang</string>
     <string name="sum_wait">%1$d s warten beim Senden</string>
     <string name="sum_wait_none">Senden sofort</string>
     <string name="sum_poll">Abfragen alle %1$d min</string>
@@ -237,4 +237,17 @@
     <string name="set_aside_hint">Newsletter und Massenmails melden sich in einem eigenen Kanal ohne Ton und Vibration.</string>
     <string name="ch_aside">Nebenbei-Mails</string>
     <string name="version">Version %1$s</string>
+    <string name="act_to_inbox">In den Eingang</string>
+    <string name="act_not_spam">Kein Spam</string>
+    <string name="act_restore">Wiederherstellen</string>
+    <string name="msg_restored">Zurück im Eingang</string>
+    <string name="msg_restored_x">Zurück im Eingang: %1$s</string>
+    <string name="empty_spam">Spam leeren</string>
+    <string name="empty_trash">Papierkorb leeren</string>
+    <string name="empty_cannot_undo">Das lässt sich nicht rückgängig machen.</string>
+    <string name="empty_now">Endgültig löschen</string>
+    <plurals name="empty_confirm">
+        <item quantity="one">Die eine Mail endgültig löschen?</item>
+        <item quantity="other">Alle %1$s Mails endgültig löschen?</item>
+    </plurals>
 </resources>

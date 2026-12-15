@@ -320,19 +320,84 @@ fun FolderScreen(model: MailModel, place: Place, onOpen: (Item) -> Unit, onBack:
         place.targets.forEach { (a, f) -> model.countFolders(a, listOf(f.name)) }
     }
     val total = boxes.count(place)?.total
+    var emptying by remember(place) { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    if (emptying) {
+        val n = total ?: mails?.size ?: 0
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { emptying = false },
+            title = { Text(pluralStringResource(R.plurals.empty_confirm, n, num(n))) },
+            text = { Text(stringResource(R.string.empty_cannot_undo)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton({
+                    emptying = false
+                    mails = emptyList()
+                    scope.launch {
+                        val (_, failed) = model.emptyPlace(place)
+                        if (failed != null) model.problem.value = failed
+                        val (list, err) = model.mailsOf(place)
+                        mails = list
+                        errors = err
+                    }
+                }) { Text(stringResource(R.string.empty_now), color = mq.danger) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton({ emptying = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
         val where = if (place.targets.size > 1) stringResource(R.string.all_accounts) else place.targets.first().first.label
         Header(placeName(ctx, place), listOfNotNull(where, total?.let { pluralStringResource(R.plurals.n_mails, it, num(it)) }).joinToString(" · "), onBack)
         errors.forEach { (id, msg) -> Notice("${place.targets.firstOrNull { it.first.id == id }?.first?.label ?: id}: $msg") }
         val list = mails
         if (list == null) { Text(stringResource(R.string.loading), color = mq.muted); return@Column }
+        if ((place.role == FolderRole.JUNK || place.role == FolderRole.TRASH) && list.isNotEmpty()) {
+            SecondaryButton(stringResource(if (place.role == FolderRole.JUNK) R.string.empty_spam else R.string.empty_trash), { emptying = true }, Modifier.fillMaxWidth().padding(bottom = 18.dp))
+        }
         if (list.isEmpty() && errors.isEmpty()) Text(pluralStringResource(R.plurals.n_mails, 0, num(0)), color = mq.muted, fontSize = 17.sp, modifier = Modifier.padding(top = 24.dp))
         list.groupBy { dayGroup(it.mail.date) }.entries.forEachIndexed { i, (day, part) ->
             Label(stringResource(day), top = if (i == 0) 0.dp else 24.dp, extra = if (i == 0) ({ DensitySwitch(model) }) else null)
-            MailList(model, part, onOpen, byDay = true)
+            val drop: (String) -> Unit = { gone -> mails = mails?.filter { m -> m.key != gone } }
+            when (place.role) {
+                FolderRole.INBOX -> MailList(model, part, onOpen, byDay = true) { inboxSwipes(model, it, drop) }
+                FolderRole.SENT -> MailList(model, part, onOpen, byDay = true)
+                FolderRole.DRAFTS -> MailList(model, part, onOpen, byDay = true) { draftSwipes(model, it, drop) }
+                else -> MailList(model, part, onOpen, byDay = true) { folderSwipes(model, place.role, it, drop) }
+            }
         }
         if (total != null && total > list.size && list.size >= 100) Text(
             stringResource(R.string.newest_of, num(list.size), num(total)), color = mq.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
         )
     }
 }
+
+/**
+ * A mail in the inbox under "Postfächer" swipes as in "Im Blick" (A43, A45): right is done; left keeps it, or deletes a mail
+ * under "Nebenbei" when delete is offered. A mail that leaves the inbox leaves the list at once; a kept one has no left swipe.
+ */
+@Composable
+private fun inboxSwipes(model: MailModel, item: Item, drop: (String) -> Unit): Swipes {
+    fun SwipeAction.leaving() = SwipeAction(label, symbol, ground, ink) { drop(item.key); run() }
+    val left = when {
+        item.mail.flagged || item.kind == Kind.KEPT -> null
+        item.mail.bulk && model.prefs.deleteOffered -> trashAction(model, item).leaving()
+        else -> keepAction(model, item)
+    }
+    return Swipes(doneAction(model, item).leaving(), left)
+}
+
+/**
+ * A mail in another folder (A47): right brings it back into the inbox ("Kein Spam" from spam, "Wiederherstellen" from the
+ * trash); left deletes it, always (A48). In the trash there is no left swipe: deleting for good is the button.
+ */
+@Composable
+private fun folderSwipes(model: MailModel, role: FolderRole?, item: Item, drop: (String) -> Unit): Swipes {
+    fun SwipeAction.leaving() = SwipeAction(label, symbol, ground, ink) { drop(item.key); run() }
+    val back = when (role) { FolderRole.JUNK -> R.string.act_not_spam; FolderRole.TRASH -> R.string.act_restore; else -> R.string.act_to_inbox }
+    val left = if (role != FolderRole.TRASH) trashAction(model, item).leaving() else null
+    return Swipes(restoreAction(model, item, back).leaving(), left)
+}
+
+/** A draft: only left, to delete it, always (A48); there is nowhere else for it to go (A47). */
+@Composable
+private fun draftSwipes(model: MailModel, item: Item, drop: (String) -> Unit): Swipes =
+    Swipes(left = trashAction(model, item).let { a -> SwipeAction(a.label, a.symbol, a.ground, a.ink) { drop(item.key); a.run() } })
