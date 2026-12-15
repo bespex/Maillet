@@ -2,7 +2,7 @@
 
 Ziel: Auf dem Handy neue Mails entscheiden, Aufgaben und Nachverfolgung im Blick haben, durch Postfächer springen und antworten oder schreiben, alles über IMAP und SMTP direkt zum Mail-Dienst (Vorgabe `docs/KONZEPT.md`, Zielbild `docs/click-dummy/`).
 
-Stand: 2026-12-13
+Stand: 2026-12-15
 
 Details der Aufgaben in `TODO.md`, Entscheidungen (A…) in `docs/ENTSCHEIDUNGEN.md`. Die Etappen sind vom Nutzer bestätigt (A9); die Aufgaben je Etappe werden angelegt, wenn die Etappe beginnt.
 
@@ -65,16 +65,87 @@ Prüfung: Abnahme durch den Nutzer im Alltag.
 
 ## E8: Review gegen die Ziele
 
-Status: in Arbeit
+Status: erledigt
 
-Ziel: „Im Blick“ ist ehrlich, Wartendes altert sichtbar, der leere Eingang belohnt; gleich wie am Desktop (`../Maillet/docs/Review.md`).
+Ergebnis: „Im Blick“ zeigt jede unentschiedene Mail, Nebenbei lässt sich gesammelt erledigen, Warten und Gemerktes altern sichtbar, der leere Eingang belohnt; Wörter und Meldungen gleich wie am Desktop.
 
-Voraussetzung: Maillet Desktop P10 bis P12, je Aufgabe die entsprechende Etappe
+## E9: Schreiben vollständig
 
-- [x] T28 „Im Blick“ zeigt jede unentschiedene Mail, Altbestand einmal aufräumen
-- [x] T29 „Nebenbei“ mit „Alles erledigen“, Wortlaut der Meldungen
-- [x] T30 Warten und Gemerktes mit Alter, Nachhaken
-- [x] T31 Leerer Eingang als großer Moment, „Heute entschieden“
-- [x] T32 Gemeinsamer leerer Abschluss und Desktop-Leser angleichen
+Status: offen
 
-Prüfung: Dieselben Konten zeigen an Handy und Desktop dieselben Mails in „Im Blick“; Wörter und Meldungen sind gleich.
+Ziel: Antworten, Weiterleiten und Teilen gehen wie gewohnt, auf Handy und Desktop gleich (Zielbild `docs/zielbild-roadmap.html`, A54). Dazu die gemeinsamen Einstellungen auf dem Server, auf die die späteren Etappen bauen (A53).
+
+Voraussetzung: keine
+
+- [ ] T37 Gemeinsame Einstellungen im Ordner „Maillet“ auf dem Server
+- [ ] T38 Allen antworten
+- [ ] T39 Signatur je Konto
+- [ ] T40 Bcc
+- [ ] T41 Anhänge beim Weiterleiten mitnehmen
+- [ ] T42 Mehrere Absenderadressen je Konto (Aliase)
+- [ ] T43 `mailto:`-Links und „Teilen an Maillet“
+- [ ] T44 Kästchen beim Schreiben umbenennen
+
+Prüfung: Auf dem Emulator, dann gegen den Testserver: Eine Antwort an alle mit Bcc, Signatur und Alias kommt richtig an; eine geteilte PDF und ein `mailto:`-Link öffnen eine neue Mail; eine am Handy geänderte Signatur steht danach auch am Desktop.
+
+## E10: Lesen und Ordnen
+
+Status: offen
+
+Ziel: Mehrere Mails auf einmal entscheiden, schneller ablegen und Einladungen direkt beantworten.
+
+Voraussetzung: E9 (T37, für die Kategorien)
+
+- [ ] T45 Als ungelesen markieren
+- [ ] T46 Mehrere Mails auswählen und gemeinsam entscheiden
+- [ ] T13 Ablegen mit den Kategorien des Desktops und den zuletzt benutzten Ordnern
+- [ ] T47 Einladungen beantworten, mit Kalender
+
+Prüfung: Fünf Mails gemeinsam erledigen und rückgängig machen; eine Einladung zusagen, die Antwort kommt beim Absender an und der Termin steht im Kalender; eine Kategorie vom Desktop erscheint im Ablegen-Blatt.
+
+## E11: Nebenbei und Einteilung
+
+Status: offen
+
+Ziel: Die Einteilung erklärt sich, lässt sich korrigieren und gilt auf beiden Geräten gleich; Werbung wird man mit einem Tipp los.
+
+Voraussetzung: E9 (T37)
+
+- [ ] T48 Einteilung erklären und korrigieren
+- [ ] T49 Abbestellen
+- [ ] T50 Spam melden und Absender sperren
+
+Prüfung: Eine Korrektur am Handy gilt nach dem nächsten Abruf am Desktop; ein Newsletter ist nach „Abbestellen“ abgemeldet und erledigt; die nächste Mail eines gesperrten Absenders liegt im Spam.
+
+## E12: Postausgang
+
+Status: offen
+
+Ziel: Ohne Netz geht keine Mail verloren.
+
+Voraussetzung: E9 (Aliase und Signatur gehören in den Postausgang)
+
+- [ ] T14 Senden ohne Netz, mit Postausgang
+- [ ] T24 Postausgang-Streifen in „Postfächer“
+
+Prüfung: Im Flugmodus gesendet, geht die Mail nach der Rückkehr des Netzes hinaus und steht bis dahin im Postausgang.
+
+## E13: Ruhe und Rhythmus
+
+Status: offen
+
+Ziel: Maillet stört seltener, ohne dass Wichtiges untergeht, und zeigt ehrlich, wie es um den Eingang steht.
+
+Voraussetzung: E9 (T37, Postzeiten gelten auf beiden Geräten)
+
+- [ ] T3 Meldung neuer Mails: Ruhezeiten, Neustart des Dienstes nach dem Einschalten des Handys
+- [ ] T51 Postzeiten
+- [ ] T52 Wochenblick am leeren Eingang
+- [ ] T34 Weitere Sprüche für den leeren Eingang
+
+Prüfung: Ein Tag mit drei Postzeiten: Zwischendurch erscheinen nur Mails von Favoriten, Codes und erwartete Antworten; der leere Eingang zeigt die Zahlen der Woche.
+
+## Später
+
+- Formatierter Text beim Schreiben, nur wenn die schlichte Mail im Alltag nicht reicht.
+
