@@ -1,7 +1,7 @@
 # Konzept: Maillet auf Android
 
 Stand: 2026-12-12. Entscheidungen in `ENTSCHEIDUNGEN.md`, Offenes in `../TODO.md`. Vorlage ist der Desktop
-(`../../Maillet`), Werkzeugkette und Arbeitsweise kommen von `../../Tasqlet-Android`.
+(`../../Maillet-Desktop`), Werkzeugkette und Arbeitsweise kommen von `../../../Tasqlet/Tasqlet-Android`.
 
 ## 1. Ziel
 
@@ -14,7 +14,7 @@ Oberfläche und ein sparsamer Umgang mit dem Akku (A5).
 
 | Auf dem Handy | Anmerkung |
 |---|---|
-| Eingang mit Entscheidungszwang | Kern. Aktionen wie am Desktop (`../../Maillet/docs/Aktionen.md`): erledigt (archivieren), Aufgabe, ablegen, anpinnen, Rauschen, löschen |
+| Eingang mit Entscheidungszwang | Kern. Aktionen wie am Desktop (`../../Maillet-Desktop/docs/Aktionen.md`): erledigt (archivieren), Aufgabe, ablegen, anpinnen, Rauschen, löschen |
 | Benachrichtigung bei neuer Mail | mit Aktionsknöpfen (erledigt, Aufgabe), damit die Entscheidung schon dort fallen kann |
 | Mail lesen | bereinigtes HTML, Anhänge ansehen und speichern. Bilder aus dem Netz lädt die App nur, wenn es in den Einstellungen erlaubt ist (Standard: aus; erlauben pauschal oder je Absender) |
 | Neu schreiben, antworten, weiterleiten | Versand über SMTP, Kopie in „Gesendet“ |

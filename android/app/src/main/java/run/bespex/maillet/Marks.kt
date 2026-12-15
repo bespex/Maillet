@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 // The shared look of the bespex apps (A42): the symbols of the shared concept, drawn from the
-// same 24-unit paths as `../kit/docs/bedienkonzept/index.html`, and the logo that opens the search.
+// same 24-unit paths as `../../../kit/docs/bedienkonzept/index.html`, and the logo that opens the search.
 
 private val parsed = HashMap<String, Path>()
 

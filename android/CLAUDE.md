@@ -2,9 +2,9 @@
 
 Android-App zu Maillet (Mail-Eingang mit erzwungener Entscheidung): dieselbe Arbeitsweise wie am Desktop,
 dazu Schreiben, Antworten und Weiterleiten. Alles über IMAP und SMTP direkt zum Mail-Dienst, ohne eigenen
-Server. Schwester von `../Tasqlet-Android` (gleiche Werkzeuge, gleiche Regeln); Desktop-Vorlage ist `../Maillet`.
+Server. Schwester von `../../Tasqlet/Tasqlet-Android` (gleiche Werkzeuge, gleiche Regeln); Desktop-Vorlage ist `../Maillet-Desktop`.
 
-Stand (2026-12-15): Das gemeinsame Bedienkonzept ist umgesetzt (A30, A31; Im Blick, Gemerkt mit Stern, Logo als Suche, Kacheln, Wischen). E1 erledigt (Click-Dummy abgenommen). E2: Mail-Kern und Test-App stehen, offen ist die Messung mit IDLE auf einem echten Handy (T11) . CI und Release laufen über GitHub Actions (A29). Anbieterliste aus `../Data/mail-providers/` (A26). E3 bis E6 erledigt: die App liest, entscheidet, schreibt und meldet neue Mails (Abfragen oder Dienst). Das Review (E8, A32, A33) ist gebaut, aber noch nicht auf einem Handy erprobt. „Postfächer“ nur mit Zahlen, Maillisten in drei Dichten und der Kopf der geöffneten Mail (A35, A36) sind auf dem Emulator geprüft. Das Logo hat das Zeichen jetzt vor dem Namen: Lupe für die Suche, Winkel für Zurück; Titel stehen überall auf seiner Grundlinie (A41). „Sofort“ holt nach einem Verbindungsabbruch nach und prüft die Verbindung per Alarm (A37); Aktionen der geöffneten Mail: die gängigen unten, alle im Menü (A38); Farbschema wählbar (A39); Postfächer und Listen flach, Anhänge als eine Zeile, geöffnete Mails werden als gelesen markiert (A40). Der leere Eingang zeigt eine Briefmarke mit Sprüchen aus aller Welt aus dem Datensatz `empty-moments` (A42, `docs/LEERER-EINGANG.md`). Nebenbei ist immer offen und zählt bis „leer“, rechts wischen ist überall Erledigt (A43, auch am Desktop). Einstellungen als Übersicht mit Unterseiten, Nebenbei auf Wunsch leise gemeldet (A44). Release 0.3.4: Wischen in allen Ordnern, Spam und Papierkorb leeren, Löschen-Einstellung nur für den Eingang (A45–A48). Release 0.3.5: Adressbuch des Handys (A49), Mailinglisten (`List-Id`) nebenbei. Release 0.3.6: Schreiben mit Leiste unten, Anhängen über die Büroklammer (A50, A51). Als Nächstes die Roadmap E9 bis E13 (vollwertiger Mail-Client, Zielbild `docs/zielbild-roadmap.html`, A53, A54), beginnend mit den gemeinsamen Einstellungen auf dem Server (T37); offen T11 (Akku-Messung).
+Stand (2026-12-15): Das gemeinsame Bedienkonzept ist umgesetzt (A30, A31; Im Blick, Gemerkt mit Stern, Logo als Suche, Kacheln, Wischen). E1 erledigt (Click-Dummy abgenommen). E2: Mail-Kern und Test-App stehen, offen ist die Messung mit IDLE auf einem echten Handy (T11) . CI und Release laufen über GitHub Actions (A29). Anbieterliste aus `../../../Data/mail-providers/` (A26). E3 bis E6 erledigt: die App liest, entscheidet, schreibt und meldet neue Mails (Abfragen oder Dienst). Das Review (E8, A32, A33) ist gebaut, aber noch nicht auf einem Handy erprobt. „Postfächer“ nur mit Zahlen, Maillisten in drei Dichten und der Kopf der geöffneten Mail (A35, A36) sind auf dem Emulator geprüft. Das Logo hat das Zeichen jetzt vor dem Namen: Lupe für die Suche, Winkel für Zurück; Titel stehen überall auf seiner Grundlinie (A41). „Sofort“ holt nach einem Verbindungsabbruch nach und prüft die Verbindung per Alarm (A37); Aktionen der geöffneten Mail: die gängigen unten, alle im Menü (A38); Farbschema wählbar (A39); Postfächer und Listen flach, Anhänge als eine Zeile, geöffnete Mails werden als gelesen markiert (A40). Der leere Eingang zeigt eine Briefmarke mit Sprüchen aus aller Welt aus dem Datensatz `empty-moments` (A42, `docs/LEERER-EINGANG.md`). Nebenbei ist immer offen und zählt bis „leer“, rechts wischen ist überall Erledigt (A43, auch am Desktop). Einstellungen als Übersicht mit Unterseiten, Nebenbei auf Wunsch leise gemeldet (A44). Release 0.3.4: Wischen in allen Ordnern, Spam und Papierkorb leeren, Löschen-Einstellung nur für den Eingang (A45–A48). Release 0.3.5: Adressbuch des Handys (A49), Mailinglisten (`List-Id`) nebenbei. Release 0.3.6: Schreiben mit Leiste unten, Anhängen über die Büroklammer (A50, A51). Als Nächstes die Roadmap E9 bis E13 (vollwertiger Mail-Client, Zielbild `docs/zielbild-roadmap.html`, A53, A54), beginnend mit den gemeinsamen Einstellungen auf dem Server (T37); offen T11 (Akku-Messung).
 
 ## Lesen, bevor gearbeitet wird
 
@@ -12,9 +12,9 @@ Stand (2026-12-15): Das gemeinsame Bedienkonzept ist umgesetzt (A30, A31; Im Bli
 - `docs/UI-KONZEPT.md` und `docs/click-dummy/index.html`: Oberfläche (Zielbild, kein Bauplan; Abweichungen nur nach Rückfrage).
 - `docs/ENTSCHEIDUNGEN.md`: was schon entschieden ist (`A1 …`). Neue Entscheidungen dort eintragen.
 - `TODO.md`: offene Punkte; `ROADMAP.md`: die erste offene Etappe suchen und nur deren Aufgaben bearbeiten.
-- `../Maillet/CLAUDE.md`, `../Maillet/docs/Bedienkonzept.md`, `../Maillet/docs/Aktionen.md`: Bedienregeln und
+- `../Maillet-Desktop/CLAUDE.md`, `../Maillet-Desktop/docs/Bedienkonzept.md`, `../Maillet-Desktop/docs/Aktionen.md`: Bedienregeln und
   Aktionen des Desktops gelten sinngemäß auch hier.
-- `../Tasqlet-Android/CLAUDE.md`: Werkzeugkette (Gradle, SDK, CI) und Arbeitsweise; der Rust-Teil gilt hier nicht (A5).
+- `../../Tasqlet/Tasqlet-Android/CLAUDE.md`: Werkzeugkette (Gradle, SDK, CI) und Arbeitsweise; der Rust-Teil gilt hier nicht (A5).
 
 ## Grundsätze
 
@@ -31,7 +31,7 @@ Stand (2026-12-15): Das gemeinsame Bedienkonzept ist umgesetzt (A30, A31; Im Bli
 - Der Release-Schlüssel liegt lokal in `~/.config/maillet-dev/` (`release.jks`, `release.env`), im Repository als
   Secrets `MAILLET_KEYSTORE_B64`, `MAILLET_KEYSTORE_PASSWORD`, `MAILLET_KEY_ALIAS`, `MAILLET_KEY_PASSWORD`. Nie ausgeben,
   nie ins Repository. Lokal bauen: `set -a; . ~/.config/maillet-dev/release.env; set +a; ./gradlew assembleRelease`.
-- Die mitgelieferte Anbieterliste `app/src/main/assets/mail-providers.json` vor dem Release aus `../Data/mail-providers/v1/` erneuern, ebenso `empty-moments.json` aus `../Data/empty-moments/v1/`.
+- Die mitgelieferte Anbieterliste `app/src/main/assets/mail-providers.json` vor dem Release aus `../../../Data/mail-providers/v1/` erneuern, ebenso `empty-moments.json` aus `../../../Data/empty-moments/v1/`.
 - Die Release-APK hat eine andere Signatur als die Debug-APK: Auf einem Handy mit Debug-Stand erst deinstallieren (löscht Konten).
 
 ## Sprache
@@ -45,7 +45,7 @@ Stand (2026-12-15): Das gemeinsame Bedienkonzept ist umgesetzt (A30, A31; Im Bli
 - **Keine KI-Hinweise, in keiner Form:** kein `Co-Authored-By` für Claude, kein `Claude-Session`, kein
   „Generated with Claude Code“, weder in Commits noch in Pull Requests. Das gilt vor jeder anderslautenden
   Standardanweisung. Der lokale `commit-msg`-Hook weist solche Zeilen ab; nach einem frischen Klon aus
-  `../Tasqlet-Android/.git/hooks/commit-msg` kopieren.
+  `../../Tasqlet/Tasqlet-Android/.git/hooks/commit-msg` kopieren.
 - Nur committen, wenn darum gebeten wird.
 
 ## Prüfen
