@@ -64,9 +64,11 @@ pub struct Draft {
     pub body: String,
     pub in_reply_to: Option<String>,
     pub references: Vec<String>,
-    /// It holds more than Maillet can write (attachments, formatting, Bcc): writing on must not
-    /// replace it.
+    /// It holds more than Maillet can write (formatting, Bcc): writing on must not replace it.
     pub richer: bool,
+    /// Its files, for the compose store; the window gets them as `attachments` from the command.
+    #[serde(skip)]
+    pub files: Vec<super::send::Enclosure>,
 }
 
 pub fn parse_draft(raw: &[u8]) -> Draft {
@@ -79,7 +81,8 @@ pub fn parse_draft(raw: &[u8]) -> Draft {
         body: parse_body(raw).text.replace("\r\n", "\n"),
         in_reply_to: m.and_then(|m| ids(m.in_reply_to()).into_iter().next()),
         references: m.map(|m| ids(m.references())).unwrap_or_default(),
-        richer: m.is_some_and(|m| m.attachment_count() > 0 || m.bcc().is_some() || m.parts.iter().any(|p| p.is_text_html())),
+        richer: m.is_some_and(|m| m.bcc().is_some() || m.parts.iter().any(|p| p.is_text_html())),
+        files: enclosures(raw),
     }
 }
 
@@ -242,6 +245,12 @@ fn mime_type(part: &MessagePart) -> String {
 }
 
 /// Name and decoded content of the attachment at `index` (as listed by [`parse_content`]).
+/// Every listed attachment of a raw mail with name, type and content: a draft keeps them, a forward takes them along.
+pub fn enclosures(raw: &[u8]) -> Vec<super::send::Enclosure> {
+    let Some(msg) = MessageParser::default().parse(raw) else { return vec![] };
+    listed_attachments(&msg).map(|p| super::send::Enclosure { name: attachment_name(p), mime: mime_type(p), data: p.contents().to_vec() }).collect()
+}
+
 pub fn attachment(raw: &[u8], index: usize) -> Option<(String, Vec<u8>)> {
     let msg = MessageParser::default().parse(raw)?;
     let part = listed_attachments(&msg).nth(index)?;

@@ -54,6 +54,11 @@ impl AttachmentCache {
         cache.iter().find(|(k, _)| k == key).map(|(_, raw)| parse::parse_body(raw))
     }
 
+    /// The whole raw mail, for taking its attachments into a forward.
+    pub fn raw(&self, key: &str) -> Option<Vec<u8>> {
+        self.0.lock().unwrap().iter().find(|(k, _)| k == key).map(|(_, raw)| raw.clone())
+    }
+
     fn get(&self, key: &str, index: usize) -> Result<(String, Vec<u8>), String> {
         let cache = self.0.lock().unwrap();
         let (_, raw) = cache.iter().find(|(k, _)| k == key).ok_or_else(|| crate::base::i18n::t("att.expired", &[]))?;

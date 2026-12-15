@@ -619,8 +619,8 @@
  "compose.not_saved": "Entwurf nicht gesichert: {e}",
  "compose.no_recipient": "Trage mindestens einen Empfänger ein.",
  "compose.bad_address": "„{a}“ ist keine gültige Adresse.",
- "compose.no_attachments": "Die Anhänge der Mail werden nicht mitgeschickt.",
- "compose.richer": "Der ursprüngliche Entwurf enthält Anhänge, Formatierung oder Bcc. Er bleibt liegen; hier steht nur sein Text.",
+ "compose.no_attachments": "Die Anhänge der Mail ließen sich nicht übernehmen; sie werden nicht mitgeschickt.",
+ "compose.richer": "Der ursprüngliche Entwurf enthält Formatierung oder Bcc. Er bleibt liegen; hier steht nur sein Text mit den Anhängen.",
  "send.waiting": "Wird in {n} s gesendet",
  "send.sent": "Gesendet",
  "send.sent_done": "Gesendet und erledigt",
@@ -672,5 +672,11 @@
  "set.notifications.aside": "Auch Nebenbei-Mails melden, leise",
  "tip.aside": "Maillet – nur noch Nebenbei-Mails ({n})",
  "home.only_aside": "Nur noch Nebenbei-Mails",
- "inbox.folder_note_delete": "Hier lässt sich lesen und löschen; die übrigen Aktionen gelten im Eingang."
+ "inbox.folder_note_delete": "Hier lässt sich lesen und löschen; die übrigen Aktionen gelten im Eingang.",
+ "compose.attach": "Anhang hinzufügen",
+ "compose.drop_here": "Dateien hier ablegen, um sie anzuhängen",
+ "compose.remove_file": "Aus der Mail nehmen",
+ "compose.files_too_big": "Zu groß: Höchstens {n} MB lassen sich an eine Mail hängen.",
+ "compose.file_gone": "Ein Anhang ist nicht mehr im Speicher – bitte erneut hinzufügen.",
+ "compose.no_folders": "Ordner lassen sich nicht anhängen, nur Dateien."
 }

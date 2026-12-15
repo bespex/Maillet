@@ -619,8 +619,8 @@
  "compose.not_saved": "Draft not saved: {e}",
  "compose.no_recipient": "Enter at least one recipient.",
  "compose.bad_address": "“{a}” is not a valid address.",
- "compose.no_attachments": "The attachments of the mail are not sent along.",
- "compose.richer": "The original draft has attachments, formatting or Bcc. It stays; only its text is here.",
+ "compose.no_attachments": "The attachments of the mail could not be taken along; they are not sent.",
+ "compose.richer": "The original draft has formatting or Bcc. It stays; here is only its text with the attachments.",
  "send.waiting": "Leaves in {n} s",
  "send.sent": "Sent",
  "send.sent_done": "Sent and done",
@@ -672,5 +672,11 @@
  "set.notifications.aside": "Announce aside mail too, quietly",
  "tip.aside": "Maillet – only aside mail left ({n})",
  "home.only_aside": "Only aside mail left",
- "inbox.folder_note_delete": "Read and delete here; the other actions work on mails in the inbox."
+ "inbox.folder_note_delete": "Read and delete here; the other actions work on mails in the inbox.",
+ "compose.attach": "Add attachment",
+ "compose.drop_here": "Drop files here to attach them",
+ "compose.remove_file": "Take out of the mail",
+ "compose.files_too_big": "Too large: at most {n} MB can be sent along in one mail.",
+ "compose.file_gone": "An attachment is no longer in memory – please add it again.",
+ "compose.no_folders": "Folders cannot be attached, only files."
 }

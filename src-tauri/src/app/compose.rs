@@ -9,7 +9,9 @@ use crate::base::i18n::t;
 use crate::base::notify;
 use crate::mail::model::MailSummary;
 use crate::mail::parse::{self, Draft};
-use crate::mail::send::{self, Outgoing, SendState};
+use crate::mail::send::{self, Enclosure, Outgoing, SendState};
+use std::collections::HashMap;
+use tauri_plugin_dialog::DialogExt;
 
 /// Drafts and waiting mails listed per account.
 const LIMIT: usize = 100;
@@ -35,8 +37,9 @@ pub struct Queued {
 /// which hears the rest as `send-state` events. `done` is the id of the inbox mail this answers: it is
 /// archived once the mail has left.
 #[tauri::command]
-pub async fn send_mail(app: AppHandle, state: State<'_, AppState>, account_id: String, mail: Outgoing, job: String, done: Option<String>) -> Result<Queued, String> {
+pub async fn send_mail(app: AppHandle, state: State<'_, AppState>, files: State<'_, ComposeFiles>, account_id: String, mut mail: Outgoing, job: String, done: Option<String>) -> Result<Queued, String> {
     let account = sending_account(&state, &account_id).await?;
+    files.fill(&mut mail)?;
     let wait = state.config.lock().await.send_wait.unwrap_or(config::SEND_WAIT).min(config::MAX_SEND_WAIT);
     let (commands, outbox) = (state.commands.clone(), state.outbox.clone());
     let prepared = outbox.prepare(&commands, &account, &mail, &job).await.map_err(err)?;
@@ -104,19 +107,114 @@ pub fn start_answer(subject: String, who: String, date: String, text: String, fo
 
 /// Saves an unfinished mail in Drafts (in place of `mail.draft`). Returns its Message-ID.
 #[tauri::command]
-pub async fn save_draft(app: AppHandle, state: State<'_, AppState>, account_id: String, mail: Outgoing) -> Result<String, String> {
+pub async fn save_draft(app: AppHandle, state: State<'_, AppState>, files: State<'_, ComposeFiles>, account_id: String, mut mail: Outgoing) -> Result<String, String> {
     let account = sending_account(&state, &account_id).await?;
+    files.fill(&mut mail)?;
     let id = send::save_draft(&state.commands, &account, &mail).await.map_err(err)?;
     let _ = app.emit("outgoing-changed", ());
     Ok(id)
 }
 
+/// A draft to write on, with its files put into the compose store.
+#[derive(serde::Serialize)]
+pub struct DraftView {
+    #[serde(flatten)]
+    draft: Draft,
+    attachments: Vec<FileInfo>,
+}
+
 #[tauri::command]
-pub async fn read_draft(state: State<'_, AppState>, account_id: String, message_id: String) -> Result<Draft, String> {
+pub async fn read_draft(state: State<'_, AppState>, files: State<'_, ComposeFiles>, account_id: String, message_id: String) -> Result<DraftView, String> {
     let account = account_by_id(&state, &account_id).await?;
     let folder = state.commands.role_folder(&account, "drafts").await.map_err(err)?;
     let content = state.commands.content_by_message_id(&account, vec![folder], &message_id).await.map_err(err)?;
-    Ok(parse::parse_draft(&content.raw))
+    let mut draft = parse::parse_draft(&content.raw);
+    let attachments = std::mem::take(&mut draft.files).into_iter().map(|f| files.put(f)).collect();
+    Ok(DraftView { draft, attachments })
+}
+
+/// The files of the mails being written, by id, until the window lets go of them (A51 of the Android app). Only in
+/// memory: a draft on the server holds them for good.
+#[derive(Default)]
+pub struct ComposeFiles(std::sync::Mutex<HashMap<String, Enclosure>>);
+
+/// What the window knows of a file sent along.
+#[derive(serde::Serialize)]
+pub struct FileInfo {
+    id: String,
+    name: String,
+    size: usize,
+}
+
+impl ComposeFiles {
+    fn put(&self, f: Enclosure) -> FileInfo {
+        let id = uuid::Uuid::new_v4().to_string();
+        let info = FileInfo { id: id.clone(), name: f.name.clone(), size: f.data.len() };
+        self.0.lock().unwrap().insert(id, f);
+        info
+    }
+
+    /// Puts the content of the files named in `mail.attachments` into `mail.files`.
+    fn fill(&self, mail: &mut Outgoing) -> Result<(), String> {
+        let store = self.0.lock().unwrap();
+        mail.files = mail.attachments.iter().map(|id| store.get(id).cloned().ok_or_else(|| t("compose.file_gone", &[]))).collect::<Result<_, _>>()?;
+        if mail.files.iter().map(|f| f.data.len()).sum::<usize>() > send::MAX_ATTACHMENTS {
+            return Err(t("compose.files_too_big", &[("n", &(send::MAX_ATTACHMENTS / 1024 / 1024).to_string())]));
+        }
+        Ok(())
+    }
+}
+
+/// Reads files from disk into the store (dropped from the file manager, or picked).
+fn read_files(files: &ComposeFiles, paths: Vec<std::path::PathBuf>) -> Result<Vec<FileInfo>, String> {
+    let mut out = vec![];
+    for p in paths {
+        if p.is_dir() {
+            return Err(t("compose.no_folders", &[]));
+        }
+        let size = std::fs::metadata(&p).map_err(|e| format!("{}: {e}", p.display()))?.len() as usize;
+        if size > send::MAX_ATTACHMENTS {
+            return Err(t("compose.files_too_big", &[("n", &(send::MAX_ATTACHMENTS / 1024 / 1024).to_string())]));
+        }
+        let data = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+        let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into());
+        out.push(files.put(Enclosure { mime: send::mime_for(&name).to_string(), name, data }));
+    }
+    Ok(out)
+}
+
+/// Files dropped on the window, by their paths.
+#[tauri::command]
+pub async fn add_attachments(app: AppHandle, paths: Vec<String>) -> Result<Vec<FileInfo>, String> {
+    async_runtime::spawn_blocking(move || read_files(&app.state::<ComposeFiles>(), paths.into_iter().map(Into::into).collect())).await.map_err(|e| e.to_string())?
+}
+
+/// The file dialog, several files at once. Nothing picked: an empty list.
+#[tauri::command]
+pub async fn pick_attachments(app: AppHandle) -> Result<Vec<FileInfo>, String> {
+    async_runtime::spawn_blocking(move || {
+        let picked = app.dialog().file().set_title(t("compose.attach", &[])).blocking_pick_files().unwrap_or_default();
+        let paths = picked.into_iter().filter_map(|f| f.into_path().ok()).collect();
+        read_files(&app.state::<ComposeFiles>(), paths)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// The attachments of the mail open in the reader, for a forward.
+#[tauri::command]
+pub fn forward_attachments(files: State<'_, ComposeFiles>, cache: State<'_, super::attachments::AttachmentCache>, key: String) -> Result<Vec<FileInfo>, String> {
+    let raw = cache.raw(&key).ok_or_else(|| t("att.expired", &[]))?;
+    Ok(parse::enclosures(&raw).into_iter().map(|f| files.put(f)).collect())
+}
+
+/// The window is done with these files (sent, discarded, removed from the mail).
+#[tauri::command]
+pub fn forget_attachments(files: State<'_, ComposeFiles>, ids: Vec<String>) {
+    let mut store = files.0.lock().unwrap();
+    for id in ids {
+        store.remove(&id);
+    }
 }
 
 #[tauri::command]
@@ -172,6 +270,44 @@ pub async fn list_outgoing(state: State<'_, AppState>) -> Result<Vec<Outgoings>,
         read.await.inspect_err(|e| tracing::warn!("[{}] drafts and sent mails: {e:#}", a.label)).ok()
     });
     Ok(futures_util::future::join_all(all).await.into_iter().flatten().collect())
+}
+
+/// An address one has written to, and how often: suggestions when writing, without an address book (A52).
+#[derive(serde::Serialize)]
+pub struct Known {
+    address: String,
+    count: u32,
+}
+
+/// The recipients of the last mails in "Sent" of every account that can send, most written to first. Read from the
+/// server each time it is asked, so nothing is kept on the computer.
+#[tauri::command]
+pub async fn known_addresses(state: State<'_, AppState>) -> Result<Vec<Known>, String> {
+    let accounts = config::accounts_with_passwords_in(&state.config).await.map_err(err)?;
+    let commands = &state.commands;
+    let own: Vec<String> = accounts.iter().filter_map(|a| a.sender_address().ok()).map(|a| a.to_lowercase()).collect();
+    let all = accounts.iter().filter(|a| !a.is_graph() && !a.server.is_empty() && !a.pass.is_empty()).map(|a| async move {
+        let read = async {
+            let [sent] = commands.find_roles(a, ["sent"]).await?;
+            match sent {
+                Some(f) => commands.folder_mails(a, &f, 300).await,
+                None => Ok(vec![]),
+            }
+        };
+        read.await.inspect_err(|e| tracing::warn!("[{}] addresses from sent mails: {e:#}", a.label)).unwrap_or_default()
+    });
+    let mut counts: HashMap<String, u32> = HashMap::new();
+    for m in futures_util::future::join_all(all).await.into_iter().flatten() {
+        for to in m.to {
+            let to = to.trim().to_lowercase();
+            if to.contains('@') && !own.contains(&to) {
+                *counts.entry(to).or_default() += 1;
+            }
+        }
+    }
+    let mut list: Vec<Known> = counts.into_iter().map(|(address, count)| Known { address, count }).collect();
+    list.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.address.cmp(&b.address)));
+    Ok(list)
 }
 
 /// "Expect an answer" (`on`) or not any more, for a mail in Sent.

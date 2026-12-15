@@ -260,6 +260,10 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .pk-in:focus{border-color:var(--sx-accent)}
 .pk-opt{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:var(--sx-radius-m);font-size:13px;cursor:pointer}
 .pk-opt:hover,.pk-opt.sel{background:var(--sx-accent-soft)}
+.sugg{max-width:420px;animation:none}
+.sugg .pk-opt{gap:8px;white-space:nowrap}
+.sugg .pk-opt b{font-weight:650}
+.sugg .pk-opt span{color:var(--sx-ink-2);overflow:hidden;text-overflow:ellipsis}
 .pk-opt kbd{min-width:16px;font:11px ui-monospace,monospace;color:var(--sx-ink-2);text-align:center}
 .pk-opt small{color:var(--sx-ink-2);font-size:11px}
 .pk-opt.new{color:var(--sx-accent-ink)}
@@ -313,6 +317,12 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .cp-line input{flex:1;min-width:0;font:inherit;font-size:13.5px;background:transparent;border:0;outline:0;color:var(--sx-ink);padding:8px 0}
 .cp-line.bad input{color:var(--sx-danger)}
 #cpBody{flex:1;min-height:0;resize:none;border:0;outline:0;background:transparent;color:var(--sx-ink);font:inherit;font-size:14px;line-height:1.55;padding:12px 16px}
+.cp-files{display:flex;flex-wrap:wrap;gap:6px;padding:8px 16px;border-bottom:1px solid var(--sx-line)}
+.cp-files:empty{display:none}
+.cp-files .att .att-name{cursor:default}
+.cp-files .att .att-name:hover{background:none}
+.cp-drop{position:absolute;inset:10px;border:2px dashed var(--sx-accent);border-radius:var(--sx-radius-l);background:color-mix(in srgb,var(--sx-surface) 88%,var(--sx-accent));display:flex;align-items:center;justify-content:center;gap:10px;font-weight:650;color:var(--sx-accent);z-index:2;pointer-events:none}
+.cp-drop[hidden]{display:none}
 .cp-note{padding:6px 16px;font-size:12px;color:var(--sx-ink-2);border-top:1px solid var(--sx-line)}
 .cp-note:empty{display:none}
 .cp-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;border-top:1px solid var(--sx-line)}
@@ -2372,9 +2382,11 @@ async function answer(m, forward, chase) {
     const c = await loadContent(m), own = m.folder && m.folder === outOf(m.account_id).sent;
     const start = await invoke('start_answer', { subject: m.subject || '', who: sender(m), date: when(m.date, true), text: c.text || '', forward });
     const to = forward ? [] : own ? m.to || [] : c.reply_to && c.reply_to.length ? c.reply_to : [m.from_addr].filter(Boolean);
+    // Weitergeleitet wird mit den Anhängen; sie lassen sich wie eigene wieder herausnehmen.
+    const files = forward && (c.attachments || []).length && c.key ? await invoke('forward_attachments', { key: c.key }).catch(() => []) : [];
     openCompose({ mode: forward ? 'forward' : 'reply', acc: m.account_id, to, subject: start.subject, body: start.body, expects: !!chase, chase: chase ? m : null,
       in_reply_to: forward ? null : m.message_id, references: forward ? [] : [...(m.references || [])],
-      from: m, note: forward && (c.attachments || []).length ? t('compose.no_attachments') : '' });
+      from: m, files, note: forward && (c.attachments || []).length && !files.length ? t('compose.no_attachments') : '' });
   } catch (e) { toast(String(e), true); }
   starting = false;
 }
@@ -2387,23 +2399,26 @@ async function writeOn(d) {
   try {
     const r = await invoke('read_draft', { accountId: d.account_id, messageId: d.message_id });
     const from = r.in_reply_to && S.data ? [...S.data.mails, ...(S.data.kept || [])].find(m => m.account_id === d.account_id && m.message_id === r.in_reply_to) : null;
-    openCompose({ ...r, mode: from ? 'reply' : 'draft', acc: d.account_id, from, draft: r.richer ? null : d.message_id, draftAcc: d.account_id, note: r.richer ? t('compose.richer') : '' });
+    openCompose({ ...r, files: r.attachments || [], mode: from ? 'reply' : 'draft', acc: d.account_id, from, draft: r.richer ? null : d.message_id, draftAcc: d.account_id, note: r.richer ? t('compose.richer') : '' });
   } catch (e) { toast(String(e), true); }
   starting = false;
 }
 function openCompose(c) {
   closeFloat();
-  C = { to: [], cc: [], subject: '', body: '', in_reply_to: null, references: [], expects: false, draft: null, dirty: false, ...c };
+  C = { to: [], cc: [], subject: '', body: '', in_reply_to: null, references: [], expects: false, draft: null, dirty: false, files: [], ...c };
   const el = $('#compose');
   // „& erledigt“ gibt es, wenn die beantwortete Mail noch zu entscheiden ist.
   const finish = C.mode === 'reply' && C.from && !C.from.folder;
   el.innerHTML = `<div class="rd-top"><button class="ib" data-act="cpBack" title="${t('compose.back')}">${ic('back')}</button>
       <span class="cp-title">${t('compose.title_' + C.mode)}</span>
+      <button class="ib" data-act="cpAttach" title="${t('compose.attach')} (${t('key.ctrl')}+Shift+A)">${ic('clip')}</button>
       <button class="ab sm" data-act="cpDiscard" title="${t('compose.discard_tip')}">${ic('trash', 'sm')}${t('compose.discard')}</button>
       <button class="ab sm" data-act="cpKeep" title="${t('compose.keep_tip')}">${ic('file', 'sm')}${t('compose.keep')}</button></div>
     <div class="cp-line"><label for="cpTo">${t('compose.to')}</label><input id="cpTo" spellcheck="false" autocomplete="off"><button class="link" id="cpCcBtn" data-act="cpCc">${t('compose.cc')}</button></div>
     <div class="cp-line" id="cpCcLine"><label for="cpCc">${t('compose.cc')}</label><input id="cpCc" spellcheck="false" autocomplete="off"></div>
     <div class="cp-line"><label for="cpSubject">${t('compose.subject')}</label><input id="cpSubject" autocomplete="off"></div>
+    <div class="cp-files" id="cpFiles"></div>
+    <div class="cp-drop" id="cpDrop" hidden>${ic('clip')}${t('compose.drop_here')}</div>
     <textarea id="cpBody" placeholder="${t('compose.body')}"></textarea>
     <div class="cp-note">${esc(C.note || '')}</div>
     <div class="cp-foot">
@@ -2416,9 +2431,91 @@ function openCompose(c) {
   $('#cpTo').value = C.to.join(', '); $('#cpCc').value = C.cc.join(', ');
   $('#cpSubject').value = C.subject; $('#cpBody').value = C.body;
   C.finish = finish;
-  showCc(C.cc.length > 0); composeChips();
+  showCc(C.cc.length > 0); composeChips(); renderFiles();
+  for (const id of ['#cpTo', '#cpCc']) {
+    const input = $(id);
+    input.addEventListener('input', () => suggest(input));
+    input.addEventListener('keydown', e => suggestKey(e, input));
+    input.addEventListener('blur', () => setTimeout(closeSuggest, 120));
+  }
+  loadKnown();
   el.classList.remove('busy'); el.hidden = false;
   if (C.mode === 'reply' || (C.mode === 'draft' && C.to.length)) { const b = $('#cpBody'); b.focus(); b.setSelectionRange(0, 0); b.scrollTop = 0; } else $('#cpTo').focus();
+}
+// Anhänge als Kärtchen unter dem Betreff (A51 der Android-App): Name, Größe, × zum Entfernen.
+function renderFiles() {
+  const el = $('#cpFiles');
+  if (!el || !C) return;
+  el.innerHTML = C.files.map(f => `<span class="att"><span class="att-name">${ic('file', 'sm')}<span>${esc(f.name)}</span><small>${fileSize(f.size)}</small></span><button class="ib sm" data-act="cpUnattach" data-id="${esc(f.id)}" title="${t('compose.remove_file')}">${ic('x', 'sm')}</button></span>`).join('');
+}
+// Neue Dateien zur offenen Mail; was über die Grenze ginge, bleibt draußen.
+function addFiles(list) {
+  if (!C || !list || !list.length) return;
+  const room = MAX_FILES - C.files.reduce((n, f) => n + f.size, 0);
+  let used = 0;
+  const fit = list.filter(f => (used += f.size) <= room), over = list.filter(f => !fit.includes(f));
+  if (over.length) { invoke('forget_attachments', { ids: over.map(f => f.id) }); toast(t('compose.files_too_big', { n: MAX_FILES / 1048576 }), true); }
+  if (!fit.length) return;
+  C.files = [...C.files, ...fit]; C.dirty = true;
+  renderFiles();
+}
+const MAX_FILES = 20 * 1048576;
+const pickFiles = () => { if (C && !C.busy) invoke('pick_attachments').then(addFiles).catch(e => toast(String(e), true)); };
+// Dateien aus dem Dateimanager aufs Schreibfenster ziehen.
+listen('tauri://drag-enter', () => { if (C) $('#cpDrop').hidden = false; });
+listen('tauri://drag-leave', () => { const d = $('#cpDrop'); if (d) d.hidden = true; });
+listen('tauri://drag-drop', ev => {
+  const d = $('#cpDrop'); if (d) d.hidden = true;
+  const paths = (ev.payload && ev.payload.paths) || [];
+  if (C && !C.busy && paths.length) invoke('add_attachments', { paths }).then(addFiles).catch(e => toast(String(e), true));
+});
+const forgetFiles = c => { if (c && c.files && c.files.length) invoke('forget_attachments', { ids: c.files.map(f => f.id) }).catch(() => {}); };
+// Adressvorschläge ohne Adressbuch (A52): an wen man schon geschrieben hat, aus „Gesendet“ aller Konten, die
+// häufigsten zuerst; der Name kommt aus Mails, die diese Adresse geschickt hat. Gelesen beim ersten Schreiben und nach jedem Senden.
+let KNOWN = null;
+function loadKnown(again) { if (KNOWN && !again) return; invoke('known_addresses').then(l => { KNOWN = l; }).catch(() => {}); }
+function nameOf(addr) {
+  const all = [...(S.data ? S.data.mails : []), ...((S.data && S.data.kept) || []), ...(S.inbox || [])];
+  const m = all.find(x => (x.from_addr || '').toLowerCase() === addr && x.from_name);
+  return m ? m.from_name : '';
+}
+const typedPart = v => { const cut = Math.max(v.lastIndexOf(','), v.lastIndexOf(';')) + 1; return { cut, typed: v.slice(cut).trim().toLowerCase() }; };
+const closeSuggest = () => document.querySelectorAll('.sugg').forEach(el => el.remove());
+function suggest(input) {
+  closeSuggest();
+  const { typed } = typedPart(input.value);
+  if (!typed || !KNOWN) return;
+  const have = splitAddresses(input.value).map(a => a.toLowerCase());
+  const hit = s => s.startsWith(typed) || s.split(/[\s.\-_@]+/).some(w => w && w.startsWith(typed));
+  const list = KNOWN.map(k => ({ ...k, name: nameOf(k.address) }))
+    .filter(k => k.address !== typed && !(have.includes(k.address) && k.address !== typed) && (hit(k.address) || hit(k.name.toLowerCase()))).slice(0, 6);
+  if (!list.length) return;
+  const el = document.createElement('div');
+  el.className = 'float menu sugg';
+  el.innerHTML = list.map((k, i) => `<div class="pk-opt ${i ? '' : 'sel'}" data-v="${esc(k.address)}">${k.name ? `<b>${esc(k.name)}</b>` : ''}<span>${esc(k.address)}</span></div>`).join('');
+  placeFloat(el, input);
+  el.style.left = Math.max(8, input.getBoundingClientRect().left - 8) + 'px';
+  el.addEventListener('mousedown', e => { e.preventDefault(); const o = e.target.closest('[data-v]'); if (o) takeSuggestion(input, o.dataset.v); });
+}
+function takeSuggestion(input, addr) {
+  const before = input.value.slice(0, typedPart(input.value).cut).trim();
+  input.value = (before ? before + ' ' : '') + addr + ', ';
+  if (C) C.dirty = true;
+  closeSuggest(); input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+}
+function suggestKey(e, input) {
+  const box = document.querySelector('.sugg');
+  if (!box) return;
+  const opts = [...box.querySelectorAll('.pk-opt')], i = opts.findIndex(o => o.classList.contains('sel'));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const n = (i + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length;
+    opts.forEach((o, k) => o.classList.toggle('sel', k === n));
+  } else if ((e.key === 'Enter' && !e.ctrlKey) || e.key === 'Tab') {
+    e.preventDefault(); e.stopPropagation();
+    takeSuggestion(input, opts[Math.max(0, i)].dataset.v);
+  }
 }
 function showCc(on) { $('#cpCcLine').hidden = !on; $('#cpCcBtn').hidden = on; }
 function composeChips() {
@@ -2437,7 +2534,7 @@ function composeMenu(anchor, rows, pick) {
   el.addEventListener('click', e => { e.stopPropagation(); const o = e.target.closest('[data-v]'); if (o) { closeFloat(); pick(o.dataset.v); } });
 }
 const collect = () => ({ to: splitAddresses($('#cpTo').value), cc: splitAddresses($('#cpCc').value), subject: $('#cpSubject').value, body: $('#cpBody').value });
-const outgoing = c => ({ to: c.to, cc: c.cc, subject: c.subject, body: c.body, in_reply_to: c.in_reply_to, references: c.references || [], expects: c.expects, draft: c.draft && c.draftAcc === c.acc ? c.draft : null });
+const outgoing = c => ({ to: c.to, cc: c.cc, subject: c.subject, body: c.body, in_reply_to: c.in_reply_to, references: c.references || [], expects: c.expects, draft: c.draft && c.draftAcc === c.acc ? c.draft : null, attachments: (c.files || []).map(f => f.id) });
 function closeCompose() { closeFloat(); C = null; const el = $('#compose'); el.hidden = true; el.innerHTML = ''; }
 // Nach dem Wechsel des Absenderkontos liegt der frühere Entwurf noch im alten Konto.
 async function dropForeignDraft(c) {
@@ -2451,7 +2548,7 @@ async function keepDraft() {
   const c = C;
   if (!c || !c.dirty) return false;
   Object.assign(c, collect()); c.dirty = false;
-  if (!c.to.length && !c.cc.length && !c.subject.trim() && !c.body.trim()) {
+  if (!c.to.length && !c.cc.length && !c.subject.trim() && !c.body.trim() && !c.files.length) {
     if (c.draft) { await invoke('discard_draft', { accountId: c.draftAcc, messageId: c.draft }); c.draft = null; }
     return false;
   }
@@ -2471,6 +2568,7 @@ async function leaveCompose() {
   try {
     const saved = await inTurn(keepDraft);
     if (C === c) closeCompose();
+    if (saved) forgetFiles(c);
     if (saved) toast(t('compose.saved'));
     return true;
   } catch (e) {
@@ -2484,7 +2582,7 @@ async function leaveCompose() {
 async function keepCompose() {
   if (!C || C.busy) return;
   const c = collect();
-  if (!c.to.length && !c.cc.length && !c.subject.trim() && !c.body.trim()) { toast(t('compose.nothing'), true); $('#cpBody').focus(); return; }
+  if (!c.to.length && !c.cc.length && !c.subject.trim() && !c.body.trim() && !C.files.length) { toast(t('compose.nothing'), true); $('#cpBody').focus(); return; }
   const there = !C.dirty && (C.draft || C.richer);
   if (!there) C.dirty = true;
   if (await leaveCompose() && there) toast(t('compose.saved'));
@@ -2498,7 +2596,7 @@ async function discardCompose() {
   let back = false;
   toast(t('compose.discarded'), false, { label: t('toast.undo'), run: () => { if (C) return; back = true; openCompose({ ...c, busy: false, dirty: true }); } });
   // Erst danach nachsehen: Eine Sicherung kann beim Verwerfen noch unterwegs gewesen sein.
-  setTimeout(() => { if (!back) inTurn(async () => { if (c.draft) await invoke('discard_draft', { accountId: c.draftAcc, messageId: c.draft }).catch(e => toast(String(e), true)); }); }, 8200);
+  setTimeout(() => { if (!back) forgetFiles(c); if (!back) inTurn(async () => { if (c.draft) await invoke('discard_draft', { accountId: c.draftAcc, messageId: c.draft }).catch(e => toast(String(e), true)); }); }, 8200);
 }
 async function sendCompose(finish) {
   const c = C;
@@ -2533,6 +2631,7 @@ listen('send-state', ev => {
   if (!j) return;
   if (j.toast && st.state !== 'cancelled') j.toast.remove();
   if (st.state === 'sent') {
+    forgetFiles(j.c); loadKnown(true);
     toast(t(j.done ? 'send.sent_done' : 'send.sent'));
     if (j.c.chase) setExpected(j.c.chase, false, true);
     if (j.done) {
@@ -2584,6 +2683,8 @@ document.addEventListener('click', e => {
     case 'cpExpect': C.expects = !C.expects; composeChips(); break;
     case 'cpFrom': composeMenu(el, sendable().map(a => [a.id, `${esc(a.label)} <small>${esc(addrOf(a))}</small>`, a.id === C.acc]), v => { C.acc = v; C.dirty = true; composeChips(); }); break;
     case 'cpDiscard': discardCompose(); break;
+    case 'cpAttach': pickFiles(); break;
+    case 'cpUnattach': if (C) { const id = el.dataset.id; C.files = C.files.filter(f => f.id !== id); C.dirty = true; invoke('forget_attachments', { ids: [id] }); renderFiles(); } break;
     case 'cpKeep': keepCompose(); break;
     case 'cpSend': sendCompose(false); break;
     case 'cpSendDone': sendCompose(true); break;
@@ -2693,6 +2794,7 @@ document.addEventListener('keydown', e => {
   if (C) {
     if (e.key === 'Escape') { e.preventDefault(); if (document.querySelector('.float')) closeFloat(); else leaveCompose(); }
     else if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); sendCompose(C.finish); }
+    else if (e.ctrlKey && e.shiftKey && (e.key === 'A' || e.key === 'a')) { e.preventDefault(); pickFiles(); }
     return;
   }
   if (e.key === 'Escape' && TD) { if (TD.phase === 'ask') closeTidy(); return; }

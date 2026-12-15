@@ -102,6 +102,7 @@
     get_i18n: () => ({ strings: window.__DEMO_I18N__ || {}, language: 'en', languages: [{ code: 'en', name: 'English' }] }),
     list_mails: () => mailData,
     list_tasks: () => tasks,
+    known_addresses: () => [{ address: 'mira.hansen@example-corp.com', count: 9 }, { address: 'sam.okafor@example-corp.com', count: 6 }, { address: 'mike@weber-bau.example', count: 2 }, { address: 'info@miet-verein.example', count: 1 }],
     list_outgoing: () => accounts.map(a => ({ account_id: a.id, sent: 'Sent', drafts_folder: 'Drafts', drafts: drafts.filter(d => d.account_id === a.id), waiting: waiting.filter(w => w.account_id === a.id), followups: [waiting[0].message_id] })),
     get_mail: ({ id }) => ({ key: 'demo', text: `${inbox.find(x => x.id === id).preview}\n\nThanks!`, html: null, attachments: [], reply_to: [], remote_images: 0 }),
     get_folder_mail: () => ({ key: 'demo', text: 'Hi, could you tell me whether this is final?', html: null, attachments: [], reply_to: [], remote_images: 0 }),
@@ -212,6 +213,11 @@
     'kept-empty': async () => { document.getElementById('navKept').click(); await new Promise(r => setTimeout(r, 300)); S.data = { ...S.data, kept: [] }; S.tasks = []; S.out = []; render() },
     'old-hidden': () => { S.accounts = S.accounts.map(a => ({ ...a, old_before: Math.floor(now / 86400000) + 1 })); render() },
     compose: async () => { document.querySelector('.mcard.focus [data-act=reply]').click() },
+    // Writing with two files attached, and a third being dragged over the window.
+    'compose-files': async () => { document.querySelector('.mcard.focus [data-act=reply]').click(); await new Promise(r => setTimeout(r, 400)); addFiles([{ id: 'f1', name: 'Angebot Gartenhaus 2026.pdf', size: 482113 }, { id: 'f2', name: 'Grundriss-Erdgeschoss.png', size: 1873221 }]) },
+    // Typing "mi" under To: the addresses written to before, most used first.
+    'compose-suggest': async () => { document.querySelector('.mcard.focus [data-act=reply]').click(); await new Promise(r => setTimeout(r, 500)); const i = document.getElementById('cpTo'); i.value = 'mi'; i.focus(); i.dispatchEvent(new Event('input')); await new Promise(r => setTimeout(r, 400)) },
+    'compose-drop': async () => { document.querySelector('.mcard.focus [data-act=reply]').click(); await new Promise(r => setTimeout(r, 400)); document.getElementById('cpDrop').hidden = false },
     kept: () => document.getElementById('navKept').click(),
     tasks: () => document.getElementById('navKept').click(),
     boxes: () => document.getElementById('navBoxes').click(),

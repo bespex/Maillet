@@ -5,7 +5,7 @@
 use anyhow::{bail, Context, Result};
 use lettre::address::Envelope;
 use lettre::message::header::{ContentType, HeaderName, HeaderValue};
-use lettre::message::Mailbox;
+use lettre::message::{Attachment, Mailbox, MultiPart, SinglePart};
 use lettre::{AsyncTransport, Message};
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -35,6 +35,54 @@ pub struct Outgoing {
     /// An answer is expected: the copy in Sent gets the star.
     #[serde(default)]
     pub expects: bool,
+    /// The files sent along, as ids of the compose store (`app::compose::ComposeFiles`).
+    #[serde(default)]
+    pub attachments: Vec<String>,
+    /// Their content, filled in from the store before the message is built.
+    #[serde(skip)]
+    pub files: Vec<Enclosure>,
+}
+
+/// A file sent along with a mail: name, MIME type, content.
+#[derive(Debug, Clone)]
+pub struct Enclosure {
+    pub name: String,
+    pub mime: String,
+    pub data: Vec<u8>,
+}
+
+/// At most this much is sent along in one mail, as on Android (A51): more is refused by many services.
+pub const MAX_ATTACHMENTS: usize = 20 * 1024 * 1024;
+
+/// The MIME type of a file by its extension; unknown ones go as plain bytes.
+pub fn mime_for(name: &str) -> &'static str {
+    let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    match ext.as_str() {
+        "pdf" => "application/pdf",
+        "jpg" | "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "svg" => "image/svg+xml",
+        "txt" | "log" | "md" => "text/plain",
+        "csv" => "text/csv",
+        "html" | "htm" => "text/html",
+        "ics" => "text/calendar",
+        "vcf" => "text/vcard",
+        "zip" => "application/zip",
+        "odt" => "application/vnd.oasis.opendocument.text",
+        "ods" => "application/vnd.oasis.opendocument.spreadsheet",
+        "odp" => "application/vnd.oasis.opendocument.presentation",
+        "doc" => "application/msword",
+        "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "xls" => "application/vnd.ms-excel",
+        "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "ppt" => "application/vnd.ms-powerpoint",
+        "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "mp3" => "audio/mpeg",
+        "mp4" => "video/mp4",
+        _ => "application/octet-stream",
+    }
 }
 
 /// A finished message: its Message-ID, the bytes as sent, and the envelope for SMTP.
@@ -89,7 +137,17 @@ fn compose(account: &AccountConfig, out: &Outgoing, draft: bool) -> Result<Built
         }
         b = b.references(refs.join(" "));
     }
-    let message = b.header(ContentType::TEXT_PLAIN).body(out.body.replace("\r\n", "\n"))?;
+    let text = out.body.replace("\r\n", "\n");
+    let message = if out.files.is_empty() {
+        b.header(ContentType::TEXT_PLAIN).body(text)?
+    } else {
+        let mut parts = MultiPart::mixed().singlepart(SinglePart::plain(text));
+        for f in &out.files {
+            let kind = ContentType::parse(&f.mime).unwrap_or_else(|_| ContentType::parse("application/octet-stream").expect("valid type"));
+            parts = parts.singlepart(Attachment::new(f.name.clone()).body(f.data.clone(), kind));
+        }
+        b.multipart(parts)?
+    };
     Ok(Built { message_id, raw: message.formatted(), message })
 }
 
@@ -283,6 +341,7 @@ mod tests {
             references: vec!["<a@x>".into(), "<b@x>".into()],
             draft: None,
             expects: false,
+            ..Default::default()
         };
         let b = build(&account(), &out).unwrap();
         let t = text(&b);
@@ -301,6 +360,25 @@ mod tests {
         let parsed = mail_parser::MessageParser::default().parse(&b.raw).unwrap();
         assert_eq!(parsed.subject(), Some("Grüße aus Köln"));
         assert_eq!(parsed.body_text(0).unwrap().replace("\r\n", "\n").trim_end(), "Schöne Grüße\nÜber alle Maßen");
+    }
+
+    #[test]
+    fn test_attachments_go_along_and_a_draft_keeps_them() {
+        let pdf = Enclosure { name: "Angebot Gärtnerei.pdf".into(), mime: mime_for("x.PDF").into(), data: (0..3000u32).map(|i| (i % 251) as u8).collect() };
+        let out = Outgoing { to: vec!["bob@example.com".into()], subject: "Mit Anhang".into(), body: "Siehe Anhang".into(), files: vec![pdf.clone()], ..Default::default() };
+        let b = build(&account(), &out).unwrap();
+        let parsed = mail_parser::MessageParser::default().parse(&b.raw).unwrap();
+        assert_eq!(parsed.body_text(0).unwrap().trim_end(), "Siehe Anhang");
+        let att = parsed.attachment(0).unwrap();
+        assert_eq!(mail_parser::MimeHeaders::attachment_name(att), Some("Angebot Gärtnerei.pdf"));
+        assert_eq!(att.contents(), pdf.data.as_slice());
+        let draft = crate::mail::parse::parse_draft(&b.raw);
+        assert!(!draft.richer, "attachments alone are written on");
+        assert_eq!(draft.files.len(), 1);
+        assert_eq!(draft.files[0].name, "Angebot Gärtnerei.pdf");
+        assert_eq!(draft.files[0].mime, "application/pdf");
+        assert_eq!(draft.files[0].data, pdf.data);
+        assert!(draft.body.starts_with("Siehe Anhang"));
     }
 
     #[test]

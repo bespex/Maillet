@@ -30,7 +30,7 @@
 ## Ideen
 <!-- Entwürfe. Nicht ohne ausdrückliche Freigabe umsetzen. -->
 - I1 Schreiben ausbauen (Android-T14)
-  - Anhänge, Kontaktvorschläge und ein Postausgang, der ohne Netz wartet (samt Kachel „Postausgang“ in Postfächer); Senden über Outlook/Microsoft Graph (`Mail.Send`, neu anmelden).
+  - Erledigt: Anhänge (Büroklammer, Ziehen und Ablegen, in Entwürfen und beim Weiterleiten) und Vorschläge aus „Gesendet“. Offen: Adressbuch per CardDAV, ein Postausgang, der ohne Netz wartet (samt Kachel „Postausgang“ in Postfächer); Senden über Outlook/Microsoft Graph (`Mail.Send`, neu anmelden).
 - I2 Antworten ausbauen (aus den früheren Ideen B5, B6, B11; die Frage „eigener Editor“ ist mit P7/P8 entschieden)
   - Schnellantworten: Textbausteine mit Platzhaltern, per Kürzel wählbar; ein Baustein kann eine Folgeaktion haben („Bin dran“ merkt, „Erledigt“ archiviert).
   - Delegieren: Mail weiterleiten und im selben Schritt „Warte auf: Name“ merken.
