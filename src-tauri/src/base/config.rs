@@ -202,6 +202,12 @@ pub struct AppConfig {
     /// The user's corrections of the person/bulk detection: address → `person` or `bulk`.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub senders: std::collections::BTreeMap<String, String>,
+    /// The mail taken into focus by hand, `{"id": Message-ID, "from": sender}`; shared with the other devices (A61).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub focus: Option<serde_json::Value>,
+    /// The mailbox id of the account that holds the settings all devices share (A61), as this computer last knew it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings_account: Option<String>,
     /// Contents of `rules.json`.
     #[serde(skip)]
     pub rules: Vec<DetectionRule>,
@@ -347,7 +353,7 @@ pub(crate) fn write_atomic(path: &std::path::Path, data: &[u8]) -> Result<()> {
     Ok(())
 }
 
-fn save_config(config: &AppConfig) -> Result<()> {
+pub(crate) fn save_config(config: &AppConfig) -> Result<()> {
     write_atomic(&config_path()?, serde_json::to_string_pretty(config)?.as_bytes())
 }
 
@@ -580,6 +586,25 @@ pub fn apply_import(config: &SharedConfig, json: &str, labels: &[String], tags: 
 pub fn delete_rule(config: &SharedConfig, id: &str) -> Result<Vec<DetectionRule>> {
     let mut cfg = config.blocking_lock();
     cfg.rules.retain(|r| r.id != id);
+    save_rules(&cfg)?;
+    Ok(cfg.rules.clone())
+}
+
+/// Every rule of the account `from` checks the account `to` too.
+pub fn assign_rules(config: &SharedConfig, from: &str, to: &str) -> Result<Vec<DetectionRule>> {
+    let mut cfg = config.blocking_lock();
+    if !cfg.accounts.iter().any(|a| a.tag == to) {
+        anyhow::bail!("No account has the tag '{to}'");
+    }
+    rule_store::add_tag(&mut cfg.rules, from, to);
+    save_rules(&cfg)?;
+    Ok(cfg.rules.clone())
+}
+
+/// No rule names the account `tag` any longer.
+pub fn unassign_rules(config: &SharedConfig, tag: &str) -> Result<Vec<DetectionRule>> {
+    let mut cfg = config.blocking_lock();
+    rule_store::remove_tag(&mut cfg.rules, tag);
     save_rules(&cfg)?;
     Ok(cfg.rules.clone())
 }

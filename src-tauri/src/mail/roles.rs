@@ -158,7 +158,8 @@ fn has_flag(f: &RawFolder, flag: &str) -> bool {
 
 /// Folders that apps do not list: Gmail's starred and important views.
 fn is_hidden(list: &RolesList, f: &RawFolder) -> bool {
-    list.hidden.flags.iter().any(|h| has_flag(f, h)) || list.hidden.paths.contains(&f.name.to_lowercase())
+    // The folder of the shared settings (A61) is Maillet's own, not one to show or to file into.
+    crate::base::shared::is_settings_folder(&f.name) || list.hidden.flags.iter().any(|h| has_flag(f, h)) || list.hidden.paths.contains(&f.name.to_lowercase())
 }
 
 /// Finds the folder of each role (flags first, then names, the shallowest wins), hides the virtual

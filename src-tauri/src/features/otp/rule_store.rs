@@ -108,6 +108,17 @@ pub fn rename_tag(rules: &mut [DetectionRule], old: &str, new: &str) {
     }
 }
 
+/// Lets every rule that names the account `from` check the account `to` too; returns how many changed. Rules for all
+/// accounts stay as they are.
+pub fn add_tag(rules: &mut [DetectionRule], from: &str, to: &str) -> usize {
+    let mut n = 0;
+    for rule in rules.iter_mut().filter(|r| r.tags.iter().any(|t| t == from) && !r.tags.iter().any(|t| t == to)) {
+        rule.tags.push(to.to_string());
+        n += 1;
+    }
+    n
+}
+
 /// Replaces the rule with the same id, or appends it with a new id.
 /// Tags are trimmed and deduplicated.
 pub fn upsert(rules: &mut Vec<DetectionRule>, mut rule: DetectionRule) {
@@ -330,6 +341,18 @@ fn new_id() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rules_of_one_account_are_given_to_another_and_taken_off() {
+        let rule = |id: &str, tags: &[&str]| DetectionRule { id: id.into(), tags: tags.iter().map(|t| t.to_string()).collect(), ..Default::default() };
+        let mut rules = vec![rule("a", &["work"]), rule("b", &["work", "home"]), rule("c", &["*"]), rule("d", &["home"])];
+        assert_eq!(add_tag(&mut rules, "work", "home"), 1);
+        assert_eq!(rules[0].tags, ["work", "home"]);
+        assert_eq!(rules[2].tags, ["*"]);
+        remove_tag(&mut rules, "work");
+        assert_eq!(rules[0].tags, ["home"]);
+        assert_eq!(rules[1].tags, ["home"]);
+    }
 
     fn rule(label: &str, subject: &str) -> DetectionRule {
         DetectionRule {

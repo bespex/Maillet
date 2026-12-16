@@ -1,6 +1,6 @@
 # TODO
 
-<!-- Nächste Kennungen: T51, I3. Ältere Einträge ohne Kennung bleiben im alten Format. -->
+<!-- Nächste Kennungen: T52, I3. Ältere Einträge ohne Kennung bleiben im alten Format. -->
 
 ## Offene Punkte & Prüfungen
 <!-- Fragestellungen, offene Entscheidungen und notwendige Abklärungen -->
@@ -22,6 +22,7 @@
 - [ ] T33 Gemeinsame Einstellungen im Ordner „Maillet“ auf dem Server
   - Warum: Kategorien und Einteilungs-Korrekturen liegen nur in der Einstellungsdatei dieses Rechners; das Handy braucht sie (A53, Android-T37).
   - Fertig, wenn: der Desktop die Einstellungs-Mail im Ordner „Maillet“ liest und schreibt wie Android, die bisherigen Kategorien und Korrekturen beim ersten Start dorthin übernimmt und nie Zugangsdaten darin stehen. Bei Outlook-Konten (Graph) klären, ob der Weg gleich geht.
+  - Stand 2026-12-16: gebaut wie Android-A61 (`src/base/shared.rs`, `src/app/shared_sync.rs`), Tests grün; Graph-Konten bleiben vorerst außen vor; offen ist die Probe an einem echten Konto.
 - [ ] T34 Allen antworten
   - Warum: Antworten geht nur an den Absender. Wie Android-T38 ein Chip „+N“ hinter dem Empfänger, dazu Strg+Umschalt+R. Zielbild und Entscheidungen: `../Maillet-Android/docs/zielbild-roadmap.html`, A53, A54.
   - Fertig, wenn: eine Antwort an alle die eigenen Adressen auslässt und beim Testserver bei allen ankommt.
@@ -37,9 +38,6 @@
 - [ ] T38 Maillet als Mail-Programm für `mailto:`-Links
   - Warum: Links auf Adressen öffnen ein anderes Programm.
   - Fertig, wenn: Maillet sich als Programm für `mailto:` anmelden lässt und ein Link eine neue Mail mit An, Betreff und Text öffnet.
-- [ ] T39 Wörter der Kästchen beim Schreiben angleichen
-  - Warum: Android benennt sie um in „Auf Antwort warten“ und „<Name>s Mail ist erledigt“ (Android-T44, A54).
-  - Fertig, wenn: der Desktop dieselben Wörter in beiden Sprachen nutzt.
 - [ ] T40 Mehrere Mails auswählen und gemeinsam entscheiden
   - Warum: Jede Mail einzeln. Strg-/Umschalt-Klick und Kästchen beim Überfahren, Aktionen in der Kopfzeile der Liste, ein „Rückgängig“ für alle.
   - Fertig, wenn: fünf Mails gemeinsam erledigt und zurückgeholt werden.
@@ -73,6 +71,10 @@
 - [ ] T50 Wochenblick am leeren Eingang
   - Warum: Wie Android-T52: diese Woche entschieden, älteste wartende Antwort.
   - Fertig, wenn: beide Zahlen am leeren Eingang stehen.
+- [ ] T51 Regeln für Einmal-Codes in den gemeinsamen Einstellungen
+  - Warum: Die Regeln liegen nur in `rules.json` dieses Rechners; beim Wechsel des Computers gehen sie verloren. Die Einmal-Codes bleiben nur am Desktop, das Handy reicht die Einträge unverändert weiter (wie die Kategorien).
+  - Wie: je Regel ein Eintrag in der Globalen Einstellungsmail (T33, Android-A61), erkannt am Namen wie beim Import (umbenennen = alte entfernt, neue angelegt); Reihenfolge und „eingeschaltet“ teilen. Statt der Tags stehen dort die Kennungen der Postfächer oder „alle Konten“; jeder Rechner übersetzt sie in seine Tags, die lokal bleiben. Postfächer, die ein Rechner nicht hat, bleiben unsichtbar in der Regel erhalten; Regeln für Outlook-Konten (Graph) bleiben lokal.
+  - Fertig, wenn: auf einem neuen Rechner nach dem Einrichten der Konten die Regeln da und den richtigen Konten zugeordnet sind, dieselbe Regel auf zwei Rechnern nicht doppelt entsteht und eine Änderung am einen Rechner nach dem nächsten Abgleich am anderen gilt.
 - [ ] Code-Regel aus geöffneter Mail (Entwurf in `.scratch/entwurf-code-regel-aus-mail.md`), offene Teile nach Ansehen und Speichern:
   - Hinweis „Sieht nach einem Anmeldecode aus“ im Lesebereich
   - Umschalter „alle Konten“, Übergabe an den vollen Regeleditor

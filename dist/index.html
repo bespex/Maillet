@@ -99,6 +99,8 @@ a { color:var(--sx-accent-ink); }
 .empty-state { text-align:center; padding:40px 20px; color:var(--sx-ink-2); background:var(--sx-surface); border:1px dashed var(--sx-line); border-radius:var(--sx-radius-l); }
 .chip { display:inline-flex; align-items:center; gap:4px; background:var(--sx-accent-soft); color:var(--sx-ink); border-radius:var(--sx-radius-s); padding:1px 7px; margin:0 4px 3px 0; font-size:12px; }
 .chip.warn { background:transparent; border:1px solid var(--sx-warn); color:var(--sx-warn); }
+.pill { display:inline-block; margin-left:8px; padding:1px 8px; border-radius:999px; font-size:11.5px; font-weight:600; vertical-align:middle; background:var(--sx-accent-soft, rgba(127,127,127,.15)); color:var(--sx-accent); }
+.hint.warn { color:var(--sx-warn); }
 .chip button { background:none; border:none; padding:0 0 0 2px; font-size:12px; color:var(--sx-ink-2); }
 .status { display:flex; align-items:flex-start; gap:8px; font-size:12.5px; padding:7px 10px; border-radius:var(--sx-radius-m); background:var(--sx-field); }
 .status .dot { margin-top:5px; }
@@ -118,6 +120,9 @@ a { color:var(--sx-accent-ink); }
 .test-conn { margin-top:10px; }
 
 /* Rules */
+.rule-bulk { display:flex; align-items:stretch; gap:8px; margin:-4px 0 12px; font-size:13px; color:var(--sx-muted, inherit); }
+.rule-bulk span { flex:1; align-self:center; }
+.rule-bulk select { width:auto; }
 .toolbar { display:grid; grid-template-columns:1fr 200px; gap:8px; margin-bottom:12px; }
 .rule-list { background:var(--sx-surface); border:1px solid var(--sx-line); border-radius:var(--sx-radius-l); box-shadow:var(--shadow); overflow:hidden; }
 .rule-row { display:grid; grid-template-columns:22px 1fr auto; gap:2px 10px; align-items:center; padding:9px 12px; border-bottom:1px solid var(--sx-line); cursor:pointer; }
@@ -223,32 +228,11 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
 #toast { display:none; position:fixed; bottom:20px; right:20px; padding:10px 18px; border-radius:var(--sx-radius-m); font-size:13px; z-index:20; box-shadow:var(--shadow); max-width:80vw; }
 #toast.success { background:var(--sx-ok); color:var(--sx-on-ok); }
 #toast.error { background:var(--sx-danger); color:var(--sx-on-danger); }
-.act-group-title{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sx-ink-2);margin:14px 0 6px}
-.act-list,.cat-list{display:flex;flex-direction:column;gap:4px}
-.act-row,.cat-row{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:var(--sx-radius-m)}
-.act-row:hover,.cat-row:hover{background:color-mix(in srgb,var(--sx-accent) 6%,transparent)}
-.act-row .check{flex:1;display:flex;align-items:center;gap:7px;margin:0}
-.act-row .hint{display:inline}
-.act-row.off b,.act-row.off .pv-i{opacity:.5}
 .kbd{min-width:28px;text-align:center;font:11px ui-monospace,monospace;color:var(--sx-ink-2);border:1px solid var(--sx-line,#d8dde6);border-radius:var(--sx-radius-s);padding:1px 4px}
 .cat-row input[type=color]{width:30px;height:26px;padding:0;border:none;background:none;cursor:pointer}
 .cat-row .cat-name{flex:1;min-width:0}
 .cat-row .cat-folder{flex:1.3;min-width:0}
-.pv-i{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.act-preview{margin:14px 0 4px;padding:18px;border-radius:var(--sx-radius-l);background:var(--sx-bg);display:flex;justify-content:center}
-.pv-card{position:relative;width:340px;background:var(--sx-surface);color:var(--sx-ink);border:1px solid var(--sx-line);border-radius:var(--sx-radius-l);padding:12px 14px 14px;box-shadow:inset 3px 0 0 var(--sx-accent),0 4px 14px var(--sx-shadow);font-size:13px}
-.pv-head{display:flex;gap:10px;align-items:center}
-.pv-head b{display:block;font-size:14px}.pv-head small{color:var(--sx-ink-2);font-size:11.5px}
-.pv-av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:light-dark(#dff3e4,#1f3b28);color:light-dark(#2f7a45,#9fd6ae)}
-.pv-subj{font-weight:650;margin:8px 0 3px;padding-right:40px}
-.pv-prev{color:var(--sx-ink-2);padding-right:40px}
-.pv-v{position:absolute;top:0;right:0;bottom:0;width:36px;display:flex;flex-direction:column;align-items:center;padding:4px 0;background:var(--sx-raised);border-left:1px solid var(--sx-line);border-radius:0 var(--sx-radius-l) var(--sx-radius-l) 0}
-.pv-h{position:absolute;top:0;right:0;height:36px;display:flex;align-items:center;gap:2px;padding:0 4px 0 6px;background:var(--sx-raised);border-left:1px solid var(--sx-line);border-bottom:1px solid var(--sx-line);border-radius:0 var(--sx-radius-l) 0 var(--sx-radius-l);z-index:1}
-.pv-h.over::after{content:"";position:absolute;right:0;bottom:-1px;width:35px;height:1px;background:var(--sx-raised)}
-.pv-v.under{padding-top:32px}
 .fixed-pos{width:62px;text-align:center;font-size:12px;opacity:.6}
-.pv-b{width:28px;height:27px;display:grid;place-items:center;color:var(--sx-ink-2)}
-.pv-b.main{color:var(--sx-accent-ink)}
 .graph-signin{margin:4px 0 14px}
 .graph-signin .g-step{margin:8px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .g-usercode{font:600 18px ui-monospace,monospace;letter-spacing:.12em;padding:2px 10px;border-radius:var(--sx-radius-m);background:var(--sx-bg,#f3f5f9)}
@@ -285,6 +269,7 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
       </div>
     </div>
     <div id="account-list"></div>
+    <div class="hint" id="shared-hint" style="margin-top:10px"></div>
   </div>
 
   <div id="accounts-detail-view" style="display:none">
@@ -407,7 +392,7 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
       </div>
       </div>
       <div class="form-actions" id="acc-actions">
-        <button class="left" onclick="testConnection()" data-t="set.accounts.test_connection">Test connection</button>
+        <button class="left" onclick="testConnection()" data-t="set.accounts.test_connection">Check connection</button>
         <button onclick="closeAccount()" data-t="set.accounts.cancel">Cancel</button>
         <button class="btn-primary" onclick="saveAccount()" data-t="set.accounts.save">Save</button>
       </div>
@@ -417,6 +402,11 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
     <div class="card" id="acc-old-card">
       <div class="head"><h3 data-t="set.accounts.old_inbox">Old inbox</h3><button class="btn-sm" onclick="tidyOld()" data-t="set.accounts.old_inbox_tidy">Tidy up…</button></div>
       <div class="hint" data-t="set.accounts.old_inbox_hint">Moves the mails without a star that are older than a fixed day to the archive, or hides them. Asks in the Maillet window.</div>
+    </div>
+
+    <div class="card" id="acc-shared-card">
+      <div class="head"><h3 data-t="set.accounts.shared_title">Settings account</h3><button class="btn-sm" id="acc-shared-make" onclick="makeSettingsAccount()" data-t="set.accounts.shared_make">Use as settings account</button></div>
+      <div class="hint" id="acc-shared-text"></div>
     </div>
 
     <div class="card" id="acc-tag-card">
@@ -429,7 +419,7 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
     </div>
 
     <div class="form-actions" id="acc-delete-bar">
-      <button class="btn-danger btn-sm" onclick="deleteAccount()" data-t="set.accounts.delete_account">Delete account</button>
+      <button class="btn-danger btn-sm" onclick="deleteAccount()" data-t="set.accounts.delete_account">Remove account</button>
     </div>
   </div>
 </section>
@@ -456,6 +446,7 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
       <input id="rule-filter" placeholder="🔍 Filter by name, sender, subject…" oninput="renderRuleList()" data-t-ph="set.rules.filter_by_name_sender">
       <select id="rule-account" onchange="renderRuleList()"></select>
     </div>
+    <div class="rule-bulk" id="rule-bulk" style="display:none"></div>
     <div id="rule-list"></div>
     <p class="hint" style="margin-top:8px" data-t-html="set.rules.rules_are_checked_from">Rules are checked from top to bottom; the first match wins. An account without rules uses the built-in rule <code>{code} is your verification code</code>.</p>
   </div>
@@ -586,14 +577,9 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
 <section class="section" data-sec="actions">
   <div class="page-head"><h1 data-t="set.nav.actions">Actions</h1></div>
   <div class="card">
-    <h3 class="card-title" data-t="set.actions.quick_actions">Quick actions</h3>
-    <div class="hint" data-t-html="set.actions.what_mails_offer_on">What mails offer on hover and when reading. <b>Exits</b> take the mail out of the inbox and sit along the top of a card, <b>marks</b> keep it there and sit on the right. Keep your inbox empty? Turn off “Read / unread”.</div>
-    <div class="act-preview"><div id="act-preview"></div></div>
-    <div class="act-group-title" data-t="set.actions.exits">Exits</div>
-    <div id="act-exits" class="act-list"></div>
-    <div class="act-group-title" data-t="set.actions.marks">Marks</div>
-    <div id="act-marks" class="act-list"></div>
-    <div class="hint" style="margin-top:8px" data-t="set.actions.at_most_4_exits">At most 4 exits and 3 marks fit on a card; more go behind “⋯”. Done always sits in the corner.</div>
+    <h3 class="card-title" data-t="set.actions.delete_title">Delete</h3>
+    <label class="check"><input type="checkbox" id="allow-delete" onchange="setAllowDelete(this.checked)"> <span data-t="set.actions.allow_delete">Allow deleting in the inbox</span></label>
+    <div class="hint" data-t="set.actions.allow_delete_hint">Also from “In view”, Kept and the inbox to the trash. Archive, spam, drafts and your own folders can always be deleted from.</div>
   </div>
   <div class="card">
     <h3 class="card-title" data-t="set.actions.reading">Reading</h3>
@@ -885,7 +871,46 @@ function updateStatus(st) {
   renderBadges()
 }
 
+// The settings account (A61): where the settings that all devices share are kept.
+let shared = { account: null, label: null, missing: false, ids: {} }
+const isHome = a => !!a && shared.account === a.id
+// The next account with a known mailbox, not the same mailbox: there the shared settings go when [a] is removed.
+function nextHome(a) {
+  const i = accounts.indexOf(a), ids = shared.ids || {}
+  for (let d = 1; d < accounts.length; d++) {
+    const b = accounts[(i + d) % accounts.length]
+    if (!b.disabled && ids[b.id] && ids[b.id] !== ids[a.id]) return b
+  }
+  return null
+}
+async function loadShared() {
+  try { shared = await invoke('get_shared_status') } catch(e) {}
+}
+function renderSharedHint() {
+  const el = document.getElementById('shared-hint')
+  if (!el) return
+  el.classList.toggle('warn', !!shared.missing)
+  el.textContent = !accounts.length ? '' : !shared.missing ? t('set.accounts.shared_hint')
+    : shared.label ? t('set.accounts.shared_missing', { a: shared.label }) : t('set.accounts.shared_elsewhere')
+}
+async function makeSettingsAccount() {
+  try {
+    shared = await invoke('set_settings_account', { id: editAccountId })
+    renderSharedCard(accounts.find(x => x.id === editAccountId))
+    showToast(t('set.accounts.shared_moved'), 'success')
+  } catch(e) { showToast(t('set.js.error', { e }), 'error') }
+}
+function renderSharedCard(a) {
+  const card = document.getElementById('acc-shared-card')
+  const usable = a && !a.disabled && !!(shared.ids || {})[a.id]
+  card.style.display = usable ? '' : 'none'
+  if (!usable) return
+  document.getElementById('acc-shared-make').style.display = isHome(a) ? 'none' : ''
+  document.getElementById('acc-shared-text').textContent = t(isHome(a) ? 'set.accounts.shared_this' : 'set.accounts.shared_other')
+}
+
 function renderAccountList() {
+  renderSharedHint()
   const el = document.getElementById('account-list')
   if (!accounts.length) {
     el.innerHTML = `<div class="empty-state">${t('set.js.no_accounts')}</div>`
@@ -896,7 +921,7 @@ function renderAccountList() {
     return `
     <div class="card account-row" onclick="openAccount('${esc(a.id)}')">
       <div>
-        <h3>${esc(a.label || a.user || t('set.js.unnamed'))}</h3>
+        <h3>${esc(a.label || a.user || t('set.js.unnamed'))}${isHome(a) ? ` <span class="pill">${t('set.accounts.shared_title')}</span>` : ''}</h3>
         <div class="meta">${a.kind === 'graph' ? `${esc(a.user)} · Microsoft 365` : `${esc(a.user)} · ${esc(a.server)}:${a.port} · ${esc(a.mailbox)}`}</div>
       </div>
       <div style="text-align:right">
@@ -911,6 +936,7 @@ function renderAccountList() {
 async function loadAccounts() {
   try {
     await reloadData()
+    await loadShared()
     renderAccountList()
   } catch(e) { showToast(t('set.js.load_accounts_failed', { e }), 'error') }
 }
@@ -963,6 +989,7 @@ async function openAccount(id) {
   document.getElementById('acc-tag-card').style.display = id ? '' : 'none'
   document.getElementById('acc-old-card').style.display = id ? '' : 'none'
   document.getElementById('acc-delete-bar').style.display = id ? '' : 'none'
+  renderSharedCard(id ? a : null)
   if (id) {
     document.getElementById('f-tag').value = a.tag
     const n = rulesFor(a.tag).length
@@ -1084,7 +1111,12 @@ async function renameTag() {
 
 async function deleteAccount() {
   const a = accounts.find(x => x.id === editAccountId)
-  if (!confirm(t('set.js.confirm_delete_account', { name: a?.label }))) return
+  // Removing the settings account first says where the shared settings go.
+  const next = isHome(a) ? nextHome(a) : null
+  const question = !isHome(a) ? t('set.js.confirm_delete_account', { name: a?.label })
+    : next ? t('set.accounts.shared_remove', { name: a?.label, next: next.label || next.user })
+    : t('set.accounts.shared_remove_last', { name: a?.label })
+  if (!confirm(question)) return
   try {
     await invoke('remove_account', { id: editAccountId })
     await restartImap()
@@ -1139,9 +1171,47 @@ function rulePattern(r) {
   return [r.sender, r.subject, r.kind === 'link' ? r.link_prefix : r.body].filter(x => x).join(' · ')
 }
 
+// With one account chosen: give all its rules to another account too, or take them off it (rules for all accounts
+// are not touched). No choice of single rules: the account is the selection.
+function renderRuleBulk(tag) {
+  const el = document.getElementById('rule-bulk')
+  const own = tag ? rules.filter(r => (r.tags || []).includes(tag)) : []
+  el.style.display = own.length ? '' : 'none'
+  if (!own.length) return
+  const others = accounts.filter(a => a.tag !== tag)
+  el.innerHTML = `<span>${tn('set.rules.bulk_n', own.length)}</span>` +
+    (others.length ? `<select onchange="assignRules(this.value); this.value = ''"><option value="">${t('set.rules.bulk_add')}</option>${others.map(a => `<option value="${esc(a.tag)}">${esc(a.label || a.user)}</option>`).join('')}</select>` : '') +
+    `<button onclick="unassignRules()">${t('set.rules.bulk_remove')}</button>`
+}
+
+async function assignRules(to) {
+  const from = document.getElementById('rule-account').value
+  if (!to || !from) return
+  try {
+    rules = await invoke('assign_rules', { from, to })
+    renderRuleList()
+    showToast(t('set.rules.bulk_added', { name: accounts.find(a => a.tag === to)?.label || to }), 'success')
+  } catch(e) { showToast(t('set.js.error', { e }), 'error') }
+}
+
+async function unassignRules() {
+  const tag = document.getElementById('rule-account').value
+  const a = accounts.find(x => x.tag === tag)
+  const own = rules.filter(r => (r.tags || []).includes(tag))
+  const orphans = own.filter(r => r.tags.length === 1).length
+  const question = tn('set.rules.bulk_remove_confirm', own.length, { name: a?.label || tag }) + (orphans ? '\n' + tn('set.rules.bulk_orphans', orphans) : '')
+  if (!confirm(question)) return
+  try {
+    rules = await invoke('unassign_rules', { tag })
+    renderRuleList()
+    showToast(t('set.rules.bulk_removed'), 'success')
+  } catch(e) { showToast(t('set.js.error', { e }), 'error') }
+}
+
 function renderRuleList() {
   const q = document.getElementById('rule-filter').value.trim().toLowerCase()
   const tag = document.getElementById('rule-account').value
+  renderRuleBulk(tag)
   const shown = rules.map((r, i) => [r, i]).filter(([r]) =>
     (!tag || appliesTo(r, tag)) &&
     (!q || [r.label, r.sender, r.subject, r.body, r.link_prefix].some(v => (v || '').toLowerCase().includes(q))))
@@ -1912,6 +1982,7 @@ async function setupListeners() {
     showToast(`${data.account}: ${data.code} (${data.rule})`, 'success')
   })
   await ev.listen('account-status', (event) => updateStatus(event.payload))
+  await ev.listen('settings-changed', async () => { await loadShared(); if (!editAccountId) renderAccountList(); else renderSharedCard(accounts.find(x => x.id === editAccountId)) })
   await ev.listen('api-status', (event) => renderApiStatus(event.payload))
   await ev.listen('log-entry', (event) => onLogEntry(event.payload))
 }
@@ -1967,68 +2038,17 @@ async function pickLanguage(code) {
   await setLanguage(code)
 }
 // ---- Actions: Schnellaktionen und Kategorien ----
-const ACTION_INFO = {
-  get archive() { return [t('set.js.a_done'), t('set.js.a_done_hint'), 'E'] },
-  get keep() { return [t('set.js.a_keep'), t('set.js.a_keep_hint'), 'K'] },
-  get file() { return [t('set.js.a_file'), t('set.js.a_file_hint'), 'F'] },
-  get delete() { return [t('set.js.delete'), t('set.js.a_delete_hint'), t('set.js.key_del')] },
-  get read() { return [t('set.js.a_read'), t('set.js.a_read_hint'), 'U'] },
-  get noise() { return [t('set.js.a_noise'), t('set.js.a_noise_hint'), 'N'] },
-}
-const EXIT_ACTIONS = ['archive', 'file', 'delete'], MARK_ACTIONS = ['keep', 'read', 'noise']
-const ICON = {
-  archive: '<path d="m5 12 5 5L20 7"/>',
-  file: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-  delete: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>',
-  keep: '<path d="M6 3h12v18l-6-4.5L6 21z"/>',
-  read: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-  noise: '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>',
-  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
-}
-const svg = n => `<svg viewBox="0 0 24 24" class="pv-i">${ICON[n]}</svg>`
 const CAT_COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#ec4899', '#8b5cf6', '#ef4444', '#14b8a6', '#64748b']
-let actOrder = [], actOn = new Set(), categories = [], catTimer = null
+let categories = [], catTimer = null
 
 async function loadActions() {
   const st = await invoke('get_app_status')
-  const on = st.actions || []
-  // Eingeschaltete in ihrer Reihenfolge, danach die übrigen.
-  actOrder = [...on, ...(st.all_actions || []).filter(a => !on.includes(a))]
-  actOn = new Set(on)
+  document.getElementById('allow-delete').checked = (st.actions || []).includes('delete')
   categories = (st.categories || []).map(c => ({ ...c }))
   document.getElementById('send-wait').value = st.send_wait ?? 10
   document.getElementById('mark-read-open').checked = st.mark_read_on_open !== false
-  renderActionLists(); renderCategories(); renderPreview()
+  renderCategories()
   invoke('list_folders').then(names => { document.getElementById('folder-names').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('') }).catch(() => {})
-}
-function renderActionLists() {
-  const row = (a, list) => {
-    const [name, hint, key] = ACTION_INFO[a] || [a, '', '']
-    const i = list.indexOf(a)
-    const fixed = a === 'archive'
-    return `<div class="act-row ${actOn.has(a) ? '' : 'off'}">
-      <label class="check"><input type="checkbox" ${actOn.has(a) ? 'checked' : ''} onchange="toggleAction('${a}', this.checked)"> ${svg(a)} <b>${esc(name)}</b> <span class="hint">– ${esc(fixed ? t('set.js.a_fixed_hint', { hint }) : hint)}</span></label>
-      <span class="kbd">${key}</span>
-      ${fixed ? `<span class="fixed-pos" title="${t('set.js.fixed_pos')}">📌</span>` : `<button class="btn-sm" title="${t('set.js.move_up')}" ${i === 0 ? 'disabled' : ''} onclick="moveAction('${a}', -1)">↑</button>
-      <button class="btn-sm" title="${t('set.js.move_down')}" ${i === list.length - 1 ? 'disabled' : ''} onclick="moveAction('${a}', 1)">↓</button>`}
-    </div>`
-  }
-  // Oben nach unten = in der Leiste links nach rechts; Done steht fest am Ende.
-  const exits = actOrder.filter(a => EXIT_ACTIONS.includes(a) && a !== 'archive'), marks = actOrder.filter(a => MARK_ACTIONS.includes(a))
-  document.getElementById('act-exits').innerHTML = exits.map(a => row(a, exits)).join('') + row('archive', [])
-  document.getElementById('act-marks').innerHTML = marks.map(a => row(a, marks)).join('')
-}
-function toggleAction(a, on) { on ? actOn.add(a) : actOn.delete(a); renderActionLists(); renderPreview(); saveActions() }
-function moveAction(a, dir) {
-  if (a === 'archive') return
-  const group = EXIT_ACTIONS.includes(a) ? EXIT_ACTIONS.filter(x => x !== 'archive') : MARK_ACTIONS
-  const members = actOrder.filter(x => group.includes(x))
-  const i = members.indexOf(a), j = i + dir
-  if (j < 0 || j >= members.length) return
-  ;[members[i], members[j]] = [members[j], members[i]]
-  let k = 0
-  actOrder = actOrder.map(x => group.includes(x) ? members[k++] : x)
-  renderActionLists(); renderPreview(); saveActions()
 }
 async function setSendWait(value) {
   const n = Math.min(60, Math.max(0, parseInt(value) || 0))
@@ -2038,27 +2058,9 @@ async function setSendWait(value) {
 async function setMarkReadOnOpen(on) {
   try { await invoke('set_mark_read_on_open', { on }); showToast(on ? t('set.actions.opening_a_mail_marks') : t('set.js.stay_unread'), 'success') } catch (e) { showToast(String(e), 'error') }
 }
-async function saveActions() {
-  const actions = actOrder.filter(a => actOn.has(a))
+async function setAllowDelete(on) {
+  const actions = ['archive', 'keep', 'file', ...(on ? ['delete'] : [])]
   try { await invoke('set_actions', { actions }) } catch (e) { showToast(String(e), 'error') }
-}
-// Vorschau einer Karte, so wie sie im Fenster beim Überfahren aussieht.
-function renderPreview() {
-  const on = actOrder.filter(a => actOn.has(a))
-  const done = on.includes('archive')
-  const others = on.filter(a => EXIT_ACTIONS.includes(a) && a !== 'archive')
-  const room = 4 - (done ? 1 : 0)
-  const exits = [...others.slice(0, room), ...(done ? ['archive'] : [])]
-  const marks = on.filter(a => MARK_ACTIONS.includes(a))
-  const more = others.length > room || marks.length > 3
-  const hBtn = a => `<span class="pv-b ${a === 'archive' ? 'main' : ''}">${svg(a)}</span>`
-  document.getElementById('act-preview').innerHTML = `<div class="pv-card">
-    <div class="pv-head"><span class="pv-av">JW</span><div><b>Jana Wolff</b><small>${t('set.js.pv_meta')}</small></div></div>
-    <div class="pv-subj">${t('set.js.pv_subj')}</div>
-    <div class="pv-prev">${t('set.js.pv_prev')}</div>
-    ${exits.length || more ? `<div class="pv-h ${marks.length ? 'over' : ''}">${more ? `<span class="pv-b">${svg('more')}</span>` : ''}${exits.map(hBtn).join('')}</div>` : ''}
-    ${marks.length ? `<div class="pv-v ${exits.length || more ? 'under' : ''}">${marks.slice(0, 3).map(a => `<span class="pv-b">${svg(a)}</span>`).join('')}</div>` : ''}
-  </div>`
 }
 function renderCategories() {
   document.getElementById('cat-list').innerHTML = categories.map((c, i) => `<div class="cat-row">
@@ -2079,16 +2081,15 @@ function editCategory(i, field, value, now) {
     if (f) f.value = value
   }
   categories[i][field] = value
-  renderPreview()
   clearTimeout(catTimer)
   catTimer = setTimeout(saveCategories, now ? 0 : 600)
 }
 function moveCategory(i, dir) {
   const j = i + dir
   ;[categories[i], categories[j]] = [categories[j], categories[i]]
-  renderCategories(); renderPreview(); saveCategories()
+  renderCategories(); saveCategories()
 }
-function removeCategory(i) { categories.splice(i, 1); renderCategories(); renderPreview(); saveCategories() }
+function removeCategory(i) { categories.splice(i, 1); renderCategories(); saveCategories() }
 function addCategory() {
   categories.push({ id: 'cat-' + Date.now().toString(36), name: '', folder: '', color: CAT_COLORS[categories.length % CAT_COLORS.length] })
   renderCategories()

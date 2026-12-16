@@ -8,4 +8,5 @@ pub mod log;
 pub mod migrate;
 pub mod notify;
 pub mod open;
+pub mod shared;
 pub mod status;

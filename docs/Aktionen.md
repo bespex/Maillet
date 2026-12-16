@@ -4,6 +4,8 @@ Konzept für eine flexible Werkzeugleiste pro Mail. Ergänzt das [Bedienkonzept]
 
 > **Stand 2026-12-13:** nachgezogen auf das gemeinsame Bedienkonzept. **Merken** (Stern, Taste `K`) ersetzt die Aktionen Aufgabe und Anpinnen; dazu kamen **In den Fokus nehmen** (`I`), **Antworten** (`R`) und **Weiterleiten** (`W`). Die Aktionen gibt es an der Fokus-Karte, an jeder Zeile und in der Mail-Ansicht. Kategorien, Ablage-Wähler und die Einstellungsseite gelten unverändert.
 
+> **Stand 2026-12-16:** Die Aktionen stehen jetzt **fest**, wie in der Android-App; die Abschnitte 4, 6 und 8 gelten nur noch, soweit hier nichts anderes steht. Fokus-Karte: Antworten · Merken · Ablegen · Löschen · Erledigt (beschriftet nur die äußeren), Zeit und ⋯ oben rechts. Beim Überfahren einer Zeile: ⋯ abgesetzt, dann dieselbe Folge; unter Nebenbei steht statt Antworten „Künftig im Blick“. ⋯ ist überall dasselbe Menü. Einstellbar sind nur noch „Löschen im Eingang erlauben“ und die Kategorien.
+
 ---
 
 ## 1. Ausgangslage

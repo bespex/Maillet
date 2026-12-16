@@ -331,7 +331,9 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .tag.draft{color:var(--sx-warn);border-color:color-mix(in srgb,var(--sx-warn) 45%,var(--sx-line))}
 .rd-answer{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:8px 12px;border-radius:var(--sx-radius-l);background:var(--sx-accent-soft);font-size:12.5px}
 .nrow.wait{opacity:.75}
-.focus-tags{display:flex;gap:6px;flex-wrap:wrap}
+.focus-tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.focus-tags .grow{flex:1}
+.focus-time{font-size:12px;color:var(--sx-ink-2)}
 /* Beim Schreiben stehen Meldungen über der Knopfzeile, nicht darauf. */
 #compose:not([hidden])~#toasts{bottom:calc(var(--sth) + 62px)}
 .rd-top{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--sx-line)}
@@ -407,6 +409,10 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .focus-tag{align-self:flex-start;font-size:10.5px;font-weight:800;letter-spacing:.09em;color:var(--sx-accent-ink);background:color-mix(in srgb,var(--sx-accent) 13%,transparent);padding:2px 8px;border-radius:20px}
 .focus-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
 .focus-acts .grow{flex:1}
+.focus-acts .ab.ico{padding:7px 12px;min-height:34px}
+.focus-acts .ab.ico.on{color:var(--sx-warn)}
+.nacts .nsep{width:1px;align-self:stretch;margin:5px 3px;background:var(--sx-line)}
+.float .pk-opt kbd{margin-left:auto}
 /* Mailzeilen wie am Handy (A40, A43): die Zeit in eigener Spalte vorn, der Absender in kleinen Großbuchstaben, der Betreff
    in der Schrift der Mail. Ungelesen: ein Strich am linken Rand und volle Tinte; gelesen tritt ins Grau. Linien ab dem Text. */
 .nlist{display:flex;flex-direction:column}
@@ -542,7 +548,7 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
     </div>
     <div class="tabs" role="tablist">
       <button class="tab" id="tabHome" data-act="home" role="tab"><svg class="i sm"><use href="#i-view"/></svg><span class="lab"></span><span class="n" id="navBadge" hidden></span></button>
-      <button class="tab" id="navKept" data-act="kept" role="tab"><svg class="i sm"><use href="#i-bookmark"/></svg><span class="lab"></span><span class="n" id="keptBadge" hidden></span></button>
+      <button class="tab" id="navKept" data-act="kept" role="tab"><svg class="i sm"><use href="#i-star"/></svg><span class="lab"></span><span class="n" id="keptBadge" hidden></span></button>
       <button class="tab" id="navBoxes" data-act="boxes" role="tab"><svg class="i sm"><use href="#i-inbox"/></svg><span class="lab"></span></button>
     </div>
     <div class="side end" data-tauri-drag-region>
@@ -582,7 +588,7 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
     <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></symbol>
-    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.4l2.7 5.5 6 .9-4.4 4.2 1 6L12 17.2 6.7 20l1-6-4.4-4.2 6-.9z"/></symbol>
     <symbol id="i-focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></symbol>
     <symbol id="i-dens1" viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></symbol>
@@ -641,10 +647,9 @@ const CODE_TTL = 120000;
 const TABS = [['tabHome', 'home', 'app.inbox_tab'], ['navKept', 'kept', 'app.kept'], ['navBoxes', 'boxes', 'app.boxes']];
 // Im Postfächer-Reiter liegen auch die Ordneransichten.
 const TAB_VIEWS = { inbox: 'boxes' };
-const DEFAULT_ACTIONS = ['archive', 'keep', 'file', 'noise'];
-const EXITS = ['archive', 'file', 'delete'], MARKS = ['keep', 'read', 'noise'];
 const KEYS = { archive: 'E', keep: 'K', file: 'F', delete: 'Del', read: 'U', noise: 'N', focus: 'I', reply: 'R', forward: 'W' };
-const actList = () => (S.status && S.status.actions) || DEFAULT_ACTIONS;
+// Die Aktionen stehen fest (wie am Handy); nur „Löschen“ im Eingang schaltet man ein.
+const actList = () => ['archive', 'keep', 'file', 'read', 'noise', ...(((S.status && S.status.actions) || []).includes('delete') ? ['delete'] : [])];
 const can = a => actList().includes(a);
 const DEFAULT_CATS = [{ id: 'info', name: 'Info', folder: 'Info', color: '#3b82f6' }];
 const cats = () => (S.status && S.status.categories && S.status.categories.length ? S.status.categories : DEFAULT_CATS);
@@ -749,10 +754,16 @@ function onboarding() {
 // Mail als Karte „Im Fokus“ (oder die, die man selbst in den Fokus genommen hat), den Rest als „Danach“,
 // darunter „Nebenbei“, immer offen und erst leer, wenn auch das erledigt ist (A43 der Android-App).
 // Gemerkte Mails (Stern) stehen unter „Gemerkt“.
-const FOCUS_KEY = 'maillet.focus';
-const mailKey = m => m.message_id || m.id;
-const getFocusKey = () => { try { return localStorage.getItem(FOCUS_KEY); } catch (e) { return null; } };
-const setFocusKey = k => { try { localStorage.setItem(FOCUS_KEY, k); } catch (e) { /* ohne Speicher gilt die Ankunft */ } };
+// Die Wahl gilt auf allen Geräten (gemeinsame Einstellungen, A61): erkannt an der Message-ID, mit dem Absender, denn
+// stellt man ihn danach unter „Nebenbei“, endet die Wahl.
+const normId = s => (s || '').replace(/^<|>$/g, '');
+const mailKey = m => normId(m.message_id) || m.id;
+const getFocusKey = () => (S.focusWish && S.focusWish.id) || null;
+function setFocus(id, from) {
+  S.focusWish = id ? { id: normId(id), from: (from || '').toLowerCase() } : null;
+  invoke('set_focus', { id: id ? normId(id) : null, from: from || null }).catch(e => toast(String(e), true));
+}
+const loadFocus = () => invoke('get_focus').then(f => { S.focusWish = f && f.id ? f : null; }).catch(() => {});
 const byDate = dir => (a, b) => dir * ((a.date || 0) - (b.date || 0));
 // Altbestand: Mails ohne Stern, die vor dem festen Stichtag des Kontos eingetroffen sind (nach
 // „Liegen lassen, ausblenden“). Sie stehen nur als Zahl am Fuß und zählen nicht.
@@ -891,22 +902,22 @@ function doneEmpty(note) {
 function focusCard(m) {
   const codes = (m.findings || []).filter(f => f.feature === 'otp');
   return `<div class="mcard focus ${m.seen ? 'read' : ''} ${fresh(m.id)}" data-act="open" data-id="${esc(m.id)}" tabindex="0">
-    <div class="focus-tags"><span class="focus-tag">${t('home.focus_tag')}</span>${stateTags(m)}</div>
-    <div class="mc-head">${statusAvatar(m)}<div class="mc-from"><b>${esc(sender(m))}</b><small>${esc(m.account)} · ${esc(when(m.date))}${m.has_attachments ? ' · 📎' : ''}</small></div></div>
+    <div class="focus-tags"><span class="focus-tag">${t('home.focus_tag')}</span>${stateTags(m)}<span class="grow"></span><span class="focus-time">${esc(when(m.date))}</span>${moreButton(m)}</div>
+    <div class="mc-head">${statusAvatar(m)}<div class="mc-from"><b>${esc(sender(m))}</b><small>${esc(m.account)}${m.has_attachments ? ' · 📎' : ''}</small></div></div>
     <div class="mc-subj">${esc(m.subject || t('mail.no_subject'))}</div>
     ${m.preview ? `<div class="mc-prev">${esc(m.preview)}</div>` : ''}
     ${codes.length ? `<div class="mc-tags">${codes.map(f => `<span class="tag code">${f.kind === 'link' ? t('mail.login_link') : esc(f.value)}</span>`).join('')}</div>` : ''}
     <div class="focus-acts">${mailButtons(m)}</div>
   </div>`;
 }
-// Eine Zeile ohne Karte: Absender · Betreff, Zeit; beim Überfahren die Aktionen (Einstellungen → Actions).
-// Auch hier lässt sich jede Mail direkt entscheiden: Erledigt, Merken, Löschen (wenn freigegeben),
-// In den Fokus nehmen. Erledigt steht ganz rechts.
-const rowActs = (m, withFocus) => {
-  const list = actList();
-  const marks = list.filter(a => MARKS.includes(a) && (a !== 'noise' || m.from_addr));
-  const exits = [...list.filter(a => EXITS.includes(a) && a !== 'archive'), ...(list.includes('archive') ? ['archive'] : [])];
-  return (withFocus ? writeButtons(m) : '') + [...(withFocus ? ['focus'] : []), ...marks, ...exits].map(a => actButton(a, m)).join('');
+// Eine Zeile ohne Karte: Absender · Betreff, Zeit. Beim Überfahren eine feste Folge wie auf der Karte: ⋯ abgesetzt,
+// dann Antworten (unter Nebenbei: Absender umordnen), Merken, Ablegen, Löschen (wenn erlaubt), Erledigt ganz rechts.
+const moreButton = m => `<button class="ib sm" data-act="more" data-id="${esc(m.id)}" title="${t('card.more')}" aria-label="${t('card.more')}">${ic('more', 'sm')}</button>`;
+const rowActs = (m, write) => {
+  const first = write
+    ? (canWrite(m.account_id) ? `<button class="ib sm" data-act="reply" data-id="${esc(m.id)}" title="${keyTip(t('card.reply'), 'reply')}">${ic('reply', 'sm')}</button>` : '')
+    : actButton('noise', m);
+  return `${moreButton(m)}<span class="nsep"></span>${first}${['keep', 'file', 'delete', 'archive'].filter(can).map(a => actButton(a, m)).join('')}`;
 };
 // Nebenbei (A43): immer nach Tagen, die neueste zuerst, in der ruhigen Form (kleiner, grau, Absender nicht fett), damit es
 // nie wie „Danach“ aussieht. Es ändert nur die Dichte: neben Wichtigem kompakt, allein die gewählte.
@@ -990,7 +1001,7 @@ const thenRow = m => mailRow(m, { attrs: openAttrs(m), cls: m.seen ? 'read' : ''
 // Besondere Zustände einer Mail als kleines Abzeichen am Absender-Symbol (rechts unten),
 // sichtbar ohne Überfahren. Weitere Zustände können hier dazukommen.
 function statusAvatar(m, cls = '') {
-  const badge = isKept(m.id) ? `<span class="av-badge kept" title="${t('app.kept')}">${ic('bookmark', 'filled')}</span>` : '';
+  const badge = isKept(m.id) ? `<span class="av-badge kept" title="${t('app.kept')}">${ic('star', 'filled')}</span>` : '';
   return `<span class="av-wrap">${avatar(m, cls)}${badge}</span>`;
 }
 const isKept = id => ((S.data && S.data.kept) || []).some(p => p.id === id || (p.message_id && S.data.mails.some(m => m.id === id && m.message_id === p.message_id)));
@@ -1053,7 +1064,7 @@ function keptView(d) {
   // Nichts gemerkt und nichts, worauf man wartet: mittig der leere Zustand.
   if (!items.length && !waiting.length && !loading) return `<div class="fill">${empty(t('kept.empty'))}</div>`;
   return `${!items.length && !loading ? '' : `
-    <div class="zone">${ic('bookmark', 'sm')}${t('kept.todo')}<span class="grow"></span><span class="faint">${items.length}${items.length && ageDays(items[0].date) >= 1 ? ` · ${t('kept.oldest', { a: ageText(items[0].date) })}` : ''}</span>${densitySwitch()}</div>
+    <div class="zone">${ic('star', 'sm')}${t('kept.todo')}<span class="grow"></span><span class="faint">${items.length}${items.length && ageDays(items[0].date) >= 1 ? ` · ${t('kept.oldest', { a: ageText(items[0].date) })}` : ''}</span>${densitySwitch()}</div>
     ${items.length ? `<div class="nlist">${items.map(i => i.html).join('')}</div>` : skeleton()}`}
     ${waiting.length ? `<div class="zone">${ic('clock', 'sm')}${t('kept.waiting')}<span class="grow"></span><span class="faint">${waiting.length}</span></div><div class="nlist">${waiting.map(waitRow).join('')}</div>` : ''}`;
 }
@@ -1272,11 +1283,11 @@ function actButton(a, m) {
     case 'archive': return b('archive', 'check', keyTip(t('card.archive'), a), 'main');
     case 'delete': return b('trash', 'trash', keyTip(t('card.delete'), a));
     case 'file': return b('filePick', 'folder', keyTip(t('card.file'), a));
-    case 'keep': return b('keep', 'bookmark', keyTip(isKept(m.id) ? t('card.unkeep') : t('card.keep'), a), isKept(m.id) ? 'on filled' : '');
+    case 'keep': return b('keep', 'star', keyTip(isKept(m.id) ? t('card.unkeep') : t('card.keep'), a), isKept(m.id) ? 'on filled' : '');
     case 'focus': return b('focus', 'focus', keyTip(t('card.focus'), a));
     case 'read': return m.seen ? b('unread', 'eye-off', keyTip(t('card.unread'), a)) : b('read', 'eye', keyTip(t('card.read'), a));
     case 'noise': return m.from_addr ? (m.bulk
-      ? `<button class="ib sm" data-act="kind" data-addr="${esc(m.from_addr)}" data-bulk="0" title="${keyTip(t('card.is_person'), a)}">${ic('user', 'sm')}</button>`
+      ? `<button class="ib sm" data-act="kind" data-addr="${esc(m.from_addr)}" data-bulk="0" title="${keyTip(t('card.is_person'), a)}">${ic('view', 'sm')}</button>`
       : `<button class="ib sm" data-act="kind" data-addr="${esc(m.from_addr)}" data-bulk="1" title="${keyTip(t('card.is_noise'), a)}">${ic('mute', 'sm')}</button>`) : '';
   }
   return '';
@@ -1285,20 +1296,19 @@ function actButton(a, m) {
 const canWrite = acc => { const a = (S.accounts || []).find(x => x.id === acc); return !!a && a.kind !== 'graph'; };
 const writeRef = (m, key) => key ? `data-key="${key}"` : `data-id="${esc(m.id)}"`;
 const writeButtons = (m, key) => canWrite(m.account_id) ? `<button class="ib sm" data-act="reply" ${writeRef(m, key)} title="${keyTip(t('card.reply'), 'reply')}">${ic('reply', 'sm')}</button><button class="ib sm" data-act="forward" ${writeRef(m, key)} title="${keyTip(t('card.forward'), 'forward')}">${ic('forward', 'sm')}</button>` : '';
-// Beschriftete Knöpfe für die Fokus-Karte: Erledigt, Antworten, Merken, Ablegen, dann Markierungen und ⋯.
+// Knöpfe der Fokus-Karte: Antworten links, Erledigt rechts, beide beschriftet; dazwischen Merken, Ablegen, Löschen
+// als Symbole. Alles Weitere steht hinter ⋯ oben rechts.
 function mailButtons(m) {
-  const id = esc(m.id), out = [];
-  const lab = (act, icon, text, tip, cls = '') => `<button class="ab ${cls}" data-act="${act}" data-id="${id}" title="${tip}">${ic(icon, cls.includes('on') ? 'sm filled' : 'sm')}${text}</button>`;
-  if (can('archive')) out.push(lab('archive', 'check', t('reader.done'), keyTip(t('card.archive'), 'archive'), 'main'));
-  if (canWrite(m.account_id)) out.push(lab('reply', 'reply', t(draftFor(m) ? 'reader.write_on' : 'reader.reply'), keyTip(t('card.reply'), 'reply')));
-  if (can('keep')) out.push(lab('keep', 'bookmark', isKept(m.id) ? t('reader.kept') : t('reader.keep'), keyTip(isKept(m.id) ? t('card.unkeep') : t('card.keep'), 'keep'), isKept(m.id) ? 'on' : ''));
-  if (can('file')) out.push(lab('filePick', 'folder', t('reader.file') + ' ▾', keyTip(t('card.file'), 'file')));
-  out.push('<span class="grow"></span>');
-  if (canWrite(m.account_id)) out.push(`<button class="ib sm" data-act="forward" data-id="${id}" title="${keyTip(t('card.forward'), 'forward')}">${ic('forward', 'sm')}</button>`);
-  if (can('read')) out.push(actButton('read', m));
-  if (can('noise') && m.from_addr) out.push(actButton('noise', m));
-  if (can('delete')) out.push(actButton('delete', m));
-  return out.join('');
+  const id = esc(m.id);
+  const lab = (act, icon, text, tip, cls = '') => `<button class="ab ${cls}" data-act="${act}" data-id="${id}" title="${tip}">${ic(icon, 'sm')}${text}</button>`;
+  const sym = (act, icon, tip, cls = '') => `<button class="ab ico ${cls}" data-act="${act}" data-id="${id}" title="${tip}" aria-label="${tip}">${ic(icon, cls === 'on' ? 'sm filled' : 'sm')}</button>`;
+  return (canWrite(m.account_id) ? lab('reply', 'reply', t(draftFor(m) ? 'reader.write_on' : 'reader.reply'), keyTip(t('card.reply'), 'reply')) : '')
+    + '<span class="grow"></span>'
+    + sym('keep', 'star', keyTip(isKept(m.id) ? t('card.unkeep') : t('card.keep'), 'keep'), isKept(m.id) ? 'on' : '')
+    + sym('filePick', 'folder', keyTip(t('card.file'), 'file'))
+    + (can('delete') ? sym('trash', 'trash', keyTip(t('card.delete'), 'delete')) : '')
+    + '<span class="grow"></span>'
+    + lab('archive', 'check', t('reader.done'), keyTip(t('card.archive'), 'archive'), 'main');
 }
 // Eigene Mails (Gesendet, Entwürfe) nennen den Empfänger.
 const isOwn = m => !!m.folder && (m.folder === outOf(m.account_id).sent || m.folder === outOf(m.account_id).drafts_folder);
@@ -1432,11 +1442,11 @@ const freeDelete = m => !!m.folder && ['archive', 'junk', 'folder', 'drafts'].in
 const waitingFor = m => (outOf(m.account_id).waiting || []).find(w => w.message_id && w.message_id === m.message_id);
 function readerToolbar(m) {
   const id = esc(m.id || ''), role = readerRole(m), waiting = waitingFor(m), out = [];
-  const button = (act, icon, label, cls = '', extra = '') => `<button class="ab ${cls}" data-act="${act}" data-id="${id}" ${extra}>${ic(icon, 'sm')}<span>${label}</span></button>`;
+  const button = (act, icon, label, cls = '', extra = '') => `<button class="ab ${cls}" data-act="${act}" data-id="${id}" ${extra}>${ic(icon, cls === 'on' ? 'sm filled' : 'sm')}<span>${label}</span></button>`;
   if (role === 'drafts') return button('writeOn', 'pen', t('reader.write_on'), 'main');
   if (role === 'task') return `<button class="ab main" data-act="taskMove" data-key="${esc(m.key)}" data-to="archive">${ic('check', 'sm')}<span>${t('reader.done')}</span></button><button class="ab" data-act="taskMove" data-key="${esc(m.key)}" data-to="inbox">${ic('focus', 'sm')}<span>${t('reader.focus')}</span></button>${canWrite(m.account_id) ? button('reply', 'reply', t('reader.reply')) : ''}`;
   if (canWrite(m.account_id)) out.push(waiting ? `<button class="ab" data-act="chase" data-key="${esc(outKey(waiting))}" title="${t('wait.chase_tip')}">${ic('reply', 'sm')}<span>${t('wait.chase')}</span></button>` : button('reply', 'reply', t('reader.reply')));
-  if (!m.folder && !waiting && role !== 'trash') out.push(button('keep', 'bookmark', isKept(m.id) ? t('reader.kept') : t('reader.keep'), isKept(m.id) ? 'on' : ''));
+  if (!m.folder && !waiting && role !== 'trash') out.push(button('keep', 'star', isKept(m.id) ? t('reader.kept') : t('reader.keep'), isKept(m.id) ? 'on' : ''));
   if ((!m.folder && !waiting) || (waiting && m.id)) out.push(button('filePick', 'folder', `${t('reader.file')} ▾`));
   if ((((!m.folder && !waiting) || (waiting && m.id)) && can('delete')) || freeDelete(m)) out.push(button('readerDelete', 'trash', S.readerDeleteArmed === m.id ? t('reader.delete_confirm') : t('reader.delete')));
   if (waiting) out.push(`<button class="ab main" data-act="expect" data-key="${esc(outKey(waiting))}" data-on="0">${ic('check', 'sm')}<span>${t('wait.end')}</span></button>`);
@@ -1659,7 +1669,7 @@ async function takeFocus(id) {
     S.data.mails.forEach(x => { if (x.id === id) x.flagged = false; });
   }
   if (S.filter !== 'all' && S.filter !== m.account_id) S.filter = 'all';
-  setFocusKey(mailKey(m));
+  setFocus(mailKey(m), m.from_addr);
   if (S.view !== 'home') { closeReader(); S.view = 'home'; }
   render(); renderReader();
   toast(t('toast.focus'));
@@ -1776,26 +1786,18 @@ async function pickCreate(name) {
   } catch (e) { toast(String(e), true); }
 }
 // Überlauf: Aktionen, die nicht mehr in die Leiste passen.
-function openMore(id, actions, anchor) {
+// Das ⋯-Menü einer Mail: im Lesebereich, an der Fokus-Karte und an jeder Zeile dasselbe.
+function openReaderMore(anchor, m = S.open) {
   closeFloat();
-  const m = mailById(id);
   if (!m) return;
-  const label = { archive: t('card.archive'), keep: isKept(id) ? t('card.unkeep') : t('card.keep'), file: t('card.file'), delete: t('card.delete'), read: m.seen ? t('card.unread') : t('card.read'), noise: m.bulk ? t('card.is_person') : t('card.is_noise') };
-  const el = document.createElement('div');
-  el.className = 'float menu';
-  el.innerHTML = actions.map(a => `<div class="pk-opt" data-run="${a}"><kbd>${KEYS[a]}</kbd>${esc(label[a])}</div>`).join('');
-  placeFloat(el, anchor);
-  el.addEventListener('click', e => { e.stopPropagation(); const o = e.target.closest('[data-run]'); if (o) { closeFloat(); runAction(o.dataset.run, id, anchor); } });
-}
-// Weitere Aktionen im Lesebereich. Vorerst nur „Code-Regel anlegen…“.
-function openReaderMore(anchor) {
-  closeFloat();
-  const m = S.open;
-  if (!m) return;
+  const inReader = m === S.open, onCard = !!anchor.closest('.mcard.focus');
+  // Die Knöpfe der Zeile verschwinden, sobald die Maus im Menü ist; der Ablage-Wähler hängt sich an die Zeile.
+  const home = anchor.closest('.nrow, .mcard') || anchor;
   const el = document.createElement('div');
   el.className = 'float menu';
   const role = readerRole(m), waiting = waitingFor(m), rows = [];
-  const row = (act, icon, key, extra = '') => rows.push(`<div class="pk-opt" data-run="${act}" ${extra}>${ic(icon, 'sm')}${esc(t(key))}</div>`);
+  const HINT = { reply: KEYS.reply, forward: KEYS.forward, done: KEYS.archive, file: KEYS.file, delete: t('set.js.key_del'), keep: KEYS.keep, read: KEYS.read, noise: KEYS.noise, focus: KEYS.focus };
+  const row = (act, icon, key) => rows.push(`<div class="pk-opt" data-run="${act}">${ic(icon, 'sm')}<span>${esc(t(key))}</span>${HINT[act] ? `<kbd>${HINT[act]}</kbd>` : ''}</div>`);
   if (role === 'drafts') {
     row('writeOn', 'pen', 'reader.write_on');
     row('delete', 'trash', 'reader.delete');
@@ -1807,7 +1809,7 @@ function openReaderMore(anchor) {
     if (canWrite(m.account_id)) row(waiting ? 'chase' : 'reply', 'reply', waiting ? 'wait.chase' : 'reader.reply');
     if (canWrite(m.account_id)) row('forward', 'forward', 'card.forward');
     row('waitToggle', 'clock', waiting ? 'wait.end' : 'wait.start');
-    if (waiting && m.id) { row('file', 'folder', 'reader.file'); if (can('delete')) row('delete', 'trash', 'reader.delete'); }
+    if (waiting && m.id) { row('file', 'folder', 'card.file'); if (can('delete')) row('delete', 'trash', 'reader.delete'); }
   } else if (m.folder) {
     if (canWrite(m.account_id)) row('reply', 'reply', 'reader.reply');
     if (canWrite(m.account_id)) row('forward', 'forward', 'card.forward');
@@ -1817,13 +1819,15 @@ function openReaderMore(anchor) {
     if (canWrite(m.account_id)) row('forward', 'forward', 'card.forward');
     rows.push('<div class="pk-sep"></div>');
     if (waiting) row('waitEnd', 'check', 'wait.end'); else row('done', 'check', 'reader.done');
-    row('file', 'folder', 'reader.file');
+    row('file', 'folder', 'card.file');
     if (can('delete')) row('delete', 'trash', 'reader.delete');
     rows.push('<div class="pk-sep"></div>');
-    if (!waiting) row('keep', 'bookmark', isKept(m.id) ? 'card.unkeep' : 'reader.keep');
-    if (!waiting && getFocusKey() !== mailKey(m)) row('focus', 'focus', 'reader.focus');
+    if (!waiting) row('keep', 'star', isKept(m.id) ? 'card.unkeep' : 'reader.keep');
+    row('read', m.seen ? 'eye-off' : 'eye', m.seen ? 'card.unread' : 'card.read');
+    if (m.from_addr) row('noise', m.bulk ? 'view' : 'mute', m.bulk ? 'card.sender_person' : 'card.sender_noise');
+    if (!waiting && !onCard && getFocusKey() !== mailKey(m)) row('focus', 'focus', 'reader.focus');
   }
-  if (!m.folder && !m.task) { if (rows.length) rows.push('<div class="pk-sep"></div>'); row('ruleFromMail', 'key', 'reader.rule_from_mail'); }
+  if (inReader && !m.folder && !m.task) { if (rows.length) rows.push('<div class="pk-sep"></div>'); row('ruleFromMail', 'key', 'reader.rule_from_mail'); }
   el.innerHTML = rows.join('');
   placeFloat(el, anchor);
   el.addEventListener('click', e => {
@@ -1836,9 +1840,11 @@ function openReaderMore(anchor) {
     else if (action === 'done') archive(id);
     else if (action === 'waitEnd') setExpected(waiting, false);
     else if (action === 'waitToggle') setExpected(waiting || m, !waiting);
-    else if (action === 'file') openPicker(id, anchor);
+    else if (action === 'file') openPicker(id, home);
     else if (action === 'delete') role === 'drafts' ? discardReaderDraft(m) : trashMail(id);
     else if (action === 'keep') toggleKeep(id);
+    else if (action === 'read') setSeen(id, !m.seen);
+    else if (action === 'noise') setKind(m.from_addr, !m.bulk);
     else if (action === 'focus') takeFocus(id);
     else if (action === 'taskDone') taskMove(m.key, 'archive');
     else if (action === 'taskFocus') taskMove(m.key, 'inbox');
@@ -2145,7 +2151,7 @@ async function taskMove(key, to) {
   render();
   try {
     const folder = await invoke('move_task', { ...args, from, to, fromFolder: null });
-    if (to === 'inbox') { setFocusKey(it.mail.message_id); S.view = 'home'; render(); toast(t('toast.focus')); return; }
+    if (to === 'inbox') { setFocus(it.mail.message_id, it.mail.from_addr); S.view = 'home'; render(); toast(t('toast.focus')); return; }
     const undo = () => {
       pendingMoves.set(it.mail.message_id, { status: from, until: Date.now() + PENDING_MS });
       S.tasks = [...S.tasks.filter(x => x.mail.message_id !== it.mail.message_id), { ...it, status: from }]; render();
@@ -2247,6 +2253,8 @@ async function tidyDo(choice) {
 async function setKind(addr, bulk) {
   try {
     await invoke('set_sender_kind', { addr, bulk });
+    // Unter „Nebenbei“ gestellt, verlässt seine Mail auch den Fokus: die spätere Entscheidung gilt.
+    if (bulk && S.focusWish && S.focusWish.from === addr.toLowerCase()) { setFocus(null); render(); }
     toast(t(bulk ? 'toast.is_noise' : 'toast.is_person', { a: addr }), false, {
       label: t('toast.undo'), run: () => invoke('set_sender_kind', { addr, bulk: null }).then(() => toast(t('toast.auto'))),
     });
@@ -2709,7 +2717,7 @@ document.addEventListener('click', e => {
     case 'keep': toggleKeep(id); break;
     case 'focus': takeFocus(id); break;
     case 'filePick': openPicker(id, el); break;
-    case 'more': openMore(id, el.dataset.more.split(','), el); break;
+    case 'more': openReaderMore(el, mailById(id)); break;
     case 'readerMore': openReaderMore(el); break;
     case 'readerDelete':
       if (S.readerDeleteArmed === id) { S.readerDeleteArmed = null; trashMail(id); }
@@ -2887,8 +2895,8 @@ listen('main-shown', ev => {
   if (Date.now() - (S.outAt || 0) > 60000) refreshOut();
 });
 invoke('get_last_code').then(p => { if (p) { const c = JSON.parse(p); if (Date.now() / 1000 - c.timestamp < CODE_TTL / 1000) addCode(c); } }).catch(() => {});
-listen('settings-changed', async () => { await loadI18n(); renderStatic(); S.inboxBase = null; render(); renderReader(); refreshStatus(); if (S.view === 'inbox') refreshInbox(); });
-loadI18n().then(() => { renderStatic(); render(); refresh(); refreshStatus(); refreshTasks(); refreshOut(); });
+listen('settings-changed', async () => { await loadI18n(); await loadFocus(); renderStatic(); S.inboxBase = null; render(); renderReader(); refreshStatus(); if (S.view === 'inbox') refreshInbox(); });
+Promise.all([loadI18n(), loadFocus()]).then(() => { renderStatic(); render(); refresh(); refreshStatus(); refreshTasks(); refreshOut(); });
 </script>
 </body>
 </html>

@@ -143,6 +143,8 @@
     old_restore: () => 0,
     get_app_status: () => appStatus,
     get_accounts: () => accounts,
+    list_providers: () => [],
+    get_shared_status: () => ({ account: 'acc-gmail', label: 'alex.doe@gmail.com', missing: false, ids: { 'acc-gmail': 'm1', 'acc-work': 'm2', 'acc-proton': 'm3' } }),
     get_rules: () => rules,
     get_status: () => statuses,
     get_log: () => [...log],

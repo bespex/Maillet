@@ -12,3 +12,6 @@ CLAUDE.md
 .vscode/
 *.swp
 .DS_Store
+
+# Python caches
+__pycache__/

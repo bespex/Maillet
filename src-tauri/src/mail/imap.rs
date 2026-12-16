@@ -445,6 +445,12 @@ impl Commands {
         self.run(account, FolderCount(folder.to_string())).await.map(Some)
     }
 
+    /// A short mark of `folder` that changes with every mail stored or deleted there: UIDVALIDITY, UIDNEXT and the
+    /// number of mails, from one STATUS command, without opening the folder.
+    pub async fn folder_mark(&self, account: &AccountConfig, folder: &str) -> Result<String> {
+        self.run(account, FolderMark(folder.to_string())).await
+    }
+
     /// A folder at a glance: counts, mails of the last `days` days and the newest `latest` mails.
     /// A few small requests, whatever the size of the folder; marks nothing as read.
     pub async fn glance(&self, account: &AccountConfig, folder: &str, days: u32, latest: u32) -> Result<Glance> {
@@ -474,6 +480,16 @@ impl Commands {
     /// Stores a message in `folder` with the given flags, e.g. `(\\Seen \\Draft)`.
     pub async fn append(&self, account: &AccountConfig, folder: &str, flags: &str, raw: &[u8]) -> Result<()> {
         self.run(account, Append { folder: folder.to_string(), flags: flags.to_string(), raw: raw.to_vec() }).await
+    }
+
+    /// The settings mails of `scope` in `folder` (A61): UID and the text of their JSON attachment.
+    pub async fn read_settings(&self, account: &AccountConfig, folder: &str, scope: &str) -> Result<Vec<(u32, String)>> {
+        self.run(account, ReadSettings { folder: folder.to_string(), scope: scope.to_string(), mailbox: account.mailbox.clone() }).await
+    }
+
+    /// Deletes these mails of `folder` for good.
+    pub async fn delete_uids(&self, account: &AccountConfig, folder: &str, uids: &[u32]) -> Result<()> {
+        self.run(account, DeleteUids { folder: folder.to_string(), uids: uids.to_vec(), mailbox: account.mailbox.clone() }).await
     }
 
     /// Whether `folder` holds a mail with this Message-ID.
@@ -801,6 +817,14 @@ impl AsyncOp<(u32, u32)> for FolderCount {
     }
 }
 
+struct FolderMark(String);
+impl AsyncOp<String> for FolderMark {
+    async fn call(&self, s: &mut Session) -> Result<String> {
+        let mb = with_timeout(s.status(encode(&self.0), "(MESSAGES UIDNEXT UIDVALIDITY)")).await.with_context(|| format!("STATUS of '{}' failed", self.0))?;
+        Ok(format!("{}:{}:{}", mb.uid_validity.unwrap_or(0), mb.uid_next.unwrap_or(0), mb.exists))
+    }
+}
+
 struct FolderGlance {
     folder: String,
     since: String,
@@ -843,6 +867,86 @@ struct Append {
 impl AsyncOp<()> for Append {
     async fn call(&self, s: &mut Session) -> Result<()> {
         with_timeout(s.append(encode(&self.folder), Some(&self.flags), None, &self.raw)).await.with_context(|| format!("Failed to store the mail in '{}'", self.folder))
+    }
+}
+
+/// The settings mails of one scope: all mails of the folder are looked at, as not every server searches its own headers.
+struct ReadSettings {
+    folder: String,
+    scope: String,
+    mailbox: String,
+}
+impl AsyncOp<Vec<(u32, String)>> for ReadSettings {
+    async fn call(&self, s: &mut Session) -> Result<Vec<(u32, String)>> {
+        let result = async {
+            let mb = with_timeout(s.select(encode(&self.folder))).await.with_context(|| format!("Failed to open '{}'", self.folder))?;
+            if mb.exists == 0 {
+                return Ok(vec![]);
+            }
+            let query = format!("(UID FLAGS BODY.PEEK[HEADER.FIELDS ({})])", crate::base::shared::HEADER);
+            let stream = with_timeout(s.uid_fetch("1:*", &query)).await.context("FETCH failed")?;
+            let fetches: Vec<_> = tokio::time::timeout(COMMAND_TIMEOUT, stream.try_collect()).await.context("Server did not respond – connection lost")??;
+            let mut uids = vec![];
+            for f in &fetches {
+                let Some(uid) = f.uid else { continue };
+                if f.flags().any(|x| matches!(x, async_imap::types::Flag::Deleted)) {
+                    continue;
+                }
+                let head = String::from_utf8_lossy(f.header().unwrap_or(&[])).to_string();
+                let value = head.split_once(':').map(|(_, v)| v.trim().to_string()).unwrap_or_default();
+                if value.eq_ignore_ascii_case(&self.scope) {
+                    uids.push(uid);
+                }
+            }
+            let mut out = vec![];
+            for uid in uids {
+                let raw = fetch_raw(s, uid).await?;
+                if let Some(text) = settings_text(&raw) {
+                    out.push((uid, text));
+                }
+            }
+            Ok::<_, anyhow::Error>(out)
+        }
+        .await;
+        with_timeout(s.select(encode(&self.mailbox))).await?;
+        result
+    }
+}
+
+/// The JSON attachment of a settings mail.
+pub(crate) fn settings_text(raw: &[u8]) -> Option<String> {
+    use mail_parser::MimeHeaders;
+    let msg = mail_parser::MessageParser::default().parse(raw)?;
+    let text = msg
+        .attachments()
+        .find(|p| p.attachment_name() == Some(crate::base::shared::FILE) || p.content_type().is_some_and(|c| c.c_type.eq_ignore_ascii_case("application") && c.subtype().is_some_and(|t| t.eq_ignore_ascii_case("json"))))
+        .map(|p| String::from_utf8_lossy(p.contents()).to_string());
+    text
+}
+
+struct DeleteUids {
+    folder: String,
+    uids: Vec<u32>,
+    mailbox: String,
+}
+impl AsyncOp<()> for DeleteUids {
+    async fn call(&self, s: &mut Session) -> Result<()> {
+        if self.uids.is_empty() {
+            return Ok(());
+        }
+        let set = self.uids.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
+        let result = async {
+            with_timeout(s.select(encode(&self.folder))).await.with_context(|| format!("Failed to open '{}'", self.folder))?;
+            let _: Vec<_> = with_timeout(s.uid_store(&set, "+FLAGS.SILENT (\\Deleted)")).await?.try_collect().await?;
+            // Servers without UIDPLUS refuse this; the mails are marked as deleted, which hides them.
+            if let Ok(gone) = with_timeout(s.uid_expunge(&set)).await {
+                let _: std::result::Result<Vec<_>, _> = gone.try_collect().await;
+            }
+            Ok::<_, anyhow::Error>(())
+        }
+        .await;
+        with_timeout(s.select(encode(&self.mailbox))).await?;
+        result
     }
 }
 

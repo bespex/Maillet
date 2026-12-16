@@ -170,12 +170,13 @@ Ziel: Antworten, Weiterleiten und Mail-Links wie gewohnt, gleich wie am Handy (A
 Voraussetzung: keine
 
 - [ ] T33 Gemeinsame Einstellungen im Ordner „Maillet“ auf dem Server
+- [ ] T51 Regeln für Einmal-Codes in den gemeinsamen Einstellungen
 - [ ] T34 Allen antworten
 - [ ] T35 Signatur je Konto
 - [ ] T36 Bcc
 - [ ] T37 Mehrere Absenderadressen je Konto (Aliase)
 - [ ] T38 Maillet als Mail-Programm für `mailto:`-Links
-- [ ] T39 Wörter der Kästchen beim Schreiben angleichen
+- [x] T39 Wörter der Kästchen beim Schreiben angleichen
 
 Prüfung: Desktop-Vorschau, dann Testserver: Eine Antwort an alle mit Bcc, Signatur und Alias kommt richtig an; eine am Desktop geänderte Signatur steht danach auch am Handy.
 

@@ -2,6 +2,7 @@
 
 mod attachments;
 mod compose;
+mod shared_sync;
 mod shortcut;
 mod tidy;
 mod tray;
@@ -321,7 +322,7 @@ async fn list_folders(state: State<'_, AppState>) -> Result<Vec<String>, String>
     let accounts: Vec<_> = config::accounts_with_passwords_in(&state.config).await.map_err(err)?.into_iter().filter(|a| !a.server.is_empty() && !a.pass.is_empty()).collect();
     let commands = &state.commands;
     let lists = futures_util::future::join_all(accounts.iter().map(|a| commands.list_folders(a))).await;
-    let mut all: Vec<String> = lists.into_iter().filter_map(Result::ok).flatten().collect();
+    let mut all: Vec<String> = lists.into_iter().filter_map(Result::ok).flatten().filter(|f| !crate::base::shared::is_settings_folder(f)).collect();
     all.sort();
     all.dedup();
     Ok(all)
@@ -677,7 +678,9 @@ async fn set_sender_kind(app: AppHandle, addr: String, bulk: Option<bool>) -> Re
         state.check_now.notify_waiters();
     }
     let shared = state.config.clone();
-    async_runtime::spawn_blocking(move || config::set_sender_kind(&shared, &addr, bulk)).await.map_err(|e| e.to_string())?.map_err(err)
+    let done = async_runtime::spawn_blocking(move || config::set_sender_kind(&shared, &addr, bulk)).await.map_err(|e| e.to_string())?.map_err(err);
+    shared_sync::poke(&app);
+    done
 }
 
 /// Where an archived mail went – enough to bring it back.
@@ -769,13 +772,19 @@ fn add_account(state: State<AppState>, account: AccountConfig) -> Result<Vec<Acc
 }
 
 #[tauri::command]
-fn update_account(state: State<AppState>, account: AccountConfig) -> Result<Vec<AccountConfig>, String> {
-    config::update_account(&state.config, account).map_err(err)
+fn update_account(app: AppHandle, state: State<AppState>, account: AccountConfig) -> Result<Vec<AccountConfig>, String> {
+    let accounts = config::update_account(&state.config, account).map_err(err)?;
+    shared_sync::poke(&app);
+    Ok(accounts)
 }
 
+/// Removes an account; if it holds the shared settings, they move to the next account first (A61).
 #[tauri::command]
-fn remove_account(state: State<AppState>, id: String) -> Result<Vec<AccountConfig>, String> {
-    let accounts = config::remove_account(&state.config, &id).map_err(err)?;
+async fn remove_account(app: AppHandle, id: String) -> Result<Vec<AccountConfig>, String> {
+    shared_sync::before_remove(&app, &id).await;
+    let state = app.state::<AppState>();
+    let (shared, gone) = (state.config.clone(), id.clone());
+    let accounts = async_runtime::spawn_blocking(move || config::remove_account(&shared, &gone)).await.map_err(|e| e.to_string())?.map_err(err)?;
     state.publish_rules(config::get_rules(&state.config));
     Ok(accounts)
 }
@@ -920,6 +929,18 @@ fn save_rule(state: State<AppState>, rule: rules::DetectionRule) -> Result<Vec<r
 #[tauri::command]
 fn delete_rule(state: State<AppState>, id: String) -> Result<Vec<rules::DetectionRule>, String> {
     config::delete_rule(&state.config, &id).map(|r| state.publish_rules(r)).map_err(err)
+}
+
+/// Every rule of the account `from` checks the account `to` too (by their tags).
+#[tauri::command]
+fn assign_rules(state: State<AppState>, from: String, to: String) -> Result<Vec<rules::DetectionRule>, String> {
+    config::assign_rules(&state.config, &from, &to).map(|r| state.publish_rules(r)).map_err(err)
+}
+
+/// No rule checks the account with this tag any longer.
+#[tauri::command]
+fn unassign_rules(state: State<AppState>, tag: String) -> Result<Vec<rules::DetectionRule>, String> {
+    config::unassign_rules(&state.config, &tag).map(|r| state.publish_rules(r)).map_err(err)
 }
 
 #[tauri::command]
@@ -1290,12 +1311,13 @@ pub fn run() {
         .manage(windows::MainWindowState::default())
         .manage(attachments::AttachmentCache::default())
         .manage(compose::ComposeFiles::default())
+        .manage(shared_sync::SharedSync::default())
         .invoke_handler(tauri::generate_handler![
             list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, set_notify_aside, trash_folder_mail, move_folder_mail, report_blick, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
             get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, find_provider, list_providers, empty_moments, restart_imap,
-            tidy::old_scan, tidy::old_archive, tidy::old_restore, tidy::old_choose, tidy::tidy_old_inbox, compose::send_mail, compose::cancel_send, compose::start_answer, compose::save_draft, compose::read_draft, compose::discard_draft, compose::add_attachments, compose::pick_attachments, compose::forward_attachments, compose::forget_attachments, compose::known_addresses, compose::list_outgoing, compose::set_expected, compose::set_send_wait,
+            tidy::old_scan, tidy::old_archive, tidy::old_restore, tidy::old_choose, tidy::tidy_old_inbox, compose::send_mail, compose::cancel_send, compose::start_answer, compose::save_draft, compose::read_draft, compose::discard_draft, compose::add_attachments, compose::pick_attachments, compose::forward_attachments, compose::forget_attachments, compose::known_addresses, compose::list_outgoing, compose::set_expected, compose::set_send_wait, shared_sync::set_settings_account, shared_sync::get_shared_status, shared_sync::get_focus, shared_sync::set_focus,
             get_status, get_log, clear_log,
-            get_rules, save_rule, delete_rule, move_rule, export_rules, preview_import, apply_import, test_rule, suggest_code_rule, test_rule_on_mail,
+            get_rules, save_rule, delete_rule, move_rule, assign_rules, unassign_rules, export_rules, preview_import, apply_import, test_rule, suggest_code_rule, test_rule_on_mail,
             get_default_rules, get_catalog, get_api_settings, set_api_settings, regenerate_api_token,
             save_json_file, open_json_file, attachments::view_attachment, attachments::save_attachment, show_about, hide_window, window_ready, get_app_info,
             windows::pin_main, popup::get_last_code, popup::copy_code, popup::open_link, popup::hide_code_popup, popup::resize_code_popup,
@@ -1314,6 +1336,7 @@ pub fn run() {
             let keys = handle.state::<AppState>().config.blocking_lock().shortcut.clone();
             shortcut::register(&handle, keys);
             updates::check_in_background(&handle);
+            shared_sync::spawn(handle.clone());
 
             // Features: OTP is one of them.
             let state = handle.state::<AppState>();

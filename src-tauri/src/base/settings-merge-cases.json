@@ -1,0 +1,58 @@
+{
+  "canonical": [
+    {"value": null, "text": "null"},
+    {"value": true, "text": "true"},
+    {"value": 42, "text": "42"},
+    {"value": -7, "text": "-7"},
+    {"value": "Über \"Ablage\"\\\u0001", "text": "\"Über \\\"Ablage\\\"\\\\\\u0001\""},
+    {"value": {"b": 1, "a": [3, {"z": null, "y": "x"}]}, "text": "{\"a\":[3,{\"y\":\"x\",\"z\":null}],\"b\":1}"},
+    {"value": {"pos": 2, "name": "Info", "folder": "Info", "color": "#3b82f6"}, "text": "{\"color\":\"#3b82f6\",\"folder\":\"Info\",\"name\":\"Info\",\"pos\":2}"}
+  ],
+  "merge": [
+    {
+      "name": "the newer entry wins, either way round",
+      "a": {"send.wait": {"v": 10, "t": "2026-12-16T08:00:00.000Z"}},
+      "b": {"send.wait": {"v": 20, "t": "2026-12-16T08:00:00.001Z"}},
+      "merged": {"send.wait": {"v": 20, "t": "2026-12-16T08:00:00.001Z"}}
+    },
+    {
+      "name": "keys from both sides are kept, unknown ones too",
+      "a": {"delete.inbox": {"v": true, "t": "2026-12-16T08:00:00.000Z"}},
+      "b": {"post.times": {"v": ["08:00", "12:00"], "t": "2025-01-01T00:00:00.000Z"}},
+      "merged": {
+        "delete.inbox": {"v": true, "t": "2026-12-16T08:00:00.000Z"},
+        "post.times": {"v": ["08:00", "12:00"], "t": "2025-01-01T00:00:00.000Z"}
+      }
+    },
+    {
+      "name": "a newer deletion beats an older value",
+      "a": {"sender/addr:news@shop.example": {"v": {"box": "aside"}, "t": "2026-12-16T08:00:00.000Z"}},
+      "b": {"sender/addr:news@shop.example": {"v": null, "t": "2026-12-16T09:00:00.000Z"}},
+      "merged": {"sender/addr:news@shop.example": {"v": null, "t": "2026-12-16T09:00:00.000Z"}}
+    },
+    {
+      "name": "a newer value beats an older deletion",
+      "a": {"category/cat-1": {"v": null, "t": "2026-12-16T08:00:00.000Z"}},
+      "b": {"category/cat-1": {"v": {"name": "Info", "folder": "Info", "color": "#3b82f6", "pos": 0}, "t": "2026-12-16T08:30:00.000Z"}},
+      "merged": {"category/cat-1": {"v": {"name": "Info", "folder": "Info", "color": "#3b82f6", "pos": 0}, "t": "2026-12-16T08:30:00.000Z"}}
+    },
+    {
+      "name": "same time: the larger canonical value wins, key order does not matter",
+      "a": {"category/cat-2": {"v": {"name": "x", "folder": "a"}, "t": "2026-12-16T08:00:00.000Z"}},
+      "b": {"category/cat-2": {"v": {"folder": "a", "name": "y"}, "t": "2026-12-16T08:00:00.000Z"}},
+      "merged": {"category/cat-2": {"v": {"folder": "a", "name": "y"}, "t": "2026-12-16T08:00:00.000Z"}}
+    },
+    {
+      "name": "same time: a value beats null",
+      "a": {"sender/addr:a@b.example": {"v": null, "t": "1970-01-01T00:00:00.000Z"}},
+      "b": {"sender/addr:a@b.example": {"v": {"box": "view"}, "t": "1970-01-01T00:00:00.000Z"}},
+      "merged": {"sender/addr:a@b.example": {"v": {"box": "view"}, "t": "1970-01-01T00:00:00.000Z"}}
+    },
+    {
+      "name": "same time, texts",
+      "a": {"home": {"v": "b@example.org", "t": "2026-12-16T08:00:00.000Z"}},
+      "b": {"home": {"v": "a@example.org", "t": "2026-12-16T08:00:00.000Z"}},
+      "merged": {"home": {"v": "b@example.org", "t": "2026-12-16T08:00:00.000Z"}}
+    }
+  ]
+}

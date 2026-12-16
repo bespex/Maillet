@@ -90,6 +90,7 @@ pub async fn old_choose(app: AppHandle, account_id: String, before: Option<i64>)
     let shared = app.state::<AppState>().config.clone();
     let accounts = async_runtime::spawn_blocking(move || config::set_old_choice(&shared, &account_id, before)).await.map_err(|e| e.to_string())?.map_err(err)?;
     let _ = app.emit("accounts-changed", ());
+    super::shared_sync::poke(&app);
     Ok(accounts)
 }
 
