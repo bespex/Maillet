@@ -166,7 +166,7 @@ Prüfung: Praxistest in Popup und Seitenleiste; Android und Desktop lesen sich i
 
 ## P13: Schreiben vollständig
 Status: offen
-Ziel: Antworten, Weiterleiten und Mail-Links wie gewohnt, gleich wie am Handy (Android E9; Zielbild `../Maillet-Android/docs/zielbild-roadmap.html`, Entscheidungen A53 und A54 in `../Maillet-Android/docs/ENTSCHEIDUNGEN.md`). Dazu die gemeinsamen Einstellungen auf dem Server, auf die die späteren Etappen bauen.
+Ziel: Antworten, Weiterleiten und Mail-Links wie gewohnt, gleich wie am Handy (Android E9; Zielbild `../android/docs/zielbild-roadmap.html`, Entscheidungen A53 und A54 in `../android/docs/ENTSCHEIDUNGEN.md`). Dazu die gemeinsamen Einstellungen auf dem Server, auf die die späteren Etappen bauen.
 Voraussetzung: keine
 
 - [ ] T33 Gemeinsame Einstellungen im Ordner „Maillet“ auf dem Server

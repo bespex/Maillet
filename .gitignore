@@ -1,0 +1,6 @@
+# Local drafts and tooling
+.scratch/
+.claude/
+.DS_Store
+.idea/
+*.swp

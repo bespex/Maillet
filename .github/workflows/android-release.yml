@@ -1,12 +1,13 @@
-name: Release
+name: Android Release
 
-# A tag v<versionName> builds the signed APK and publishes it as a release (A29).
+# A tag android-v<versionName> builds the signed APK and publishes it as a release (A29).
+# It is never marked "latest": that is the desktop release, which its updater reads.
 # workflow_dispatch only builds (artifact, no release).
 # Secrets: MAILLET_KEYSTORE_B64 (the release keystore, base64), MAILLET_KEYSTORE_PASSWORD,
 # MAILLET_KEY_ALIAS, MAILLET_KEY_PASSWORD. The key itself is never in the repository.
 on:
   push:
-    tags: ["v*"]
+    tags: ["android-v*"]
   workflow_dispatch:
 
 permissions:
@@ -15,6 +16,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
     steps:
       - uses: actions/checkout@v7
 
@@ -22,7 +26,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         run: |
           version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+          if [ "android-v$version" != "$GITHUB_REF_NAME" ]; then
             echo "Tag $GITHUB_REF_NAME does not match versionName $version in app/build.gradle.kts" >&2
             exit 1
           fi
@@ -57,7 +61,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: maillet-apk
-          path: maillet-*.apk*
+          path: android/maillet-*.apk*
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/')
@@ -65,4 +69,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" maillet-*.apk maillet-*.apk.sha256 \
-            --title "Maillet Android ${GITHUB_REF_NAME#v}" --generate-notes
+            --title "Maillet Android ${GITHUB_REF_NAME#android-v}" --generate-notes --latest=false

@@ -97,7 +97,7 @@ mod tests {
 
     /// Validates the catalog file in this repository before it is pushed.
     fn local() -> Catalog {
-        parse(include_str!("../../../../catalog/catalog.json")).unwrap()
+        parse(include_str!("../../../../../catalog/catalog.json")).unwrap()
     }
 
     #[test]

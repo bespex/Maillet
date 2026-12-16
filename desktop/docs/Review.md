@@ -3,7 +3,7 @@
 Stand 2026-12-13. Geprüft wurden `docs/Bedienkonzept.md`, `docs/Aktionen.md`, das gemeinsame Bedienkonzept
 (`../../../kit/docs/bedienkonzept/KONZEPT.md`), Konzept, Oberfläche und Entscheidungen von Maillet für Android sowie der
 Quelltext beider Apps, wo das Verhalten nicht in der Doku steht. Das Gegenstück für Tasqlet liegt in
-`../../Tasqlet/Tasqlet-Desktop/docs/Review.md`; die Kennungen sind in beiden Dateien eigene (hier `M…`, dort `R…`).
+`../../Tasqlet/desktop/docs/Review.md`; die Kennungen sind in beiden Dateien eigene (hier `M…`, dort `R…`).
 Bilder zu den Vorschlägen: `../.scratch/review-vorschau/index.html` (lokal, nicht im Repository).
 
 Die Empfehlungen sind am 2026-12-13 **angenommen**: Wo unten Varianten stehen, gilt die empfohlene; die anderen
@@ -11,7 +11,7 @@ bleiben als Begründung stehen. Was beide Apps betrifft, steht im gemeinsamen Be
 
 **Nichts davon ist gebaut**, außer wo „gibt es schon“ steht. Dieses Dokument ist die Vorlage für die Umsetzung.
 Die Aufgaben stehen in `TODO.md` (T24 bis T31), die Etappen in `ROADMAP.md` (P10 bis P12), für Android dort in E8;
-neue Entscheidungen für Android kommen in `../Maillet-Android/docs/ENTSCHEIDUNGEN.md`.
+neue Entscheidungen für Android kommen in `../android/docs/ENTSCHEIDUNGEN.md`.
 
 ## Die Ziele
 
@@ -384,7 +384,7 @@ Am 2026-12-13 nachgezogen, weil sie dem gebauten Stand (P4 bis P8) widersprachen
 
 Bewusst **nicht** angefasst, weil es zum Release gehört (T20, T21): `README.md` und `docs/outlook.md` beschreiben
 für Nutzer die veröffentlichte Version 0.7.2 mit Aufgaben-Board und Pin; die Bilder in `docs/images/` und
-`docs/screenshots/` zeigen sie. Sie ziehen mit 0.8.0 nach. `../Maillet-Android/docs/UI-KONZEPT.md` ist in großen
+`docs/screenshots/` zeigen sie. Sie ziehen mit 0.8.0 nach. `../android/docs/UI-KONZEPT.md` ist in großen
 Teilen überholt und trägt dafür schon einen Hinweis am Kopf; eine Neufassung lohnt erst nach den Entscheidungen
 aus diesem Review.
 

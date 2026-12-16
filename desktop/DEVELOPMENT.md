@@ -37,7 +37,7 @@ sudo apt install build-essential pkg-config \
   librsvg2-dev libssl-dev libdbus-1-dev
 
 git clone https://github.com/bespex/Maillet.git
-cd Maillet
+cd Maillet/desktop
 ./run.sh              # debug build of the working tree, then start it
 ./run.sh --release    # optimized build, as packaged
 ```

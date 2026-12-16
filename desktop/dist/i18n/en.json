@@ -175,7 +175,7 @@
  "set.accounts.old_inbox_tidy": "Tidy up …",
  "set.js.st_disabled": "Switched off",
  "set.accounts.mailbox": "Mailbox",
- "set.accounts.maillet_reads_mail_through": "Maillet reads mail through Microsoft Graph with your own app registration – see <button class=\"link\" onclick=\"invoke('open_link', { url: 'https://github.com/be-spex/Maillet/blob/main/docs/outlook.md' })\">docs/outlook.md</button>. Whether you may allow it yourself is decided by your organisation: if Microsoft asks for <i>admin approval</i>, it is not allowed without your IT.",
+ "set.accounts.maillet_reads_mail_through": "Maillet reads mail through Microsoft Graph with your own app registration – see <button class=\"link\" onclick=\"invoke('open_link', { url: 'https://github.com/bespex/Maillet/blob/main/desktop/docs/outlook.md' })\">docs/outlook.md</button>. Whether you may allow it yourself is decided by your organisation: if Microsoft asks for <i>admin approval</i>, it is not allowed without your IT.",
  "set.accounts.microsoft_365_outlook_com": "Microsoft 365 / Outlook.com",
  "set.accounts.password_system_keyring": "Password <small>(system keyring)</small>",
  "set.accounts.personal_outlook_com_hotmail": "Personal (Outlook.com, Hotmail)",

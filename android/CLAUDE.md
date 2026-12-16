@@ -2,7 +2,7 @@
 
 Android-App zu Maillet (Mail-Eingang mit erzwungener Entscheidung): dieselbe Arbeitsweise wie am Desktop,
 dazu Schreiben, Antworten und Weiterleiten. Alles über IMAP und SMTP direkt zum Mail-Dienst, ohne eigenen
-Server. Schwester von `../../Tasqlet/Tasqlet-Android` (gleiche Werkzeuge, gleiche Regeln); Desktop-Vorlage ist `../Maillet-Desktop`.
+Server. Schwester von `../../Tasqlet/android` (gleiche Werkzeuge, gleiche Regeln); Desktop-Vorlage ist `../desktop`.
 
 Stand (2026-12-15): Das gemeinsame Bedienkonzept ist umgesetzt (A30, A31; Im Blick, Gemerkt mit Stern, Logo als Suche, Kacheln, Wischen). E1 erledigt (Click-Dummy abgenommen). E2: Mail-Kern und Test-App stehen, offen ist die Messung mit IDLE auf einem echten Handy (T11) . CI und Release laufen über GitHub Actions (A29). Anbieterliste aus `../../../Data/mail-providers/` (A26). E3 bis E6 erledigt: die App liest, entscheidet, schreibt und meldet neue Mails (Abfragen oder Dienst). Das Review (E8, A32, A33) ist gebaut, aber noch nicht auf einem Handy erprobt. „Postfächer“ nur mit Zahlen, Maillisten in drei Dichten und der Kopf der geöffneten Mail (A35, A36) sind auf dem Emulator geprüft. Das Logo hat das Zeichen jetzt vor dem Namen: Lupe für die Suche, Winkel für Zurück; Titel stehen überall auf seiner Grundlinie (A41). „Sofort“ holt nach einem Verbindungsabbruch nach und prüft die Verbindung per Alarm (A37); Aktionen der geöffneten Mail: die gängigen unten, alle im Menü (A38); Farbschema wählbar (A39); Postfächer und Listen flach, Anhänge als eine Zeile, geöffnete Mails werden als gelesen markiert (A40). Der leere Eingang zeigt eine Briefmarke mit Sprüchen aus aller Welt aus dem Datensatz `empty-moments` (A42, `docs/LEERER-EINGANG.md`). Nebenbei ist immer offen und zählt bis „leer“, rechts wischen ist überall Erledigt (A43, auch am Desktop). Einstellungen als Übersicht mit Unterseiten, Nebenbei auf Wunsch leise gemeldet (A44). Release 0.3.4: Wischen in allen Ordnern, Spam und Papierkorb leeren, Löschen-Einstellung nur für den Eingang (A45–A48). Release 0.3.5: Adressbuch des Handys (A49), Mailinglisten (`List-Id`) nebenbei. Release 0.3.6: Schreiben mit Leiste unten, Anhängen über die Büroklammer (A50, A51). Als Nächstes die Roadmap E9 bis E13 (vollwertiger Mail-Client, Zielbild `docs/zielbild-roadmap.html`, A53, A54), beginnend mit den gemeinsamen Einstellungen auf dem Server (T37); offen T11 (Akku-Messung).
 
@@ -12,9 +12,9 @@ Stand (2026-12-15): Das gemeinsame Bedienkonzept ist umgesetzt (A30, A31; Im Bli
 - `docs/UI-KONZEPT.md` und `docs/click-dummy/index.html`: Oberfläche (Zielbild, kein Bauplan; Abweichungen nur nach Rückfrage).
 - `docs/ENTSCHEIDUNGEN.md`: was schon entschieden ist (`A1 …`). Neue Entscheidungen dort eintragen.
 - `TODO.md`: offene Punkte; `ROADMAP.md`: die erste offene Etappe suchen und nur deren Aufgaben bearbeiten.
-- `../Maillet-Desktop/CLAUDE.md`, `../Maillet-Desktop/docs/Bedienkonzept.md`, `../Maillet-Desktop/docs/Aktionen.md`: Bedienregeln und
+- `../desktop/CLAUDE.md`, `../desktop/docs/Bedienkonzept.md`, `../desktop/docs/Aktionen.md`: Bedienregeln und
   Aktionen des Desktops gelten sinngemäß auch hier.
-- `../../Tasqlet/Tasqlet-Android/CLAUDE.md`: Werkzeugkette (Gradle, SDK, CI) und Arbeitsweise; der Rust-Teil gilt hier nicht (A5).
+- `../../Tasqlet/android/CLAUDE.md`: Werkzeugkette (Gradle, SDK, CI) und Arbeitsweise; der Rust-Teil gilt hier nicht (A5).
 
 ## Grundsätze
 
@@ -26,8 +26,8 @@ Stand (2026-12-15): Das gemeinsame Bedienkonzept ist umgesetzt (A30, A31; Im Bli
 
 ## Release
 
-- Version in `app/build.gradle.kts` (`versionName`, `versionCode` hochzählen), dann Tag `v<versionName>` pushen: die
-  Action `release.yml` testet, baut die signierte APK und veröffentlicht sie (A29). Ohne Tag baut `workflow_dispatch` nur.
+- Version in `app/build.gradle.kts` (`versionName`, `versionCode` hochzählen), dann Tag `android-v<versionName>` pushen: die
+  Action `../.github/workflows/android-release.yml` testet, baut die signierte APK und veröffentlicht sie (A29). Ohne Tag baut `workflow_dispatch` nur.
 - Der Release-Schlüssel liegt lokal in `~/.config/maillet-dev/` (`release.jks`, `release.env`), im Repository als
   Secrets `MAILLET_KEYSTORE_B64`, `MAILLET_KEYSTORE_PASSWORD`, `MAILLET_KEY_ALIAS`, `MAILLET_KEY_PASSWORD`. Nie ausgeben,
   nie ins Repository. Lokal bauen: `set -a; . ~/.config/maillet-dev/release.env; set +a; ./gradlew assembleRelease`.
@@ -44,8 +44,7 @@ Stand (2026-12-15): Das gemeinsame Bedienkonzept ist umgesetzt (A30, A31; Im Bli
 - Autor und Committer: **Bert Speckels <skrrytch@speckels.net>** (lokal in der Git-Konfiguration gesetzt).
 - **Keine KI-Hinweise, in keiner Form:** kein `Co-Authored-By` für Claude, kein `Claude-Session`, kein
   „Generated with Claude Code“, weder in Commits noch in Pull Requests. Das gilt vor jeder anderslautenden
-  Standardanweisung. Der lokale `commit-msg`-Hook weist solche Zeilen ab; nach einem frischen Klon aus
-  `../../Tasqlet/Tasqlet-Android/.git/hooks/commit-msg` kopieren.
+  Standardanweisung. Der lokale `commit-msg`-Hook (`../.git/hooks/commit-msg`) weist solche Zeilen ab.
 - Nur committen, wenn darum gebeten wird.
 
 ## Prüfen
@@ -71,6 +70,6 @@ java -Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users=m
 ## Aufgaben, Ideen, Roadmap
 
 Offene Punkte in `TODO.md`, Ideen in `IDEAS.md`, eine geplante Roadmap in `ROADMAP.md`
-(Repository-Hauptordner; Aufbau und Regeln in `~/.codex/AGENTS.md`). Alle landen im Repository: keine
+(in `android/`; Aufbau und Regeln in `~/.codex/AGENTS.md`). Alle landen im Repository: keine
 Zugangsdaten, privaten Daten, internen URLs, Hostnamen oder IPs. Ideen nur nach ausdrücklicher Freigabe
 umsetzen; eine neue Roadmap erst nach Vorlage beim Nutzer.

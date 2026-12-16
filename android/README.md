@@ -11,7 +11,7 @@ open points (in German) are in [`docs/`](docs/) and `TODO.md`.
 
 ## Install
 
-Download the APK from the [releases](../../releases) page and open it on a phone with Android 13 or newer.
+Download the APK from the [releases](https://github.com/bespex/Maillet/releases) (tags `android-v…`) page and open it on a phone with Android 13 or newer.
 Add an account: pick your mail service from the list, or enter the servers yourself. Services that only allow
 OAuth2 sign-in (Outlook.com) are not supported yet.
 

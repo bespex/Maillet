@@ -17,14 +17,14 @@
   - Stand: `docs/Bedienkonzept.md`, `docs/Aktionen.md` und `IDEAS.md` sind am 2026-12-13 nachgezogen.
   - Fertig, wenn: auch `docs/accounts.md`, `docs/outlook.md`, README und Screenshots (`docs/screenshots/make.py`, Bild des Aufgaben-Boards) dem Stand entsprechen; die Abweichung von Abschnitt 3.3 des gemeinsamen Konzepts (T4) ist im Kit eingetragen.
 - [ ] T21 Praxistest Popup und Seitenleiste
-  - Warum: Version 0.8.0 ist veröffentlicht; der Praxistest in Popup und Seitenleiste (Tray links und rechts) steht noch aus, dazu der Verweis „Desktop-Vorlage“ in `../Maillet-Android/CLAUDE.md`.
+  - Warum: Version 0.8.0 ist veröffentlicht; der Praxistest in Popup und Seitenleiste (Tray links und rechts) steht noch aus, dazu der Verweis „Desktop-Vorlage“ in `../android/CLAUDE.md`.
   - Fertig, wenn: beide Fensterarten im Alltag geprüft sind.
 - [ ] T33 Gemeinsame Einstellungen im Ordner „Maillet“ auf dem Server
   - Warum: Kategorien und Einteilungs-Korrekturen liegen nur in der Einstellungsdatei dieses Rechners; das Handy braucht sie (A53, Android-T37).
   - Fertig, wenn: der Desktop die Einstellungs-Mail im Ordner „Maillet“ liest und schreibt wie Android, die bisherigen Kategorien und Korrekturen beim ersten Start dorthin übernimmt und nie Zugangsdaten darin stehen. Bei Outlook-Konten (Graph) klären, ob der Weg gleich geht.
   - Stand 2026-12-16: gebaut wie Android-A61 (`src/base/shared.rs`, `src/app/shared_sync.rs`), Tests grün; Graph-Konten bleiben vorerst außen vor; offen ist die Probe an einem echten Konto.
 - [ ] T34 Allen antworten
-  - Warum: Antworten geht nur an den Absender. Wie Android-T38 ein Chip „+N“ hinter dem Empfänger, dazu Strg+Umschalt+R. Zielbild und Entscheidungen: `../Maillet-Android/docs/zielbild-roadmap.html`, A53, A54.
+  - Warum: Antworten geht nur an den Absender. Wie Android-T38 ein Chip „+N“ hinter dem Empfänger, dazu Strg+Umschalt+R. Zielbild und Entscheidungen: `../android/docs/zielbild-roadmap.html`, A53, A54.
   - Fertig, wenn: eine Antwort an alle die eigenen Adressen auslässt und beim Testserver bei allen ankommt.
 - [ ] T35 Signatur je Konto
   - Warum: Fehlt; sichtbar im Text, über dem Zitat, gespeichert in T33.

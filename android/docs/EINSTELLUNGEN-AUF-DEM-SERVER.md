@@ -3,7 +3,7 @@
 Was Handy und Desktop gleich wissen sollen, liegt als Mail im Ordner „Maillet“ der IMAP-Konten. Gilt für
 Android (`mailcore/…/SharedSettings.kt`) und Desktop (`src-tauri/src/base/shared.rs`). Beide prüfen sich gegen
 dieselben Testfälle: `mailcore/src/test/resources/settings-merge-cases.json` und die Kopie
-`../Maillet-Desktop/src-tauri/src/base/settings-merge-cases.json` müssen gleich sein.
+`../desktop/src-tauri/src/base/settings-merge-cases.json` müssen gleich sein.
 
 ## Zwei Mails
 

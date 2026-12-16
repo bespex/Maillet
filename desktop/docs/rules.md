@@ -88,7 +88,7 @@ If a code mail isn't recognized, open it, choose **…** in the reader and then 
   <img src="images/catalog-light.png" width="600" alt="Catalog of preconfigured rules grouped by category, some marked unverified">
 </picture>
 
-The catalog is loaded from [GitHub](../catalog/README.md) each time you open it, so new services arrive without an app update. Without a connection, the last downloaded catalog is shown. Rules marked **unverified** weren't checked against a real mail yet. Test them before relying on them.
+The catalog is loaded from [GitHub](../../catalog/README.md) each time you open it, so new services arrive without an app update. Without a connection, the last downloaded catalog is shown. Rules marked **unverified** weren't checked against a real mail yet. Test them before relying on them.
 
 ## Sharing Rules
 
@@ -100,7 +100,7 @@ Rules are **matched by name**; case and surrounding spaces don't matter. An upda
 
 ### Suggesting a rule for the catalog
 
-Tested a rule against a real mail? **Share ▾ → Suggest for the catalog…** asks for the service name and language. It then builds the entry for `catalog.json`. *Copy entry* puts it in the clipboard. *Open GitHub issue…* opens a new issue that already contains it. See the [catalog README](../catalog/README.md) for what belongs in the catalog.
+Tested a rule against a real mail? **Share ▾ → Suggest for the catalog…** asks for the service name and language. It then builds the entry for `catalog.json`. *Copy entry* puts it in the clipboard. *Open GitHub issue…* opens a new issue that already contains it. See the [catalog README](../../catalog/README.md) for what belongs in the catalog.
 
 ## Why Wasn't a Code Detected?
 
