@@ -1,0 +1,34 @@
+package run.bespex.maillet
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import run.bespex.maillet.core.MailClient
+import kotlin.concurrent.thread
+
+/** "Done" and "Keep" (the star) out of a notification: the server is told, the notification goes away. */
+class MailActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val app = context.applicationContext
+        val pending = goAsync()
+        val id = intent.getStringExtra("account") ?: return pending.finish()
+        val folder = intent.getStringExtra("folder") ?: "INBOX"
+        val uid = intent.getLongExtra("uid", -1)
+        val act = intent.action
+        androidx.core.app.NotificationManagerCompat.from(app).cancel(intent.getIntExtra("nid", 0))
+        thread(name = "maillet-action") {
+            runCatching {
+                val a = AccountStore(app).load().first { it.id == id }
+                MailClient(a.settings).use { c ->
+                    if (act == DONE) c.move(folder, uid, c.archiveFolder(a.archiveFolder), flagged = false) else c.setFlagged(folder, uid, true)
+                }
+            }.onFailure { android.util.Log.w("Maillet", "notification action failed", it) }
+            pending.finish()
+        }
+    }
+
+    companion object {
+        const val DONE = "run.bespex.maillet.DONE"
+        const val KEEP = "run.bespex.maillet.KEEP"
+    }
+}

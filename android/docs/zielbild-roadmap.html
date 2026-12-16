@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maillet Android – Zielbild der Roadmap R1 bis R5 (Entwurf)</title>
+<style>
+:root{
+--page:#ECEAE3;--sf:#fff;--sf2:#F1EFEA;--sf3:#E4E2DB;--line:#E3E0D8;--ink:#16181C;--mut:#5D6168;
+--acc:#0F7F73;--accs:#DFF2EF;--onacc:#fff;--amb:#8A5409;--ambs:#FAEBD0;--wait:#4A63B8;--waits:#E6EAF8;
+--ok:#2A7748;--oks:#E1F2E7;--dng:#AF2B25;--toast:#25272C;--toasta:#8FE0D4;
+--serif:"Noto Serif",Georgia,serif;--sans:Roboto,"Noto Sans",Inter,system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#D8D5CC;color:var(--ink);font:15px/1.5 var(--sans)}
+a{color:var(--acc)}
+.doc{max-width:1240px;margin:0 auto;padding:28px 24px 80px}
+.doc>header h1{font-size:30px;margin:0 0 6px;letter-spacing:-.02em}
+.doc>header p{margin:0 0 4px;color:#3b3f45;max-width:820px}
+nav.jump{position:sticky;top:0;z-index:20;background:#D8D5CCee;backdrop-filter:blur(6px);padding:10px 0;margin:18px 0 8px;display:flex;gap:8px;flex-wrap:wrap}
+nav.jump a{background:var(--sf);border:1px solid var(--line);border-radius:20px;padding:6px 14px;text-decoration:none;color:var(--ink);font-weight:600;font-size:14px}
+section.stage{margin-top:42px}
+section.stage>h2{font-size:24px;margin:0 0 4px;letter-spacing:-.01em}
+section.stage>p.goal{margin:0 0 18px;color:#3b3f45;max-width:860px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
+.rules div{background:var(--sf);border-radius:18px;padding:14px 16px;border:1px solid var(--line)}
+.rules b{display:block;margin-bottom:4px}
+.shot{display:grid;grid-template-columns:360px 1fr;gap:28px;align-items:start;margin:26px 0}
+@media(max-width:820px){.shot{grid-template-columns:1fr}}
+.notes h3{margin:4px 0 8px;font-size:18px}
+.notes ol{margin:0;padding-left:0;list-style:none;counter-reset:n}
+.notes ol li{counter-increment:n;position:relative;padding:0 0 10px 34px}
+.notes ol li::before{content:counter(n);position:absolute;left:0;top:1px;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
+.notes .q{margin-top:10px;background:var(--ambs);border-radius:14px;padding:10px 14px;color:#4a3205;font-size:14px}
+.notes .q b{color:var(--amb)}
+.notes .q.ok{background:var(--oks);color:#1d4a2e}.notes .q.ok b{color:var(--ok)}
+.n{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;background:var(--acc);color:#fff;font:700 11px/1 var(--sans);vertical-align:middle;margin:0 3px;flex:none;box-shadow:0 0 0 2px #fff}
+
+/* phone */
+.phone{width:360px;height:760px;border-radius:38px;border:9px solid #0c0c0c;background:var(--page);position:relative;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 18px 50px #0005;font-family:var(--sans)}
+.sb{height:30px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;font-weight:600;color:#333}
+.head{display:flex;align-items:flex-start;justify-content:space-between;padding:8px 16px 6px;flex:none}
+.logo{display:flex;align-items:center;gap:5px;color:var(--ink);font-size:19px;letter-spacing:.24em;font-weight:400;height:40px}
+.logo svg{width:24px;height:24px;color:var(--acc)}
+.logo span{position:relative}
+.logo span::after{content:"";position:absolute;left:1px;bottom:-5px;width:58%;height:2.5px;background:var(--acc);border-radius:2px}
+.vt{text-align:right}
+.vt .t{font-size:20px;font-weight:300;line-height:40px}
+.vt .s{font-size:12.5px;color:var(--mut);margin-top:-4px}
+.vt .s b{color:var(--ink)}
+.scroll{flex:1;overflow:hidden;padding:0 14px 90px;position:relative}
+.bnav{position:absolute;left:0;right:0;bottom:0;height:74px;background:linear-gradient(transparent,var(--page) 30%);display:flex;align-items:flex-start;justify-content:space-around;padding-top:8px;z-index:5}
+.bnav .tb{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--mut);font-weight:600;width:66px}
+.bnav .tb svg{width:22px;height:22px}
+.bnav .tb.on{color:var(--acc)}
+.bnav .tb.on::after{content:"";width:22px;height:3px;border-radius:2px;background:var(--acc);margin-top:1px}
+.fab{width:54px;height:54px;border-radius:50%;background:linear-gradient(160deg,#2a9a8d,#0b5f56);color:#fff;display:grid;place-items:center;margin-top:-6px;box-shadow:0 6px 16px #0f7f7355}
+.fab svg{width:24px;height:24px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.lbl{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--mut);margin:18px 4px 6px}
+.row{display:flex;gap:10px;padding:9px 4px 10px;border-bottom:1px solid var(--line);align-items:flex-start;background:var(--page)}
+.row .tm{width:40px;text-align:right;font-size:12.5px;color:var(--mut);padding-top:1px;flex:none;line-height:1.25}
+.row .bd{flex:1;min-width:0}
+.row .who{font-size:11.5px;font-weight:700;letter-spacing:.06em;color:var(--mut);text-transform:uppercase}
+.row .who em{font-style:normal;font-weight:500;letter-spacing:0;text-transform:none}
+.row .sj{font-family:var(--serif);font-size:15.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .sj i{font-style:normal;font-family:var(--sans);color:var(--mut);font-size:13px}
+.row.unread .sj{font-weight:700}
+.row.sel{background:var(--accs)}
+.ck{width:22px;height:22px;border-radius:50%;border:2px solid var(--mut);flex:none;margin-top:6px;display:grid;place-items:center}
+.row.sel .ck{background:var(--acc);border-color:var(--acc);color:#fff}
+.row.sel .ck svg{width:14px;height:14px;stroke-width:3}
+.card{background:var(--sf);border-radius:26px;padding:16px 16px 10px;box-shadow:0 1px 0 #fff inset,0 10px 26px #3a302018;border:1.5px solid var(--acc)}
+.eb{font-size:12.5px;font-weight:700;letter-spacing:.08em;color:var(--acc);display:flex;align-items:center;gap:7px}
+.eb::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--acc)}
+.tag{display:inline-block;background:var(--accs);color:var(--acc);font-weight:700;font-size:11px;letter-spacing:.06em;border-radius:8px;padding:3px 7px}
+.tag.amb{background:var(--ambs);color:var(--amb)}
+.tag.wait{background:var(--waits);color:var(--wait)}
+.meta{font-size:12.5px;color:var(--mut)}
+.av{width:42px;height:42px;border-radius:50%;background:#F1D9EE;color:#7A2F72;display:grid;place-items:center;font-weight:700;font-size:15px;flex:none}
+.card h4{font-family:var(--serif);font-size:20px;line-height:1.25;margin:10px 0 8px}
+.acts{display:flex;justify-content:space-around;padding:6px 0 2px;color:var(--ink)}
+.acts .a{width:40px;height:40px;display:grid;place-items:center;border-radius:50%}
+.acts .a.ok{color:var(--ok)}
+.acts .a.rp{color:var(--acc)}
+.rhead{display:flex;align-items:center;justify-content:space-between;padding:6px 10px 8px 14px;flex:none}
+.rhead .l{display:flex;align-items:center;gap:2px}
+.rhead .l svg.back{width:22px;height:22px;color:var(--acc)}
+.rhead .l .logo{font-size:17px}
+.rbody{padding:0 18px;flex:1;overflow:hidden;position:relative}
+.rbody h3{font-family:var(--serif);font-size:22px;line-height:1.25;margin:6px 0 6px}
+.rbody .txt{font-family:var(--serif);font-size:15px;line-height:1.55;color:#2a2c30;margin-top:12px}
+.quiet{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mut);margin:8px 0 0}
+.quiet b{color:var(--acc)}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:7px 14px;font-weight:700;font-size:13.5px;border:1.5px solid var(--line);background:var(--sf);color:var(--ink)}
+.pill.acc{background:var(--acc);border-color:var(--acc);color:#fff}
+.pill.soft{background:var(--accs);border-color:var(--accs);color:var(--acc)}
+.pill svg{width:16px;height:16px}
+.abar{display:flex;justify-content:space-around;align-items:center;padding:8px 6px 18px;background:var(--page);border-top:1px solid var(--line);flex:none}
+.abar .a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--ink);width:58px}
+.abar .a.ok{color:var(--ok)}
+.abar .a.dng{color:var(--dng)}
+.abar .a.rp{color:var(--acc)}
+.inv{background:var(--sf);border-radius:20px;padding:13px 14px;border:1px solid var(--line);margin-top:12px}
+.inv .h{display:flex;gap:10px;align-items:flex-start}
+.inv .cal{width:44px;flex:none;border-radius:10px;overflow:hidden;text-align:center;border:1px solid var(--line)}
+.inv .cal i{display:block;font-style:normal;background:var(--dng);color:#fff;font-size:10px;font-weight:700;padding:1px 0}
+.inv .cal b{display:block;font-size:19px;line-height:1.35}
+.inv .btns{display:flex;gap:6px;margin-top:11px}
+.inv .btns .pill{flex:1;justify-content:center;padding:8px 6px}
+/* compose */
+.chead{display:flex;align-items:center;padding:4px 6px 2px;flex:none;gap:2px}
+.chead .tt{flex:1;font-weight:700;font-size:17px;padding-left:4px}
+.chead .ic{width:44px;height:44px;display:grid;place-items:center}
+.chead .clip{display:flex;align-items:center;gap:2px;color:var(--acc);font-weight:700;padding:0 10px}
+.cl{display:flex;align-items:center;height:44px;border-bottom:1px solid var(--line);margin:0 14px;font-size:14.5px}
+.cl .k{width:58px;color:var(--mut);font-size:13px;flex:none}
+.cl .v{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl .end{color:var(--acc);font-weight:700;font-size:13px;padding-left:8px}
+.chip{display:inline-flex;align-items:center;gap:5px;background:var(--sf2);border:1px solid var(--line);border-radius:16px;padding:3px 10px;font-size:13px;margin:2px 3px 2px 0}
+.cl .v:has(.chip){display:flex;align-items:center}
+.chip.dash{background:none;border:1.5px dashed var(--acc);color:var(--acc);font-weight:700}
+.cmore{margin:6px 14px 0 72px;font-size:13px;color:var(--mut);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ctext{margin:10px 14px 0;font-family:var(--serif);font-size:15px;line-height:1.55;flex:1;overflow:hidden}
+.ctext .sig{color:var(--mut)}
+.cbar{display:flex;align-items:center;justify-content:space-between;padding:8px 12px 18px 10px;background:var(--sf);border-top:1px solid var(--line);flex:none}
+.cbx{display:flex;align-items:center;gap:8px;font-size:14px}
+.cbx i{width:18px;height:18px;border:2px solid var(--mut);border-radius:4px;display:inline-block}
+.cbx i.on{background:var(--acc);border-color:var(--acc);position:relative}
+.cbx i.on::after{content:"";position:absolute;left:4px;top:0;width:5px;height:10px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.cbar .cbx{font-size:13px;white-space:nowrap}
+.send{background:var(--acc);color:#fff;border-radius:22px;padding:10px 20px;font-weight:700}
+/* overlays */
+.dim{position:absolute;inset:0;background:#0006;z-index:8}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--page);border-radius:26px 26px 0 0;padding:10px 18px 22px;z-index:9}
+.sheet .grab{width:36px;height:4px;border-radius:2px;background:#9a9a9a;margin:0 auto 12px}
+.sheet h5{font-size:19px;margin:0 0 6px}
+.sheet p{margin:0 0 10px;font-size:14px;color:#3b3f45}
+.sheet .opt{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:14.5px}
+.sheet .btnrow{display:flex;gap:10px;margin-top:14px}
+.sheet .btnrow .pill{flex:1;justify-content:center;padding:11px}
+.menu{position:absolute;right:10px;top:44px;width:236px;background:var(--sf);border-radius:18px;box-shadow:0 12px 34px #0003;z-index:9;padding:6px 0}
+.menu .m{display:flex;gap:12px;align-items:center;padding:9px 16px;font-size:14.5px}
+.menu .m svg{width:20px;height:20px}
+.menu .m.new{background:var(--accs)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.snack{position:absolute;left:12px;right:12px;bottom:84px;background:var(--toast);color:#fff;border-radius:14px;padding:12px 14px;font-size:13.5px;display:flex;justify-content:space-between;gap:10px;z-index:7}
+.snack b{color:var(--toasta)}
+.strip{display:flex;align-items:center;gap:10px;background:var(--ambs);color:#4a3205;border-radius:18px;padding:11px 14px;font-size:13.5px;margin-top:6px}
+.strip b{color:var(--amb)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.tile{background:var(--sf);border-radius:18px;padding:12px 14px;border:1px solid var(--line)}
+.tile b{display:block;font-size:22px}
+.tile span{font-size:13px;color:var(--mut)}
+.set{background:var(--sf);border-radius:18px;padding:13px 15px;margin-bottom:8px;border:1px solid var(--line)}
+.set .st{display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:15px}
+.set .sh{font-size:12.5px;color:var(--mut);margin-top:3px}
+.sw{width:38px;height:22px;border-radius:12px;background:var(--acc);position:relative;flex:none}
+.sw::after{content:"";position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff}
+.sw.off{background:#b9b6ae}.sw.off::after{left:3px;right:auto}
+.times{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.times span{background:var(--accs);color:var(--acc);font-weight:700;border-radius:14px;padding:4px 11px;font-size:13px}
+.times span.add{background:none;border:1.5px dashed var(--line);color:var(--mut)}
+.share{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:24px 24px 0 0;padding:14px 16px 22px;z-index:9}
+.share .apps{display:flex;justify-content:space-between;margin-top:12px}
+.share .app{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11.5px;width:64px}
+.share .app i{width:48px;height:48px;border-radius:14px;background:#ddd;display:block}
+.share .app.me i{background:linear-gradient(160deg,#2a9a8d,#0b5f56);display:grid;place-items:center;color:#fff}
+.share .app.me{font-weight:700}
+.stamp{width:150px;height:180px;margin:40px auto 12px;background:var(--sf);border-radius:6px;padding:8px;box-shadow:0 8px 24px #3a302022;-webkit-mask:radial-gradient(circle 6px at 6px 6px,#0000 98%,#000) -6px -6px/18px 18px}
+.stamp div{height:100%;border-radius:2px;background:linear-gradient(160deg,#cfe7e2,#9ccfc6);display:flex;align-items:flex-end;justify-content:flex-end;padding:8px;font-weight:800;color:#0b5f56}
+.saying{text-align:center;font-family:var(--serif);font-size:17px;line-height:1.4;margin:10px 18px 4px}
+.week{display:flex;justify-content:center;gap:16px;margin-top:22px;font-size:12.5px;color:var(--mut);text-align:center}
+.week b{display:block;font-size:18px;color:var(--ink)}
+.week .old b{color:var(--wait)}
+.q-list{background:var(--sf);border-radius:22px;padding:18px 22px;border:1px solid var(--line);margin-top:14px}
+.q-list li{margin-bottom:10px}
+.q-list b.k{color:var(--amb)}
+.desk{background:var(--sf);border-radius:22px;padding:16px 22px;border:1px solid var(--line);margin-top:12px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+ <defs>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+  <symbol id="focus" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></symbol>
+  <symbol id="pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/></symbol>
+  <symbol id="inbox" viewBox="0 0 24 24"><path d="M3 13h5l1.5 3h5L16 13h5M5 5h14l2 8v6H3v-6z"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></symbol>
+  <symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+  <symbol id="reply" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v4"/></symbol>
+  <symbol id="replyall" viewBox="0 0 24 24"><path d="M8 14 3 9l5-5M13 14 8 9l5-5"/><path d="M8 9h7a6 6 0 0 1 6 6v4"/></symbol>
+  <symbol id="fwd" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0-6 6v4"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="clip" viewBox="0 0 24 24"><path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L14.5 7"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="mailopen" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="m3 10 9 6 9-6"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6M9 16h6" /></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z"/><path d="M9 9l6 6M15 9l-6 6"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="cloudoff" viewBox="0 0 24 24"><path d="M3 3l18 18M8 8a5 5 0 0 0-2 9.7h10.5M17.5 17.5A4 4 0 0 0 16 10a6 6 0 0 0-6.5-4.4"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+ </defs>
+</svg>
+
+<div class="doc">
+<header>
+ <h1>Maillet Android – Zielbild der Roadmap R1 bis R5</h1>
+ <p>Entwurf zum gemeinsamen Abstimmen (2026-12-15). Er zeigt, wo die neuen Funktionen in der App sitzen und wie man sie bedient. Die Bilder sind kein Bauplan: Abstände, Farben und Schrift folgen der heutigen App, neu ist, was die grünen Nummern markieren.</p>
+ <p>Gelb hinterlegt sind Fragen, die wir entscheiden sollten; jede hat eine Empfehlung. Am Ende stehen alle Fragen noch einmal gesammelt.</p>
+</header>
+
+<nav class="jump"><a href="#leit">Leitlinien</a><a href="#r1">R1 Schreiben</a><a href="#r2">R2 Lesen und Ordnen</a><a href="#r3">R3 Nebenbei</a><a href="#r4">R4 Postausgang</a><a href="#r5">R5 Ruhe</a><a href="#fragen">Fragen</a><a href="#desktop">Desktop</a></nav>
+
+<section class="stage" id="leit">
+ <h2>Leitlinien</h2>
+ <p class="goal">Damit Maillet schlicht bleibt, obwohl es mehr kann:</p>
+ <div class="rules">
+  <div><b>Kein neuer Reiter</b>Die untere Leiste bleibt: Im Blick, Gemerkt, Schreiben, Postfächer, Einstellungen. Neues zieht in Orte, die es schon gibt.</div>
+  <div><b>Häufiges sichtbar, Seltenes im „…“</b>Die Aktionsleiste behält ihre fünf Plätze. Neue Aktionen kommen ins Menü „…“, nach Gruppen geordnet.</div>
+  <div><b>Entscheiden im Moment</b>Wo eine Frage nötig ist, erscheint sie als Blatt von unten, mit der empfohlenen Wahl vorausgewählt.</div>
+  <div><b>Automatik sagt, warum</b>Was Maillet selbst einteilt oder zurückhält, steht leise dabei: „Nebenbei · Newsletter“, „Nächste Post 12:00“.</div>
+  <div><b>Alles lässt sich zurücknehmen</b>Jede Aktion zeigt „Rückgängig“ unten im Hinweis, auch bei mehreren Mails.</div>
+  <div><b>Einmal einstellen, überall gültig</b>Was beide Geräte wissen sollen (Signaturen, Adressen, Kategorien, Einteilung, Sperrliste, Postzeiten), liegt im Ordner „Maillet“ auf dem Server. Zugangsdaten nie.</div>
+  <div><b>Neues Verhalten ist zuerst aus</b>Postzeiten, Sperren und Abbestellen ändern nichts, bis man sie wählt.</div>
+ </div>
+</section>
+
+<!-- ================= R1 ================= -->
+<section class="stage" id="r1">
+ <h2>R1 · Schreiben vollständig</h2>
+ <p class="goal">Antworten an alle, Signatur, Bcc, eigene Absenderadressen, Teilen aus anderen Apps und Mail-Links. Am Schreiben ändert sich wenig sichtbar; das Meiste steckt in Zeilen, die nur bei Bedarf erscheinen.</p>
+
+ <div class="shot">
+  <div class="phone">
+   <div class="sb"><span>9:41</span><span>▴ ◼</span></div>
+   <div class="chead"><div class="ic"><svg class="i"><use href="#back"/></svg></div><div class="tt">Antworten</div><div class="clip"><svg class="i"><use href="#clip"/></svg></div><div class="ic"><svg class="i"><use href="#more"/></svg></div></div>
+   <div class="cl"><span class="k">Von</span><span class="v">Bert · bert@nordwind.example</span><span class="n">3</span><svg class="i" style="width:18px;color:var(--mut)"><use href="#back" transform="rotate(-90 12 12)"/></svg></div>
+   <div class="cl"><span class="k">An</span><span class="v"><span class="chip">Lena Brandt</span><span class="chip dash">+2</span><span class="n">1</span></span><span class="end">Cc · Bcc</span><span class="n">2</span></div>
+   <div class="cl"><span class="k">Betreff</span><span class="v">Re: Angebot Gartenhaus – Position 3</span></div>
+   <div class="ctext">Hallo Lena,<br>Position 3 ist so in Ordnung, ich schicke dir bis Donnerstag die Maße.<br><br><span class="sig">–– <span class="n">4</span><br>Bert Speckels<br>Nordwind Holzbau · 0421 555 12 34</span><br><br><span class="meta">Am Mo., 14.12. schrieb Lena Brandt:</span><br><span class="meta">&gt; Können Sie das bis Donnerstag klären?</span></div>
+   <div class="cbar"><div style="display:flex;flex-direction:column;gap:6px"><div class="cbx"><i></i>Auf Antwort warten</div><div class="cbx"><i class="on"></i>Lenas Mail ist erledigt<span class="n">5</span></div></div><span class="send">Senden</span></div>
+  </div>
+  <div class="notes">
+   <h3>Antworten, mit allen und mit Signatur</h3>
+   <ol>
+    <li><b>Allen antworten</b> entscheidet man beim Schreiben, ohne eigene Zeile: Hatte die Mail weitere Empfänger, steht hinter dem Empfänger ein gestrichelter Chip „+2“. Ein Tipp macht daraus „Jonas Weber“ und „Petra Lang“ im Cc; ein langes Drücken zeigt vorher, wer es ist. Ohne weitere Empfänger fehlt der Chip. Im Menü „…“ des Lesers steht „Allen antworten“ zusätzlich, dann sind sie gleich dabei.</li>
+    <li><b>Cc · Bcc</b> rechts in der An-Zeile; ein Tipp öffnet beide Zeilen. Wie heute nur, wenn man sie braucht.</li>
+    <li><b>Von</b> zeigt Konto und Adresse. Hat ein Konto mehrere Adressen (Aliase), wählt man sie hier. Bei Antworten nimmt Maillet die Adresse, an die die Mail ging.</li>
+    <li><b>Signatur</b> steht als normaler Text unter „––“ und lässt sich für diese Mail ändern oder löschen. Bei Antworten steht sie über dem Zitat.</li>
+    <li><b>Die beiden Kästchen</b> betreffen zwei verschiedene Mails und schließen sich nicht aus. „Auf Antwort warten“ gilt der eigenen Mail: Sie erscheint unter Gemerkt › Wartet auf Antwort. „Lenas Mail ist erledigt“ gilt der Mail, auf die man antwortet: Sie verlässt den Blick. Beides zusammen ist der häufigste Fall. Heute heißen sie „Antwort erwartet“ und „Danach erledigt“; die neuen Namen sagen, wen es betrifft.</li>
+   </ol>
+   <div class="q ok">Entschieden: <b>F1</b> im Schreiben (jetzt als Chip statt eigener Zeile), <b>F2</b> sichtbar.</div><div class="q ok">Entschieden: <b>F14</b> „Auf Antwort warten“ und „Lenas Mail ist erledigt“.</div>
+  </div>
+ </div>
+
+ <div class="shot">
+  <div class="phone">
+   <div class="sb"><span>9:41</span><span>▴ ◼</span></div>
+   <div class="rhead"><div class="l"><svg class="i back"><use href="#back"/></svg><div class="logo"><span>MAILLET</span></div></div><div style="width:40px"></div></div>
+   <div class="rbody">
+    <div class="lbl" style="margin-top:4px">KONTO „NORDWIND“</div>
+    <div class="set"><div class="st">Absenderadressen <span class="n">1</span></div><div class="sh">bert@nordwind.example (Haupt­adresse)<br>info@nordwind.example<br><b style="color:var(--acc)">+ Adresse hinzufügen</b></div></div>
+    <div class="set"><div class="st">Signatur <span class="n">2</span></div><div class="sh" style="font-family:var(--serif);font-size:14px;color:var(--ink);background:var(--sf2);border-radius:10px;padding:8px 10px;margin-top:8px">Bert Speckels<br>Nordwind Holzbau · 0421 555 12 34</div></div>
+    <div class="set"><div class="st">Signatur auch bei Antworten <span class="sw"></span></div></div>
+    <div class="set"><div class="st">Server und Anmeldung <svg class="i" style="width:18px;color:var(--mut)"><use href="#back" transform="rotate(180 12 12)"/></svg></div><div class="sh">imap.nordwind.example · angemeldet</div></div>
+   </div>
+   <div class="share" style="display:none"></div>
+  </div>
+  <div class="notes">
+   <h3>Konto: Adressen und Signatur</h3>
+   <ol>
+    <li><b>Absenderadressen</b> je Konto: die Hauptadresse und weitere, die der Dienst erlaubt. Sie erscheinen unter „Von“.</li>
+    <li><b>Signatur</b> je Konto, als schlichter Text. Ein Schalter entscheidet, ob sie auch unter Antworten steht.</li>
+   </ol>
+   <p>Die Kontoseite bekommt dafür zwei Karten über „Server und Anmeldung“, das heute die ganze Seite ist.</p>
+   <div class="q ok">Entschieden: <b>F3</b> je Konto.</div>
+  </div>
+ </div>
+
+ <div class="shot">
+  <div class="phone">
+   <div class="sb"><span>9:41</span><span>▴ ◼</span></div>
+   <div class="rbody" style="padding-top:20px"><div class="meta" style="font-size:13px">Dateien › Downloads</div><h3 style="font-family:var(--sans);font-weight:700">Angebot-Gartenhaus.pdf</h3><div style="height:300px;background:#fff;border-radius:8px;margin-top:10px;border:1px solid var(--line)"></div></div>
+   <div class="dim"></div>
+   <div class="share"><div class="grab" style="width:36px;height:4px;border-radius:2px;background:#bbb;margin:0 auto 10px"></div><b>Teilen</b><div class="meta">Angebot-Gartenhaus.pdf · 482 kB</div>
+    <div class="apps"><div class="app me"><i><svg class="i"><use href="#pen"/></svg></i>Maillet<span class="n">1</span></div><div class="app"><i></i>Drive</div><div class="app"><i></i>Signal</div><div class="app"><i></i>Tasqlet</div></div></div>
+  </div>
+  <div class="notes">
+   <h3>Teilen an Maillet und Mail-Links</h3>
+   <ol>
+    <li><b>Teilen:</b> Maillet steht im Teilen-Menü von Android. Eine Datei, ein Foto oder ein Link öffnet eine neue Mail: Dateien liegen als Anhang an (Büroklammer mit Zahl), geteilter Text steht im Text, ein Seitentitel im Betreff. Man trägt nur noch den Empfänger ein.</li>
+   </ol>
+   <p><b>Mail-Links:</b> Ein Tipp auf eine Adresse oder einen <code>mailto:</code>-Link in Browser oder Kalender bietet Maillet an; die neue Mail hat „An“ (und, wenn der Link es mitgibt, Betreff und Text) schon gefüllt. Dafür braucht es kein eigenes Bild.</p>
+   <p><b>Aufheben ohne Mail</b> (ein Link zum Merken für später) gehört zu Tasqlet, nicht zu Maillet; im Teilen-Menü stehen beide nebeneinander.</p>
+  </div>
+ </div>
+</section>
+
+<!-- ================= R2 ================= -->
+<section class="stage" id="r2">
+ <h2>R2 · Lesen und Ordnen</h2>
+ <p class="goal">Mehrere Mails auf einmal entscheiden, Ungelesen, schneller Ablegen und Einladungen direkt beantworten.</p>
+
+ <div class="shot">
+  <div class="phone">
+   <div class="sb"><span>9:41</span><span>▴ ◼</span></div>
+   <div class="head" style="align-items:center"><div class="logo" style="gap:10px;letter-spacing:0;font-size:17px;font-weight:700"><svg class="i" style="color:var(--ink)"><use href="#x"/></svg>3 ausgewählt <span class="n">1</span></div><div style="color:var(--acc);font-weight:700;font-size:14px">Alle</div></div>
+   <div class="scroll">
+    <div class="lbl">NEBENBEI <span>8</span></div>
+    <div class="row sel"><span class="ck"><svg class="i"><use href="#check"/></svg></span><div class="bd"><div class="who">Heise <em>· Arbeit</em></div><div class="sj">c't 26/2026 ist da <i>– Im Heft: Mini-PCs…</i></div></div></div>
+    <div class="row"><span class="ck"></span><div class="bd"><div class="who">DB Navigator <em>· Privat</em></div><div class="sj">Ihre Reise am 22.12. <i>– ICE 597</i></div></div></div>
+    <div class="row sel"><span class="ck"><svg class="i"><use href="#check"/></svg></span><div class="bd"><div class="who">Zalando <em>· Privat</em></div><div class="sj">Nur heute: 20 % auf Winterjacken</div></div></div>
+    <div class="row sel"><span class="ck"><svg class="i"><use href="#check"/></svg></span><div class="bd"><div class="who">Spiegel Briefing <em>· Privat</em></div><div class="sj">Die Lage am Montag</div></div></div>
+    <div class="row"><span class="ck"></span><div class="bd"><div class="who">Strava <em>· Privat</em></div><div class="sj">Dein Wochenrückblick</div></div></div>
+    <div class="row"><span class="ck"></span><div class="bd"><div class="who">GitHub <em>· Arbeit</em></div><div class="sj">[tasqlet] CI passed on main</div></div></div>
+   </div>
+   <div class="abar" style="position:absolute;left:0;right:0;bottom:0"><div class="a ok"><svg class="i"><use href="#check"/></svg>Erledigt</div><div class="a"><svg class="i"><use href="#star"/></svg>Merken</div><div class="a"><svg class="i"><use href="#folder"/></svg>Ablegen</div><div class="a"><svg class="i"><use href="#mailopen"/></svg>Ungelesen</div><div class="a dng"><svg class="i"><use href="#trash"/></svg>Löschen<span class="n" style="position:absolute;margin:-6px 0 0 34px">2</span></div></div>
+  </div>
+  <div class="notes">
+   <h3>Mehrere Mails auf einmal</h3>
+   <ol>
+    <li><b>Langes Drücken</b> auf eine Zeile startet die Auswahl: Kreise erscheinen links, der Kopf zeigt die Zahl, „✕“ oder Zurück beendet. Weitere Zeilen wählt man mit einem Tipp, „Alle“ nimmt die ganze Gruppe (Danach, Nebenbei, ein Ordner).</li>
+    <li>Die <b>Aktionsleiste</b> ersetzt während der Auswahl die untere Leiste: Erledigt, Merken, Ablegen, Gelesen/Ungelesen, Löschen. Löschen erscheint nur, wo es erlaubt ist (A48). Ein Hinweis „5 Mails erledigt · Rückgängig“ nimmt alles zurück.</li>
+   </ol>
+   <p>Wischen bleibt für die einzelne Mail; während der Auswahl ist es aus.</p>
+   <div class="q ok">Entschieden: <b>F4</b> langes Drücken.</div>
+  </div>
+ </div>
+
+ <div class="shot">
+  <div class="phone">
+   <div class="sb"><span>9:41</span><span>▴ ◼</span></div>
+   <div class="rhead"><div class="l"><svg class="i back"><use href="#back"/></svg><div class="logo"><span>MAILLET</span></div></div><svg class="i"><use href="#more"/></svg></div>
+   <div class="rbody"><span class="tag">NEU</span><h3>Angebot Gartenhaus – Rückfrage zu Position 3</h3><div class="meta">Von Lena Brandt &lt;lena.brandt@nordwind.example&gt; · 09:12 · Nordwind</div><div class="txt">Hallo Herr Speckels,<br>können Sie das bis Donnerstag klären?</div></div>
+   <div class="dim" style="background:#0002"></div>
+   <div class="menu">
+    <div class="m"><svg class="i"><use href="#reply"/></svg>Antworten</div>
+    <div class="m new"><svg class="i"><use href="#replyall"/></svg>Allen antworten</div>
+    <div class="m"><svg class="i"><use href="#fwd"/></svg>Weiterleiten</div><hr>
+    <div class="m"><svg class="i"><use href="#check"/></svg>Erledigt</div>
+    <div class="m"><svg class="i"><use href="#folder"/></svg>Ablegen</div><hr>
+    <div class="m"><svg class="i"><use href="#star"/></svg>Merken</div>
+    <div class="m new"><svg class="i"><use href="#mailopen"/></svg>Als ungelesen markieren</div><hr>
+    <div class="m new"><svg class="i"><use href="#eye"/></svg>Künftig nebenbei</div>
+    <div class="m new"><svg class="i"><use href="#shield"/></svg>Spam melden</div>
+   </div>
+  </div>
+  <div class="notes">
+   <h3>Das Menü „…“ im Leser</h3>
+   <p>Neue Einträge (grün hinterlegt) fügen sich in die vier Gruppen von A38: Neues aus der Mail, die Mail verlässt den Eingang, sie bleibt und ändert sich, und neu die Einteilung (R3). Was nicht passt, fehlt wie heute: kein „Erledigt“ im Archiv, kein „Spam melden“ im Spam.</p>
+   <p>„Als ungelesen markieren“ schließt den Leser; die Mail ist im Blick wieder fett.</p>
+   <p>„Zu Kontakten hinzufügen“ und „In den Fokus“ stehen wie heute weiter unten (nicht abgebildet).</p>
+  </div>
+ </div>
+
+ <div class="shot">
+  <div class="phone">
+   <div class="sb"><span>9:41</span><span>▴ ◼</span></div>
+   <div class="rbody" style="padding-top:12px"><h3>Rechnung Dezember</h3></div>
+   <div class="dim"></div>
+   <div class="sheet" style="top:150px">
+    <div class="grab"></div><h5>Ablegen</h5>
+    <div style="background:var(--sf);border-radius:14px;padding:10px 12px;color:var(--mut);font-size:14px;border:1px solid var(--line)">Ordner suchen</div>
+    <div class="lbl">KATEGORIEN <span class="n">1</span></div>
+    <div><span class="chip">Rechnungen</span><span class="chip">Projekte</span><span class="chip">Verein</span><span class="chip">Steuer</span></div>
+    <div class="lbl">ZULETZT <span class="n">2</span></div>
+    <div class="opt" style="border:0"><svg class="i" style="color:var(--mut)"><use href="#folder"/></svg>Kunden › Nordwind</div>
+    <div class="opt"><svg class="i" style="color:var(--mut)"><use href="#folder"/></svg>Steuer 2026</div>
+    <div class="lbl">ALLE ORDNER</div>
+    <div class="opt" style="border:0"><svg class="i" style="color:var(--mut)"><use href="#folder"/></svg>Archiv</div>
+    <div class="opt"><svg class="i" style="color:var(--mut)"><use href="#folder"/></svg>Kunden</div>
+   </div>
+  </div>
+  <div class="notes">
+   <h3>Ablegen mit Kategorien (T13)</h3>
+   <ol>
+    <li><b>Kategorien</b> wie am Desktop (Rechnungen, Projekte …) oben als Chips: ein Tipp legt ab.</li>
+    <li><b>Zuletzt</b> die drei zuletzt benutzten Ordner; darunter wie heute alle Ordner mit Suche.</li>
+   </ol>
+   <p>Heute liegen die Kategorien nur in der Einstellungsdatei des Desktops, nicht beim Mail-Dienst. Damit das Handy sie kennt, müssen sie auf den Server. Dafür gibt es <b>einen Ort für alle Maillet-Einstellungen, die beide Geräte teilen</b>: Kategorien, Einteilung („Ist wichtig“, „Künftig nebenbei“) und gesperrte Absender. Vorschlag: ein eigener Ordner „Maillet“ im Postfach mit einer Einstellungs-Mail, die jedes Gerät liest und schreibt. Das geht bei jedem IMAP-Dienst, braucht keine Erweiterung und ist im Webmail sichtbar (nicht versteckt).</p>
+   <div class="q ok">Entschieden: <b>F5</b> am Handy nur nutzen.</div><div class="q ok">Entschieden: <b>F15</b> gemeinsame Einstellungen im Ordner „Maillet“ auf dem Server.</div>
+  </div>
+ </div>
+
+ <div class="shot">
+  <div class="phone">
+   <div class="sb"><span>9:41</span><span>▴ ◼</span></div>
+   <div class="rhead"><div class="l"><svg class="i back"><use href="#back"/></svg><div class="logo"><span>MAILLET</span></div></div><svg class="i"><use href="#more"/></svg></div>
+   <div class="rbody">
+    <span class="tag">NEU</span><h3>Einladung: Abstimmung Gartenhaus</h3><div class="meta">Von Jonas Weber · 08:40 · Nordwind</div>
+    <div class="inv"><div class="h"><div class="cal"><i>DEZ</i><b>17</b></div><div><b>Mittwoch, 10:00–11:00</b><div class="meta">Videocall · mit Lena Brandt und 2 weiteren</div><div class="meta" style="color:var(--ok)">Frei in deinem Kalender <span class="n">2</span></div></div></div>
+     <div class="btns"><span class="pill acc"><svg class="i"><use href="#check"/></svg>Zusagen</span><span class="pill">Vielleicht</span><span class="pill">Absagen</span></div><div style="margin-top:6px"><span class="n">1</span><span class="meta">Mit Antwort an Jonas Weber</span></div></div>
+    <div class="txt">Hallo zusammen, lasst uns die offenen Punkte zum Gartenhaus kurz durchgehen.</div>
+   </div>
+   <div class="abar"><div class="a rp"><svg class="i"><use href="#reply"/></svg></div><div class="a"><svg class="i"><use href="#star"/></svg></div><div class="a"><svg class="i"><use href="#folder"/></svg></div><div class="a"><svg class="i"><use href="#more"/></svg></div><div class="a ok"><svg class="i"><use href="#check"/></svg></div></div>
+  </div>
+  <div class="notes">
+   <h3>Einladungen beantworten</h3>
+   <ol>
+    <li>Hat die Mail eine Einladung, steht über dem Text eine <b>Terminkarte</b> mit Zusagen, Vielleicht, Absagen. Die Antwort geht als Mail an den Einladenden; danach zeigt die Karte „Zugesagt“ und die Mail gilt als erledigt (mit Rückgängig).</li>
+    <li>Mit erlaubtem Kalender zeigt die Karte, ob der Termin frei ist, und trägt ihn nach der Zusage über den Kalender des Handys ein. Ohne Kalender fehlt nur diese Zeile.</li>
+   </ol>
+   <p>In „Im Blick“ trägt die Fokus-Karte bei Einladungen eine Zeile mit Tag und Uhrzeit.</p>
+   <div class="q ok">Entschieden: <b>F6</b> danach erledigt, <b>F7</b> Kalender lesen und eintragen.</div>
+  </div>
+ </div>
+</section>
+
+<!-- ================= R3 ================= -->
+<section class="stage" id="r3">
+ <h2>R3 · Nebenbei und Einteilung</h2>
+ <p class="goal">Die Einteilung erklärt sich, lässt sich mit einem Tipp korrigieren und gilt auf beiden Geräten. Werbung bestellt man an der Mail selbst ab.</p>
+
+ <div class="shot">
+  <div class="phone">
+   <div class="sb"><span>9:41</span><span>▴ ◼</span></div>
+   <div class="rhead"><div class="l"><svg class="i back"><use href="#back"/></svg><div class="logo"><span>MAILLET</span></div></div><svg class="i"><use href="#more"/></svg></div>
+   <div class="rbody">
+    <h3>c't 26/2026 ist da</h3><div class="meta">Von Heise &lt;news@heise.example&gt; · 07:05 · Arbeit</div>
+    <div class="quiet"><span class="tag amb">NEBENBEI</span>Newsletter · <b>Ist wichtig</b><span class="n">1</span></div>
+    <div style="margin-top:10px"><span class="pill"><svg class="i"><use href="#minus"/></svg>Abbestellen</span><span class="n">2</span></div>
+    <div class="txt">Im Heft: Mini-PCs im Test, sichere Passwortmanager und warum Router-Updates wichtiger sind, als man denkt …</div>
+   </div>
+   <div class="abar"><div class="a rp"><svg class="i"><use href="#reply"/></svg></div><div class="a"><svg class="i"><use href="#star"/></svg></div><div class="a"><svg class="i"><use href="#folder"/></svg></div><div class="a"><svg class="i"><use href="#more"/></svg></div><div class="a ok"><svg class="i"><use href="#check"/></svg></div></div>
+  </div>
+  <div class="notes">
+   <h3>Warum nebenbei, und was man tun kann</h3>
+   <ol>
+    <li>Unter dem Absender steht leise, <b>warum</b> die Mail nebenbei ist (Newsletter, Mailingliste, automatische Mail). „Ist wichtig“ holt künftige Mails dieses Absenders in den Blick; bei Mails im Blick steht der Gegenweg „Künftig nebenbei“ im Menü. Die Regel liegt auf dem Server und gilt am Desktop ebenso.</li>
+    <li><b>Abbestellen</b> erscheint nur, wenn die Mail einen Abmeldeweg nennt.</li>
+   </ol>
+   <div class="q ok">Entschieden: <b>F8</b> für den Absender.</div>
+  </div>
+ </div>
+
+ <div class="shot">
+  <div class="phone">
+   <div class="sb"><span>9:41</span><span>▴ ◼</span></div>
+   <div class="rbody" style="padding-top:12px"><h3>c't 26/2026 ist da</h3></div>
+   <div class="dim"></div>
+   <div class="sheet">
+    <div class="grab"></div><h5>Heise abbestellen?</h5>
+    <p>Maillet meldet dich beim Absender ab. Künftige Newsletter kommen nicht mehr.</p>
+    <div class="opt"><span class="cbx"><i class="on"></i></span>Auch die 4 anderen Mails von Heise erledigen <span class="n">1</span></div>
+    <div class="btnrow"><span class="pill">Abbrechen</span><span class="pill acc">Abbestellen</span></div>
+   </div>
+  </div>
+  <div class="notes">
+   <h3>Abbestellen</h3>
+   <ol>
+    <li>Eine Frage, die empfohlene Wahl ist gesetzt: Die übrigen Mails des Absenders werden mit erledigt. Danach: „Heise abbestellt · 5 Mails erledigt · Rückgängig“ (Rückgängig holt die Mails zurück; die Abmeldung selbst lässt sich nicht zurücknehmen, das sagt der Hinweis).</li>
+   </ol>
+   <p>Abgemeldet wird still im Hintergrund, wenn der Absender das unterstützt (RFC 8058), sonst per Mail an die Abmeldeadresse.</p>
+   <div class="q ok">Entschieden: <b>F9</b> Browser öffnen.</div>
+  </div>
+ </div>
+
+ <div class="shot">
+  <div class="phone">
+   <div class="sb"><span>9:41</span><span>▴ ◼</span></div>
+   <div class="rbody" style="padding-top:12px"><h3>Ihr Paket wurde zurückgehalten</h3><div class="meta">Von „DHL“ &lt;service@dhl-zustell.example&gt;</div></div>
+   <div class="dim"></div>
+   <div class="sheet">
+    <div class="grab"></div><h5>Als Spam melden</h5>
+    <p>Die Mail kommt in den Spam-Ordner.</p>
+    <div class="opt"><span class="cbx"><i class="on"></i></span><div>Absender sperren<div class="meta">Künftige Mails von service@dhl-zustell.example gehen gleich in den Spam.</div></div><span class="n">1</span></div>
+    <div class="btnrow"><span class="pill">Abbrechen</span><span class="pill acc">Melden</span></div>
+   </div>
+  </div>
+  <div class="notes">
+   <h3>Spam melden, Absender sperren</h3>
+   <ol>
+    <li>„Spam melden“ im Menü verschiebt in den Spam; „Absender sperren“ ist vorausgewählt. Gesperrte Absender lassen sich unter Einstellungen › Einteilung wieder freigeben.</li>
+   </ol>
+   <p><b>Kann das jeder Dienst?</b> Einen einheitlichen Befehl „Spam melden“ hat IMAP nicht. Was überall geht: die Mail in den Spam-Ordner verschieben. Viele Dienste lernen daraus, manche zusätzlich aus der Markierung <code>$Junk</code>, die Maillet mitsetzt. Hat ein Konto keinen Spam-Ordner, fehlt der Eintrag.</p>
+   <p><b>Sperren</b> als echte Filterregel beim Dienst (Sieve) bieten nicht alle an. Darum führt Maillet die Sperrliste selbst, in den gemeinsamen Einstellungen auf dem Server (F15), und verschiebt Mails gesperrter Absender beim Abholen in den Spam, auf jedem Gerät gleich. Nur ein anderes Mailprogramm oder das Webmail sieht sie noch im Eingang, bis Maillet wieder läuft.</p>
+   <p>Neu in den Einstellungen ist eine Seite <b>Einteilung</b>: Absender, die man in den Blick geholt, nebenbei gelegt oder gesperrt hat, je mit „Aufheben“.</p>
+  </div>
+ </div>
+</section>
+
+<!-- ================= R4 ================= -->
+<section class="stage" id="r4">
+ <h2>R4 · Postausgang</h2>
+ <p class="goal">Ohne Netz geht nichts verloren: Die Mail wartet und geht hinaus, sobald das Handy wieder online ist. (Das Adressbuch per CardDAV betrifft nur den Desktop; das Handy nutzt sein Adressbuch schon, A49.)</p>
+
+ <div class="shot">
+  <div class="phone">
+   <div class="sb"><span>9:41</span><span>✈ ◼</span></div>
+   <div class="head"><div class="logo"><svg><use href="#search"/></svg><span>MAILLET</span></div><div class="vt"><div class="t">Postfächer</div><div class="s">2 Konten</div></div></div>
+   <div class="scroll">
+    <div class="strip"><svg class="i" style="color:var(--amb)"><use href="#cloudoff"/></svg><div style="flex:1"><b>Postausgang · 1 Mail</b><br>Geht hinaus, sobald Netz da ist</div><svg class="i" style="width:18px;color:var(--amb)"><use href="#back" transform="rotate(180 12 12)"/></svg><span class="n">1</span></div>
+    <div class="lbl">NORDWIND</div>
+    <div class="tiles"><div class="tile"><span>Eingang</span><b>4</b></div><div class="tile"><span>Gesendet</span><b>&nbsp;</b></div><div class="tile"><span>Entwürfe</span><b>1</b></div><div class="tile"><span>Archiv</span><b>&nbsp;</b></div></div>
+    <div class="lbl">PRIVAT</div>
+    <div class="tiles"><div class="tile"><span>Eingang</span><b>12</b></div><div class="tile"><span>Spam</span><b>3</b></div></div>
+   </div>
+   <div class="snack">Ohne Netz – die Mail wartet im Postausgang <b>Ansehen</b></div>
+   <div class="bnav"><div class="tb"><svg class="i"><use href="#focus"/></svg>Im Blick</div><div class="tb"><svg class="i"><use href="#star"/></svg>Gemerkt</div><div class="fab"><svg class="i"><use href="#pen"/></svg></div><div class="tb on"><svg class="i"><use href="#inbox"/></svg>Postfächer</div><div class="tb"><svg class="i"><use href="#sliders"/></svg>Einstellungen</div></div>
+  </div>
+  <div class="notes">
+   <h3>Senden ohne Netz (T14, T24)</h3>
+   <ol>
+    <li>Ein <b>Streifen</b> über den Kacheln erscheint nur, solange etwas wartet (A30). Ein Tipp zeigt die Mails mit „Jetzt senden“, „Bearbeiten“ und „Verwerfen“.</li>
+   </ol>
+   <p>Beim Senden ohne Netz schließt sich das Schreiben wie sonst; der Hinweis sagt, dass die Mail wartet. Kommt das Netz zurück, geht sie hinaus und meldet sich mit „Gesendet“. „Antwort erwartet“ und „Danach erledigt“ greifen erst dann.</p>
+   <div class="q ok">Entschieden: <b>F10</b> wie empfohlen.</div>
+  </div>
+ </div>
+</section>
+
+<!-- ================= R5 ================= -->
+<section class="stage" id="r5">
+ <h2>R5 · Ruhe und Rhythmus</h2>
+ <p class="goal">Maillet stört seltener: Ruhezeiten, auf Wunsch feste Postzeiten, und am leeren Eingang ein ehrlicher Blick auf die Woche.</p>
+
+ <div class="shot">
+  <div class="phone">
+   <div class="sb"><span>9:41</span><span>▴ ◼</span></div>
+   <div class="rhead"><div class="l"><svg class="i back"><use href="#back"/></svg><div class="logo"><span>MAILLET</span></div></div><div class="vt"><div class="t" style="font-size:18px">Melden und Ruhe</div></div></div>
+   <div class="rbody">
+    <div class="set"><div class="st">Neue Mails melden</div><div class="sh">Sofort · Nebenbei leise</div></div>
+    <div class="set"><div class="st"><span><svg class="i" style="width:18px;vertical-align:-3px;color:var(--wait)"><use href="#moon"/></svg> Ruhezeit</span><span class="sw"></span></div><div class="sh">22:00 bis 7:00 · keine Meldungen <span class="n">1</span></div></div>
+    <div class="set"><div class="st"><span><svg class="i" style="width:18px;vertical-align:-3px;color:var(--acc)"><use href="#clock"/></svg> Postzeiten</span><span class="sw"></span></div><div class="sh">Neue Mails kommen gesammelt zu diesen Zeiten in den Blick. <span class="n">2</span></div><div class="times"><span>8:00</span><span>12:00</span><span>16:00</span><span class="add">+ Zeit</span></div></div>
+    <div class="set"><div class="st">Dazwischen durchlassen <span class="n">3</span></div><div class="sh" style="line-height:1.9"><span class="cbx" style="display:flex"><i class="on"></i>Favoriten aus den Kontakten</span><span class="cbx" style="display:flex"><i class="on"></i>Anmeldecodes</span><span class="cbx" style="display:flex"><i class="on"></i>Antworten auf „Antwort erwartet“</span></div></div>
+   </div>
+  </div>
+  <div class="notes">
+   <h3>Einstellungen: aus „Neue Mails melden“ wird „Melden und Ruhe“</h3>
+   <ol>
+    <li><b>Ruhezeit</b> (T3): nachts keine Meldung; Mails kommen trotzdem an und stehen morgens im Blick.</li>
+    <li><b>Postzeiten</b>, zuerst aus: Neue Mails erscheinen nur zu den gewählten Zeiten in „Im Blick“ und melden sich dann gesammelt („Post: 7 neue Mails“).</li>
+    <li><b>Durchlassen:</b> was trotzdem sofort kommt. „Wichtig“ heißt hier: als Favorit markierte Kontakte im Adressbuch des Handys; Maillet braucht keine eigene Liste.</li>
+   </ol>
+   <p>Auch der Dienst nach einem Neustart des Handys gehört hierher (T3): Maillet meldet sich nach dem Einschalten wieder, ohne dass man die App öffnet.</p>
+   <div class="q ok">Entschieden: <b>F11</b> wie empfohlen.</div>
+  </div>
+ </div>
+
+ <div class="shot">
+  <div class="phone">
+   <div class="sb"><span>10:15</span><span>▴ ◼</span></div>
+   <div class="head"><div class="logo"><svg><use href="#search"/></svg><span>MAILLET</span></div><div class="vt"><div class="t">Im Blick</div><div class="s"><b>2 offen</b> · Post um 12:00 <span class="n">1</span></div></div></div>
+   <div class="scroll">
+    <div class="card" style="margin-top:8px"><div class="eb">IM FOKUS</div><div style="display:flex;gap:10px;align-items:center;margin-top:10px"><div class="av">LB</div><div><b>Lena Brandt</b><div class="meta">lena.brandt@nordwind.example</div></div></div><h4>Angebot Gartenhaus – Rückfrage zu Position 3</h4><div class="acts"><span class="a rp"><svg class="i"><use href="#reply"/></svg></span><span class="a"><svg class="i"><use href="#star"/></svg></span><span class="a"><svg class="i"><use href="#folder"/></svg></span><span class="a"><svg class="i"><use href="#more"/></svg></span><span class="a ok"><svg class="i"><use href="#check"/></svg></span></div></div>
+    <div class="lbl">DANACH <span>1</span></div>
+    <div class="row"><div class="tm">08:12</div><div class="bd"><div class="who">Petra Lang <em>· Privat</em></div><div class="sj">Re: Einladung Samstag</div></div></div>
+    <div class="strip" style="background:var(--sf2);color:var(--mut);margin-top:14px"><svg class="i"><use href="#clock"/></svg><div style="flex:1">5 neue Mails warten auf die Post um 12:00</div><b style="color:var(--acc)">Jetzt holen</b><span class="n">2</span></div>
+   </div>
+   <div class="bnav"><div class="tb on"><svg class="i"><use href="#focus"/></svg>Im Blick</div><div class="tb"><svg class="i"><use href="#star"/></svg>Gemerkt</div><div class="fab"><svg class="i"><use href="#pen"/></svg></div><div class="tb"><svg class="i"><use href="#inbox"/></svg>Postfächer</div><div class="tb"><svg class="i"><use href="#sliders"/></svg>Einstellungen</div></div>
+  </div>
+  <div class="notes">
+   <h3>„Im Blick“ zwischen zwei Postzeiten</h3>
+   <ol>
+    <li>Der Kopf sagt, wann die nächste Post kommt. Was schon da ist, bleibt wie gewohnt zu entscheiden.</li>
+    <li>Ehrlich statt versteckt: Eine leise Zeile nennt, wie viele Mails zurückgehalten sind; „Jetzt holen“ holt sie sofort. Wer nicht hinsieht, wird nicht gestört; wer wissen will, sieht es.</li>
+   </ol>
+   <div class="q ok">Entschieden: <b>F12</b> wie empfohlen.</div>
+  </div>
+ </div>
+
+ <div class="shot">
+  <div class="phone">
+   <div class="sb"><span>17:40</span><span>▴ ◼</span></div>
+   <div class="head"><div class="logo"><svg><use href="#search"/></svg><span>MAILLET</span></div><div class="vt"><div class="t">Im Blick</div><div class="s">heute 23 entschieden</div></div></div>
+   <div class="scroll">
+    <div class="stamp"><div>LEER</div></div>
+    <div class="saying">„In Kyoto beginnt heute das Jahresende-Fegen: alles Alte hinaus, bevor das Neue kommt.“</div>
+    <div class="meta" style="text-align:center">Japan · Susuharai</div>
+    <div class="week"><div><b>112</b>diese Woche<br>entschieden</div><div class="old"><b>9 Tage</b>wartest du<br>auf Petra Lang</div><span class="n" style="align-self:center">1</span></div>
+   </div>
+   <div class="bnav"><div class="tb on"><svg class="i"><use href="#focus"/></svg>Im Blick</div><div class="tb"><svg class="i"><use href="#star"/></svg>Gemerkt</div><div class="fab"><svg class="i"><use href="#pen"/></svg></div><div class="tb"><svg class="i"><use href="#inbox"/></svg>Postfächer</div><div class="tb"><svg class="i"><use href="#sliders"/></svg>Einstellungen</div></div>
+  </div>
+  <div class="notes">
+   <h3>Wochenblick am leeren Eingang</h3>
+   <ol>
+    <li>Unter Briefmarke und Spruch stehen leise zwei Zahlen: wie viel diese Woche entschieden wurde und die älteste Antwort, auf die man wartet. Ein Tipp auf die zweite öffnet „Gemerkt › Wartet auf Antwort“. Kein Bericht, keine Diagramme.</li>
+   </ol>
+   <p>Wartet nichts, steht nur die erste Zahl. Die Zahl „diese Woche“ zählt wie „heute entschieden“ nur auf diesem Gerät (A33).</p>
+   <div class="q ok">Entschieden: <b>F13</b> wie empfohlen.</div>
+  </div>
+ </div>
+</section>
+
+<section class="stage" id="fragen">
+ <h2>Stand der Fragen: alle entschieden</h2>
+ <ol class="q-list">
+  <li><b class="k">F1–F13</b> entschieden: Allen antworten im Schreiben (als Chip), Signatur sichtbar und je Konto, Auswahl per langem Drücken, Kategorien am Handy nur nutzen, Einladung danach erledigt, Kalender lesen und eintragen, Einteilung je Absender, Abbestellen notfalls im Browser, Postausgang behält gescheiterte Mails, wichtige Kontakte = Favoriten, wartende Mails mit Zahl, Wochenblick mit beiden Zahlen.</li>
+  <li><b class="k">F14</b> entschieden: „Auf Antwort warten“ und „Lenas Mail ist erledigt“.</li>
+  <li><b class="k">F15</b> entschieden: gemeinsame Einstellungen im Ordner „Maillet“ auf dem Server. Sie werden die Grundlage für alles, was beide Geräte wissen sollen, und kommen deshalb an den Anfang von R1.</li>
+ </ol>
+</section>
+
+<section class="stage" id="desktop">
+ <h2>Am Desktop sinngemäß</h2>
+ <div class="desk">
+  <p><b>Gleich:</b> Begriffe, Regeln, Fragen und Antworten aus F1 bis F13; Einteilung und Sperren liegen auf dem Server und gelten auf beiden Geräten.</p>
+  <p><b>Anders wegen Maus, Tastatur und Platz:</b> Mehrfachauswahl mit Strg-/Umschalt-Klick und Kästchen beim Überfahren, Aktionen in der Kopfzeile der Liste. Allen antworten zusätzlich mit Strg+Umschalt+R. Die Terminkarte steht im Lesebereich neben dem Kopf. Postzeiten und Ruhe im Tray: „Ruhe bis 12:00“ als Zustand in der Statusleiste. Adressbuch per CardDAV in den Kontoeinstellungen (R4), mit derselben Doppelgänger-Warnung wie am Handy.</p>
+ </div>
+</section>
+</div>
+</body>
+</html>

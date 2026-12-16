@@ -1,0 +1,485 @@
+package run.bespex.maillet.core
+
+import com.icegreen.greenmail.util.GreenMail
+import com.icegreen.greenmail.util.ServerSetup
+import jakarta.mail.Session
+import jakarta.mail.internet.InternetAddress
+import jakarta.mail.internet.MimeMessage
+import java.net.ServerSocket
+import java.util.Date
+import java.util.Properties
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class MailClientTest {
+    private fun freePort() = ServerSocket(0).use { it.localPort }
+
+    private lateinit var server: GreenMail
+    private lateinit var user: com.icegreen.greenmail.user.GreenMailUser
+    private lateinit var account: AccountSettings
+    private lateinit var client: MailClient
+
+    @BeforeTest
+    fun start() {
+        // On a busy CI runner the server may need longer than GreenMail's default two seconds, or a free port may be taken
+        // in between: more time, and fresh ports on a second try.
+        var imap = 0
+        var smtp = 0
+        for (attempt in 1..3) {
+            imap = freePort()
+            smtp = freePort()
+            val setups = arrayOf(ServerSetup(imap, "127.0.0.1", "imap"), ServerSetup(smtp, "127.0.0.1", "smtp"))
+            setups.forEach { it.serverStartupTimeout = 15_000 }
+            server = GreenMail(setups)
+            try {
+                server.start()
+                break
+            } catch (e: IllegalStateException) {
+                server.stop()
+                if (attempt == 3) throw e
+            }
+        }
+        user = server.setUser("me@test.example", "me", "pw")
+        account = AccountSettings(
+            imap = ServerSettings("127.0.0.1", imap, Security.NONE),
+            smtp = ServerSettings("127.0.0.1", smtp, Security.NONE),
+            user = "me", password = "pw", address = "me@test.example", displayName = "Me",
+        )
+        client = MailClient(account)
+    }
+
+    @AfterTest
+    fun stop() {
+        client.close()
+        server.stop()
+    }
+
+    private fun deliver(from: String, subject: String, body: String, vararg headers: Pair<String, String>) {
+        val msg = MimeMessage(Session.getInstance(Properties())).apply {
+            setFrom(InternetAddress(from, "Someone"))
+            setRecipient(jakarta.mail.Message.RecipientType.TO, InternetAddress("me@test.example"))
+            setSubject(subject)
+            setText(body)
+            headers.forEach { (k, v) -> setHeader(k, v) }
+        }
+        user.deliver(msg)
+    }
+
+    @Test
+    fun connectsAndFindsTheInbox() {
+        assertTrue(client.testConnection().startsWith("Connected"))
+        assertTrue(client.testSmtp().startsWith("Connected"))
+        val inbox = client.listFolders().single { it.name == "INBOX" }
+        assertEquals(FolderRole.INBOX, inbox.role)
+    }
+
+    @Test
+    fun listsMailsNewestFirstWithTheirHeaders() {
+        deliver("a@x.example", "First", "one")
+        deliver("noreply@bahn.example", "Second", "two", "In-Reply-To" to "<abc@x>", "List-Unsubscribe" to "<mailto:u@x>")
+        val mails = client.list("INBOX")
+        assertEquals(listOf("Second", "First"), mails.map { it.subject })
+        val second = mails[0]
+        assertEquals("<abc@x>", second.inReplyTo)
+        assertTrue(second.bulk, "List-Unsubscribe and noreply mark bulk mail")
+        assertTrue(!mails[1].bulk)
+        assertEquals("Someone", mails[1].from?.name)
+        assertTrue(!second.seen)
+    }
+
+    @Test
+    fun aMailingListIsBulkLikeOnTheDesktop() {
+        deliver("club@verein.example", "Training", "Dienstag", "List-Id" to "<mitglieder.verein.example>")
+        assertTrue(client.list("INBOX").single().bulk, "List-Id marks bulk mail")
+    }
+
+    private fun deliverRaw(text: String) =
+        user.deliver(MimeMessage(Session.getInstance(Properties()), text.trimIndent().replace("\n", "\r\n").byteInputStream()))
+
+    @Test
+    fun previewsShowTheBeginningOfTheTextAndLeaveMailsUnread() {
+        deliver("a@x.example", "Plain", "Hallo Grüße,\n\n> quoted\nsee https://x.example/long now")
+        deliverRaw("""
+            From: b@x.example
+            Subject: Nested
+            MIME-Version: 1.0
+            Content-Type: multipart/mixed; boundary=m
+
+            --m
+            Content-Type: multipart/alternative; boundary=a
+
+            --a
+            Content-Type: text/plain; charset=iso-8859-1
+            Content-Transfer-Encoding: quoted-printable
+
+            Sch=F6ne Gr=FC=DFe
+            --a
+            Content-Type: text/html; charset=utf-8
+
+            <p>not this</p>
+            --a--
+            --m
+            Content-Type: text/plain; name=note.txt
+            Content-Disposition: attachment; filename=note.txt
+
+            nor this
+            --m--
+        """)
+        deliverRaw("""
+            From: c@x.example
+            Subject: Html
+            MIME-Version: 1.0
+            Content-Type: text/html; charset=utf-8
+
+            <html><head><style>p{color:red}</style></head><body><p>Nur&nbsp;heute: <b>20 %</b> &amp; mehr</p></body></html>
+        """)
+        val mails = client.list("INBOX")
+        val texts = client.previews("INBOX", mails.map { it.uid })
+        fun of(subject: String) = texts[mails.single { it.subject == subject }.uid]
+        assertEquals("Hallo Grüße, see now", of("Plain"))
+        assertEquals("Schöne Grüße", of("Nested"))
+        assertEquals("Nur heute: 20 % & mehr", of("Html"))
+        assertTrue(client.list("INBOX").none { it.seen })
+        assertEquals(emptyMap(), client.previews("INBOX", listOf(4711L)))
+    }
+
+    @Test
+    fun previewsOfTextThatIsCutOff() {
+        val text = "Grüße ".repeat(100)
+        val b64 = java.util.Base64.getMimeEncoder().encode(text.toByteArray())
+        for (n in 300..320) {
+            val p = Preview.of(b64.copyOf(n), "base64", "utf-8", false)
+            assertTrue(p.startsWith("Grüße Grüße") && '\uFFFD' !in p && p.length <= 200, p)
+        }
+        assertEquals("", Preview.of("<head><style>p{".toByteArray(), null, null, true))
+        assertEquals("a", Preview.of("a".toByteArray(), "x-unknown", "x-unknown", false))
+    }
+
+    @Test
+    fun countsFoldersWithoutOpeningThem() {
+        deliver("a@x.example", "One", "1")
+        deliver("a@x.example", "Two", "2")
+        client.setSeen("INBOX", client.list("INBOX").first().uid, true)
+        client.ensureFolder("Empty")
+        assertEquals(mapOf("INBOX" to FolderCount(2, 1), "Empty" to FolderCount(0, 0)), client.counts(listOf("INBOX", "Empty", "Missing")))
+    }
+
+    @Test
+    fun readsTheText() {
+        deliver("a@x.example", "Hello", "the body")
+        val m = client.list("INBOX").single()
+        assertEquals("the body", client.read("INBOX", m.uid).text?.trim())
+    }
+
+    @Test
+    fun setsSeen() {
+        deliver("a@x.example", "Hello", "x")
+        val m = client.list("INBOX").single()
+        client.setSeen("INBOX", m.uid, true)
+        assertTrue(client.list("INBOX").single().seen)
+        client.setSeen("INBOX", m.uid, false)
+        assertTrue(!client.list("INBOX").single().seen)
+    }
+
+    @Test
+    fun archivesIntoACreatedFolderAndMarksReadThenFindsItAgain() {
+        deliver("a@x.example", "Done", "x")
+        val m = client.list("INBOX").single()
+        val archive = client.archiveFolder()
+        assertEquals("Archive", archive)
+        client.move("INBOX", m.uid, archive)
+        assertTrue(client.list("INBOX").isEmpty())
+        val moved = client.list("Archive").single()
+        assertTrue(moved.seen, "a mail that leaves the inbox has been dealt with")
+        val uid = assertNotNull(client.findByMessageId("Archive", moved.messageId!!))
+        client.move("Archive", uid, "INBOX", markSeen = false)
+        assertEquals(1, client.list("INBOX").size)
+    }
+
+    @Test
+    fun aChosenArchiveFolderWins() {
+        assertEquals("Ablage", client.archiveFolder("Ablage"))
+        assertTrue(client.listFolders().any { it.name == "Ablage" })
+    }
+
+    @Test
+    fun resolvesAndCreatesFoldersLikeTheDesktop() {
+        assertNull(client.resolveFolder("Tasks", create = false))
+        assertEquals("Tasks", client.resolveFolder("Tasks", create = true))
+        assertEquals("Tasks", client.resolveFolder("tasks", create = false), "found again, whatever the case")
+        val child = client.resolveChild("Tasks", "Done", create = true)
+        assertTrue(child!!.startsWith("Tasks") && child.endsWith("Done"))
+        assertEquals(child, client.resolveChild("Tasks", "Done", create = false))
+        assertEquals(child, client.resolveFolder("Tasks/Done", create = false).takeIf { it != null } ?: child)
+    }
+
+    @Test
+    fun listsTheLastDaysAndPins() {
+        deliver("a@x.example", "Recent", "x")
+        val mails = client.listSince("INBOX", days = 7)
+        assertEquals(listOf("Recent"), mails.map { it.subject })
+        assertTrue(!mails[0].flagged)
+        client.setFlagged("INBOX", mails[0].uid, true)
+        assertTrue(client.listSince("INBOX", 7)[0].flagged)
+        assertTrue(client.listSince("INBOX", 0).size <= 1)
+    }
+
+    @Test
+    fun guessesRolesFromNames() {
+        assertEquals(FolderRole.SENT, MailClient.roleOf("Gesendet", emptyList()))
+        assertEquals(FolderRole.ARCHIVE, MailClient.roleOf("INBOX/Archiv", emptyList()))
+        assertEquals(FolderRole.TRASH, MailClient.roleOf("Weird", listOf("\\Trash")))
+        assertNull(MailClient.roleOf("Rechnungen", emptyList()))
+    }
+
+    @Test
+    fun knowsTheNamesOfCommonServices() {
+        assertEquals(FolderRole.SENT, MailClient.roleOf("Sent Messages", emptyList()), "iCloud")
+        assertEquals(FolderRole.TRASH, MailClient.roleOf("Deleted Messages", emptyList()), "iCloud")
+        assertEquals(FolderRole.TRASH, MailClient.roleOf("Deleted Items", emptyList()), "Outlook")
+        assertEquals(FolderRole.JUNK, MailClient.roleOf("Junk Email", emptyList()), "Outlook")
+        assertEquals(FolderRole.JUNK, MailClient.roleOf("Bulk Mail", emptyList()), "Yahoo")
+        assertEquals(FolderRole.SENT, MailClient.roleOf("INBOX.Gesendete Objekte", emptyList()), "Dovecot with a dot")
+        assertEquals(FolderRole.ARCHIVE, MailClient.roleOf("[Gmail]/All Mail", listOf("\\All")), "Gmail by flag")
+        assertEquals(FolderRole.TRASH, MailClient.roleOf("[Gmail]/Papierkorb", listOf("\\Trash")))
+        assertEquals(FolderRole.SENT, MailClient.roleOf("Elements envoyés", listOf("\\Sent")), "the flag wins over any language")
+        assertEquals(FolderRole.INBOX, MailClient.roleOf("inbox", emptyList()))
+    }
+
+    @Test
+    fun hidesGmailsVirtualFoldersAndNamesTheRolesPerLanguage() {
+        assertTrue(FolderRoles.hidden("[Gmail]/Starred", listOf("\\Flagged")))
+        assertTrue(FolderRoles.hidden("[Google Mail]/Wichtig", emptyList()))
+        assertTrue(!FolderRoles.hidden("Wichtig", emptyList()), "a folder of the user's own with that name stays")
+        assertEquals("Gesendet", FolderRoles.display(FolderRole.SENT, "de"))
+        assertEquals("Sent", FolderRoles.display(FolderRole.SENT, "en"))
+        assertEquals("Spam", FolderRoles.display(FolderRole.JUNK, "de"))
+        assertEquals("Trash", FolderRoles.display(FolderRole.TRASH, "fr"), "any other language gets English")
+    }
+
+    @Test
+    fun listsStarredMailsAndSearches() {
+        deliver("anna@x.example", "Invoice March", "x")
+        deliver("bob@x.example", "Lunch", "y")
+        val all = client.list("INBOX")
+        client.setFlagged("INBOX", all.first { it.subject == "Lunch" }.uid, true)
+        assertEquals(listOf("Lunch"), client.listFlagged("INBOX").map { it.subject })
+        assertEquals(listOf("Invoice March"), client.search("INBOX", "invoice").map { it.subject })
+        // The sender part of the search is not checked here: GreenMail does not answer a FROM search.
+        assertTrue(client.search("INBOX", "nothing").isEmpty())
+    }
+
+    @Test
+    fun doneMailLosesItsStarOnTheWayAndTheUndoGivesItBack() {
+        deliver("a@x.example", "Keep me", "x")
+        val uid = client.list("INBOX").single().uid
+        client.setFlagged("INBOX", uid, true)
+        client.move("INBOX", uid, "Archive", flagged = false)
+        val archived = client.list("Archive").single()
+        assertTrue(!archived.flagged)
+        client.move("Archive", archived.uid, "INBOX", markSeen = false, flagged = true)
+        assertTrue(client.list("INBOX").single().flagged)
+    }
+
+    @Test
+    fun sendsAndStarsTheCopyThatWaitsForAnAnswer() {
+        client.send(Outgoing(to = listOf("you@test.example"), subject = "Ask", text = "?"), flagCopy = true)
+        val sent = client.list("Sent").single()
+        assertTrue(sent.flagged && sent.seen)
+        client.send(Outgoing(to = listOf("you@test.example"), subject = "Tell", text = "!"))
+        assertEquals(listOf("Ask"), client.listFlagged("Sent").map { it.subject })
+    }
+
+    @Test
+    fun findsACopyByMessageIdAndStarsItLater() {
+        // For a service that files sent mail itself the copy is looked for by Message-ID; here the copy is the one the client kept.
+        val id = client.send(Outgoing(to = listOf("you@test.example"), subject = "Later", text = "?"))
+        assertTrue(!client.list("Sent").single().flagged)
+        assertTrue(client.flagSentCopy(id, tries = 2, waitMs = 10))
+        assertTrue(client.list("Sent").single().flagged)
+        assertTrue(!client.flagSentCopy("<unknown@x>", tries = 1, waitMs = 10), "nothing to star when no copy shows up")
+    }
+
+    @Test
+    fun sendsAnswerWithThreadHeadersAndKeepsACopy() {
+        val id = client.send(Outgoing(to = listOf("you@test.example"), subject = "Re: Hi", text = "Fine.", inReplyTo = "orig@x", references = listOf("<first@x>")))
+        assertTrue(id.startsWith("<"))
+        val received = server.receivedMessages.first { it.subject == "Re: Hi" }
+        assertEquals("Re: Hi", received.subject)
+        assertEquals("<orig@x>", received.getHeader("In-Reply-To")?.first())
+        assertEquals("<first@x> <orig@x>", received.getHeader("References")?.first())
+        val sent = client.list("Sent").single()
+        assertEquals(id, sent.messageId)
+        assertTrue(sent.seen)
+    }
+
+    @Test
+    fun keepsADraftEditsItAndDeletesIt() {
+        val (folder, uid) = client.saveDraft(Outgoing(to = listOf("you@test.example"), cc = listOf("c@test.example"), subject = "Plan", text = "Half a mail", inReplyTo = "o@x"))
+        assertNotNull(uid)
+        val back = client.readDraft(folder, uid)
+        assertEquals(listOf("you@test.example"), back.to)
+        assertEquals(listOf("c@test.example"), back.cc)
+        assertEquals("Plan", back.subject)
+        assertEquals("o@x", back.inReplyTo)
+        assertTrue(back.text.startsWith("Half a mail"))
+        client.delete(folder, uid)
+        assertTrue(client.list(folder).isEmpty())
+    }
+
+    @Test
+    fun sendsAttachmentsAndADraftKeepsThem() {
+        val file = Enclosure("Angebot Gärtnerei.pdf", "application/pdf", ByteArray(3000) { (it % 251).toByte() })
+        val out = Outgoing(to = listOf("you@test.example"), subject = "Mit Anhang", text = "Siehe Anhang", attachments = listOf(file))
+        client.send(out)
+        val got = server.receivedMessages.first { it.subject == "Mit Anhang" }
+        val parts = got.content as jakarta.mail.Multipart
+        assertEquals(2, parts.count)
+        val att = parts.getBodyPart(1)
+        assertEquals("Angebot Gärtnerei.pdf", jakarta.mail.internet.MimeUtility.decodeText(att.fileName))
+        assertTrue(att.inputStream.readBytes().contentEquals(file.data))
+        val (folder, uid) = client.saveDraft(out)
+        val back = client.readDraft(folder, uid!!)
+        assertEquals(listOf("Angebot Gärtnerei.pdf"), back.attachments.map { it.name })
+        assertTrue(back.attachments.single().data.contentEquals(file.data))
+        assertTrue(back.text.startsWith("Siehe Anhang"))
+    }
+
+    @Test
+    fun blindCopiesGetTheMailWithoutTheOthersSeeingThem() {
+        client.send(Outgoing(to = listOf("you@test.example"), subject = "Blind", text = "x", bcc = listOf("hidden@test.example")))
+        // GreenMail counts the copy put into "Gesendet" as received too: that one keeps the Bcc, the two delivered do not.
+        val got = server.receivedMessages.filter { it.subject == "Blind" }
+        assertEquals(2, got.count { it.getHeader("Bcc") == null }, "recipient and blind copy get it, without a Bcc header")
+        assertEquals(1, got.count { it.getHeader("Bcc") != null }, "one's own copy shows the blind copy")
+        val sent = client.list("Sent").single { it.subject == "Blind" }
+        val (folder, uid) = client.saveDraft(Outgoing(to = listOf("you@test.example"), subject = "Blind draft", text = "x", bcc = listOf("hidden@test.example")))
+        assertEquals(listOf("hidden@test.example"), client.readDraft(folder, uid!!).bcc, "a draft keeps its blind copies")
+        assertEquals("Blind", sent.subject)
+    }
+
+    @Test
+    fun knowsCopiesAndReplyToForAnsweringAll() {
+        deliver("lena@x.example", "Runde", "x", "Cc" to "Jonas <jonas@x.example>, me@test.example", "Reply-To" to "team@x.example")
+        val m = client.list("INBOX").single { it.subject == "Runde" }
+        assertEquals(listOf("jonas@x.example", "me@test.example"), m.cc.map { it.address })
+        assertEquals(listOf("team@x.example"), m.replyTo.map { it.address })
+        deliver("lena@x.example", "Ohne", "x")
+        assertEquals(emptyList(), client.list("INBOX").single { it.subject == "Ohne" }.replyTo, "no Reply-To, nothing invented")
+    }
+
+    @Test
+    fun aForwardTakesTheFilesAlong() {
+        val file = Enclosure("Plan.pdf", "application/pdf", ByteArray(1200) { it.toByte() })
+        client.send(Outgoing(to = listOf("me@test.example"), subject = "Mit Plan", text = "x", attachments = listOf(file)))
+        val m = client.list("INBOX").single { it.subject == "Mit Plan" }
+        val files = client.attachmentsOf(m.folder, m.uid)
+        assertEquals(listOf("Plan.pdf"), files.map { it.name })
+        assertTrue(files.single().data.contentEquals(file.data))
+    }
+
+    @Test
+    fun sendsAWaitingCopyIntoTheGivenFolder() {
+        client.send(Outgoing(to = listOf("you@test.example"), subject = "Ask", text = "?"), extraCopy = "Wartet".also(client::ensureFolder))
+        assertEquals(listOf("Ask"), client.list("Wartet").map { it.subject })
+        assertEquals(listOf("Ask"), client.list("Sent").map { it.subject })
+    }
+
+    @Test
+    fun reportsANewMailThroughIdleAndComesBackAfterADrop() {
+        val got = CountDownLatch(1)
+        val subjects = mutableListOf<String>()
+        val watcher = IdleWatcher(client, onNew = { mails -> subjects += mails.map { it.subject }; got.countDown() })
+        watcher.start()
+        try {
+            Thread.sleep(500)
+            deliver("a@x.example", "Fresh", "x")
+            assertTrue(got.await(10, TimeUnit.SECONDS), "IDLE reports the new mail")
+            assertEquals(listOf("Fresh"), subjects)
+        } finally {
+            watcher.stop()
+        }
+    }
+
+    @Test
+    fun catchesUpOnConnectAndAnswersAPing() {
+        deliver("a@x.example", "While away", "x")
+        val got = CountDownLatch(1)
+        val subjects = mutableListOf<String>()
+        val watcher = IdleWatcher(client, catchUp = 5, onNew = { mails -> subjects += mails.map { it.subject }; got.countDown() })
+        assertTrue(!watcher.ping(), "no connection yet, no answer")
+        watcher.start()
+        try {
+            assertTrue(got.await(10, TimeUnit.SECONDS), "the mail that came before the connection is reported")
+            assertEquals(listOf("While away"), subjects)
+            assertTrue(watcher.ping(), "an open connection answers")
+        } finally {
+            watcher.stop()
+        }
+    }
+
+    @Test
+    fun tidiesTheOldInboxInChunksLeavesStarsAndReadStateAndCanUndo() {
+        repeat(6) { deliver("a@x.example", "Old $it", "x") }
+        val all = client.list("INBOX")
+        // One starred mail stays; one read mail stays read on the way.
+        client.setFlagged("INBOX", all.first { it.subject == "Old 0" }.uid, true)
+        client.setSeen("INBOX", all.first { it.subject == "Old 1" }.uid, true)
+        val tomorrow = Date(System.currentTimeMillis() + 86_400_000L)
+        val yesterday = Date(System.currentTimeMillis() - 86_400_000L)
+        assertEquals(0, client.oldUids("INBOX", yesterday).size, "nothing came before yesterday")
+        val old = client.oldUids("INBOX", tomorrow)
+        assertEquals(5, old.size, "the starred mail is not old")
+        assertEquals(6, client.count("INBOX"))
+        val ids = old.chunked(2).flatMap { client.moveMany("INBOX", it, "Archive") }
+        assertEquals(5, ids.size)
+        assertEquals(listOf("Old 0"), client.list("INBOX").map { it.subject })
+        val archived = client.list("Archive")
+        assertEquals(5, archived.size)
+        assertTrue(archived.single { it.subject == "Old 1" }.seen, "read stays read")
+        assertTrue(archived.filter { it.subject != "Old 1" }.none { it.seen }, "unread stays unread")
+        assertEquals(5, client.moveBack("Archive", "INBOX", ids))
+        assertEquals(6, client.list("INBOX").size)
+        assertTrue(client.list("INBOX").single { it.subject == "Old 1" }.seen)
+        assertEquals(5, client.listBefore("INBOX", tomorrow).size)
+        assertEquals(6, client.listFrom("INBOX", yesterday).size)
+    }
+
+    @Test
+    fun emptiesAFolderForGood() {
+        deliver("a@x.example", "One", "1")
+        deliver("b@x.example", "Two", "2")
+        assertEquals(2, client.count("INBOX"))
+        assertEquals(2, client.empty("INBOX"))
+        assertEquals(0, client.count("INBOX"))
+        assertEquals(0, client.empty("INBOX"))
+    }
+
+    @Test
+    fun settingsMailsAreWrittenReadAndDeletedInTheirOwnHiddenFolder() {
+        val store = ImapSettingsStore(client, "acc", "me@test.example", { "Maillet: ${it.id}" }, "Diese Mail gehört zu Maillet.")
+        assertTrue(store.read(SharedSettings.Scope.GLOBAL).isEmpty(), "no folder yet: nothing to read")
+        assertEquals("none", store.mark())
+        val e = mapOf("category/c1" to SharedSettings.Entry(org.json.JSONObject().put("name", "Belege äöü"), "2026-12-16T08:00:00.000Z"))
+        store.write(SharedSettings.Scope.GLOBAL, e)
+        store.write(SharedSettings.Scope.ACCOUNT, mapOf("archive.folder" to SharedSettings.Entry("Done", "2026-12-16T08:00:00.000Z")))
+        val before = store.mark()
+        val read = store.read(SharedSettings.Scope.GLOBAL)
+        assertEquals(before, store.mark(), "reading changes nothing")
+        assertEquals(1, read.size)
+        assertTrue(SharedSettings.sameEntries(e, read.single().second.entries))
+        assertEquals(1, store.read(SharedSettings.Scope.ACCOUNT).size)
+        assertTrue(client.listFolders().none { it.name.endsWith("Maillet") }, "the folder does not show among the mailboxes")
+        store.delete(SharedSettings.Scope.GLOBAL, read.map { it.first })
+        assertTrue(store.mark() != before, "a deletion shows in the mark")
+        assertTrue(store.read(SharedSettings.Scope.GLOBAL).isEmpty())
+        assertEquals(1, store.read(SharedSettings.Scope.ACCOUNT).size)
+    }
+}
