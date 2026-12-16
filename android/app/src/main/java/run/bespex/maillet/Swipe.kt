@@ -41,7 +41,7 @@ class SwipeAction(val label: String, val symbol: Symbol, val ground: Color, val 
 
 @Composable
 fun keepAction(model: MailModel, item: Item) =
-    SwipeAction(stringResource(R.string.act_keep), KeepMark, mq.amberSoft, mq.amber) { model.decide(item, Act.KEEP) }
+    SwipeAction(stringResource(R.string.act_keep), StarMark, mq.amberSoft, mq.amber) { model.decide(item, Act.KEEP) }
 
 /** Moves the mail to the trash; in the alarm colour of the theme. */
 @Composable

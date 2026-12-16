@@ -34,6 +34,7 @@ class Prefs(context: Context) {
         putBoolean("oldAsked-$account", true)
         if (before == null) remove("oldBefore-$account") else putLong("oldBefore-$account", before)
     }.apply()
+    fun clearOldChoice(account: String) = p.edit().remove("oldAsked-$account").remove("oldBefore-$account").apply()
 
     /** How many mails were decided today on this phone (A33): lives here only and starts again at midnight. */
     fun decidedToday(): Int = if (p.getString("decidedDay", null) == java.time.LocalDate.now().toString()) p.getInt("decidedCount", 0) else 0
@@ -53,6 +54,19 @@ class Prefs(context: Context) {
     var focusKey: String?
         get() = p.getString("focusKey", null)
         set(v) = p.edit().apply { if (v == null) remove("focusKey") else putString("focusKey", v) }.apply()
+    /**
+     * Before the wish was shared it was the phone's own key alone; such a wish is dropped once, so that it does not come
+     * back as a new choice on the other devices (A61).
+     */
+    fun dropLocalFocusOnce() {
+        if (p.getBoolean("focusShared", false)) return
+        p.edit().putBoolean("focusShared", true).apply { if (!p.contains("focusFrom")) remove("focusKey") }.apply()
+    }
+
+    /** The sender of the mail in [focusKey], when that is a Message-ID: then the wish is shared with the other devices. */
+    var focusFrom: String?
+        get() = p.getString("focusFrom", null)
+        set(v) = p.edit().apply { if (v == null) remove("focusFrom") else putString("focusFrom", v) }.apply()
 
     /** How much the lists show of a mail (A35). */
     var density: Density
@@ -73,6 +87,22 @@ class Prefs(context: Context) {
     var deleteOffered: Boolean
         get() = p.getBoolean("deleteOffered", false)
         set(v) = p.edit().putBoolean("deleteOffered", v).apply()
+
+    /** Whether delete and the send wait were ever set here: only set values are shared with the other devices (A61). */
+    val deleteSet get() = p.contains("deleteOffered")
+    val undoSendSet get() = p.contains("undoSendSeconds")
+    fun clearDelete() = p.edit().remove("deleteOffered").apply()
+    fun clearUndoSend() = p.edit().remove("undoSendSeconds").apply()
+
+    /** Senders put by hand under "Nebenbei" or "Im Blick": address → `aside` or `view`; set on the desktop for now (A61). */
+    var senderBoxes: Map<String, String>
+        get() = p.getString("senderBoxes", null)?.let { s -> runCatching { org.json.JSONObject(s).let { o -> o.keys().asSequence().associateWith { o.getString(it) } } }.getOrNull() }.orEmpty()
+        set(v) = p.edit().putString("senderBoxes", org.json.JSONObject(v).toString()).apply()
+
+    /** The mailbox id of the settings account (A61), as this phone last knew it. */
+    var settingsHome: String?
+        get() = p.getString("settingsHome", null)
+        set(v) = p.edit().apply { if (v == null) remove("settingsHome") else putString("settingsHome", v) }.apply()
 
     /** Seconds a mail waits before it goes out, so that "Undo" can still catch it (A14); 0 = at once. */
     var undoSendSeconds: Int

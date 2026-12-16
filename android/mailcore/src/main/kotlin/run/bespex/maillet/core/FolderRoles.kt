@@ -57,6 +57,8 @@ object FolderRoles {
     /** True for a virtual folder the app does not list (the star is the app's own "Gemerkt"). */
     fun hidden(fullName: String, attributes: List<String>): Boolean {
         val a = attributes.map { it.lowercase() }
+        // The folder of the shared settings (A61) is Maillet's own, not one to show or to file into.
+        if (fullName.substringAfterLast('/').substringAfterLast('.').equals(SharedSettings.FOLDER, ignoreCase = true)) return true
         return rules.hiddenFlags.any { it.lowercase() in a } || fullName.lowercase() in rules.hiddenPaths
     }
 

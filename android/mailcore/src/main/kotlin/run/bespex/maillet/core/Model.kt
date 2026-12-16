@@ -53,6 +53,10 @@ data class MailSummary(
     /** Looks like bulk or automatic mail ("noise") judging by its headers. */
     val bulk: Boolean,
     val hasAttachments: Boolean,
+    /** Copy recipients, for answering all. */
+    val cc: List<Person> = emptyList(),
+    /** Where answers should go when the sender asks for another address (`Reply-To`). */
+    val replyTo: List<Person> = emptyList(),
 )
 
 data class Attachment(val fileName: String, val contentType: String, val size: Int, val partIndex: Int)
@@ -69,6 +73,8 @@ data class Outgoing(
     val references: List<String> = emptyList(),
     /** Files sent along, in the order they were added. */
     val attachments: List<Enclosure> = emptyList(),
+    /** Blind copies: they get the mail, the other recipients do not see them; kept in one's own copy and in drafts. */
+    val bcc: List<String> = emptyList(),
 )
 
 /** A file sent along with a mail: its name, its MIME type and its content. */

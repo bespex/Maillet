@@ -22,6 +22,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -99,7 +100,7 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
         return
     }
     Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
-        Header(stringResource(if (existing == null) R.string.add_account else R.string.edit_account), stringResource(R.string.setup_hint), onDone)
+        Header(stringResource(if (existing == null) R.string.add_account else R.string.edit_account), null, onDone, below = { HeadHint(stringResource(R.string.setup_hint)) })
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Field(address, ::onAddress, stringResource(R.string.f_address), KeyboardType.Email)
             provider?.let { p -> ProviderCard(p) }
@@ -138,7 +139,25 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
                 model.saveAccount(Account(existing?.id ?: UUID.randomUUID().toString(), label.ifBlank { address.substringAfter('@') }, st, archive.trim(), existing?.disabled ?: false))
                 onDone()
             }, enabled = ok)
-            if (existing != null) SecondaryButton(stringResource(R.string.remove_account), { model.removeAccount(existing.id); onDone() })
+            if (existing != null) {
+                // The settings account (A61): said so, or offered; removing it first names where the shared settings go.
+                val shared by model.sharedStatus.collectAsState()
+                val home = shared.account == existing.id
+                if (home) Text(stringResource(R.string.settings_home_this), color = mq.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 6.dp))
+                else if (shared.ids[existing.id] != null) SecondaryButton(stringResource(R.string.settings_home_make), { model.makeHome(existing) })
+                var asking by remember { mutableStateOf(false) }
+                SecondaryButton(stringResource(R.string.remove_account), { if (home) asking = true else { model.removeAccount(existing.id); onDone() } })
+                if (asking) {
+                    val next = model.successor(existing)
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { asking = false },
+                        title = { Text(stringResource(R.string.remove_account)) },
+                        text = { Text(if (next != null) stringResource(R.string.remove_home_text, existing.label, next.label) else stringResource(R.string.remove_home_last, existing.label)) },
+                        confirmButton = { androidx.compose.material3.TextButton({ asking = false; model.removeAccount(existing.id); onDone() }) { Text(stringResource(R.string.remove_confirm)) } },
+                        dismissButton = { androidx.compose.material3.TextButton({ asking = false }) { Text(stringResource(R.string.cancel)) } },
+                    )
+                }
+            }
         }
     }
 }

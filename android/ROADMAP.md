@@ -78,13 +78,13 @@ Ziel: Antworten, Weiterleiten und Teilen gehen wie gewohnt, auf Handy und Deskto
 Voraussetzung: keine
 
 - [ ] T37 Gemeinsame Einstellungen im Ordner „Maillet“ auf dem Server
-- [ ] T38 Allen antworten
+- [x] T38 Allen antworten
 - [ ] T39 Signatur je Konto
-- [ ] T40 Bcc
-- [ ] T41 Anhänge beim Weiterleiten mitnehmen
+- [x] T40 Bcc
+- [x] T41 Anhänge beim Weiterleiten mitnehmen
 - [ ] T42 Mehrere Absenderadressen je Konto (Aliase)
-- [ ] T43 `mailto:`-Links und „Teilen an Maillet“
-- [ ] T44 Kästchen beim Schreiben umbenennen
+- [x] T43 `mailto:`-Links und „Teilen an Maillet“
+- [x] T44 Kästchen beim Schreiben umbenennen
 
 Prüfung: Auf dem Emulator, dann gegen den Testserver: Eine Antwort an alle mit Bcc, Signatur und Alias kommt richtig an; eine geteilte PDF und ein `mailto:`-Link öffnen eine neue Mail; eine am Handy geänderte Signatur steht danach auch am Desktop.
 

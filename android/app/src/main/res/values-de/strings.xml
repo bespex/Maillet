@@ -7,6 +7,13 @@
     <string name="tag_wait">WARTET</string>
     <string name="to_x">An %1$s</string>
     <string name="from_x">Von %1$s</string>
+    <string name="head_from">Von</string>
+    <string name="head_to">An</string>
+    <string name="head_date">Datum</string>
+    <string name="head_account">Konto</string>
+    <string name="fold_signature">Signatur</string>
+    <string name="fold_quote">Frühere Nachrichten</string>
+    <string name="fold_footer">Fußzeile</string>
     <string name="no_subject">(ohne Betreff)</string>
     <string name="has_attachments">Mit Anhängen</string>
     <string name="when_now">jetzt</string>
@@ -70,8 +77,8 @@
     <string name="cc">Cc</string>
     <string name="f_subject">Betreff</string>
     <string name="f_text">Text</string>
-    <string name="expect_answer">Antwort erwartet</string>
-    <string name="expect_hint">Bis zur Antwort im Blick behalten</string>
+    <string name="expect_answer">Auf Antwort warten</string>
+    <string name="expect_hint">Steht unter „Gemerkt“, bis eine Antwort da ist</string>
     <string name="send_done">Senden &amp; erledigt</string>
     <string name="send">Senden</string>
     <string name="quote_intro">Am %1$s schrieb %2$s:</string>
@@ -265,10 +272,39 @@
     <string name="act_add_contact">Zu Kontakten hinzufügen</string>
     <plurals name="sum_contacts"><item quantity="one">%d Adresse</item><item quantity="other">%d Adressen</item></plurals>
     <string name="f_from">Von</string>
-    <string name="then_done">Danach erledigt</string>
+    <string name="then_done">Die Mail ist erledigt</string>
+    <!-- %1$s: the possessive of the sender's name, as made by possessive / possessive_sibilant. -->
+    <string name="then_done_named">%1$s Mail ist erledigt</string>
+    <string name="possessive">%1$ss</string>
+    <!-- A name ending in s, ß, x or z: "Hans’ Mail". -->
+    <string name="possessive_sibilant">%1$s’</string>
+    <string name="attach_unreadable">Eine geteilte Datei ließ sich nicht lesen und fehlt.</string>
+    <string name="cc_bcc">Cc · Bcc</string>
+    <string name="bcc">Bcc</string>
+    <string name="rcpt_add">Adresse oder Name hinzufügen</string>
+    <string name="rcpt_invalid">Keine gültige Adresse</string>
+    <string name="reply_all">Allen antworten</string>
+    <!-- Spoken for the chip "+2" behind the recipient: %1$s are the names. -->
+    <string name="reply_all_with">Auch an %1$s antworten</string>
     <string name="contacts_offer">Vorschläge aus deinen Kontakten?</string>
     <string name="contacts_offer_yes">Erlauben</string>
     <string name="attach_add">Anhang hinzufügen</string>
     <string name="attach_too_big">Zu groß: Höchstens %d MB lassen sich an eine Mail hängen.</string>
     <string name="attach_title">Anhänge</string>
+    <string name="settings_mail_global">Maillet: Gemeinsame Einstellungen</string>
+    <string name="settings_mail_account">Maillet: Einstellungen dieses Kontos</string>
+    <string name="settings_mail_note">Diese Mail gehört zu Maillet. Sie hält Einstellungen fest, die alle deine Geräte mit Maillet teilen. Bitte nicht löschen oder verschieben; Maillet ersetzt sie selbst, wenn sich etwas ändert.</string>
+    <string name="settings_home">Einstellungs-Konto</string>
+    <string name="settings_home_hint">Das Einstellungs-Konto enthält die kontoübergreifenden Einstellungen, die alle deine Geräte teilen. Wechseln lässt es sich in der Seite eines anderen Kontos.</string>
+    <string name="settings_home_this">Dies ist das Einstellungs-Konto: Hier liegen die gemeinsamen Einstellungen aller Geräte. Wird es entfernt, ziehen sie in ein anderes Konto um.</string>
+    <string name="settings_home_make">Als Einstellungs-Konto verwenden</string>
+    <string name="settings_home_missing">Die gemeinsamen Einstellungen liegen im Konto %1$s, das hier nicht eingerichtet ist. Änderungen gelten bis dahin nur auf diesem Gerät.</string>
+    <string name="remove_home_text">„%1$s“ ist das Einstellungs-Konto. Die gemeinsamen Einstellungen ziehen vorher nach „%2$s“ um.</string>
+    <string name="remove_home_last">„%1$s“ ist das Einstellungs-Konto und das letzte Konto. Die gemeinsamen Einstellungen bleiben dann nur auf diesem Gerät.</string>
+    <string name="remove_confirm">Entfernen</string>
+    <string name="settings_home_elsewhere">Die gemeinsamen Einstellungen liegen in einem Konto, das hier nicht eingerichtet ist. Bis dahin gelten Änderungen nur auf diesem Gerät; ein Einstellungs-Konto hier zu wählen, legt sie hier neu an.</string>
+    <string name="act_sender_aside">Absender immer unter „Nebenbei“</string>
+    <string name="act_sender_view">Absender immer unter „Im Blick“</string>
+    <string name="msg_sender_aside">Mails von %1$s stehen jetzt immer unter „Nebenbei“</string>
+    <string name="msg_sender_view">Mails von %1$s stehen jetzt immer unter „Im Blick“</string>
 </resources>

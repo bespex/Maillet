@@ -20,13 +20,15 @@ private val PATHS: Map<String, List<String>> = mapOf(
     "task" to listOf("M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z", "M8 12l3 3 5-6"),
     "folder" to listOf("M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"),
     "trash" to listOf("M3 6h18", "M8 6V4h8v2", "M6 6l1 14h10l1-14"),
-    "mark" to listOf("M7 4h10v16l-5-4-5 4z"),
-    "star" to listOf("M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"),
+    // The star of the bottom bar ("Gemerkt"); "starfill" is the one of a kept mail.
+    "star" to listOf("M12 3.4l2.7 5.5 6 .9-4.4 4.2 1 6L12 17.2 6.7 20l1-6-4.4-4.2 6-.9z"),
+    "starfill" to listOf("M12 3.4l2.7 5.5 6 .9-4.4 4.2 1 6L12 17.2 6.7 20l1-6-4.4-4.2 6-.9z"),
     "eye" to listOf("M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"),
     "eyeoff" to listOf("M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0", "M4 4l16 16"),
     "mute" to listOf("M11 5L6 9H2v6h4l5 4z", "M22 9l-6 6M16 9l6 6"),
     "more" to listOf("M4 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0", "M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0", "M18 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0"),
     "reply" to listOf("M9 14L4 9l5-5", "M4 9h10a6 6 0 0 1 6 6v3"),
+    "replyall" to listOf("M8 14L3 9l5-5", "M13 14L8 9l5-5", "M8 9h7a6 6 0 0 1 6 6v3"),
     "fwd" to listOf("M15 14l5-5-5-5", "M20 9H10a6 6 0 0 0-6 6v3"),
     "back" to listOf("M15 18l-6-6 6-6"),
     "x" to listOf("M6 6l12 12M18 6L6 18"),
@@ -42,7 +44,7 @@ private val PATHS: Map<String, List<String>> = mapOf(
     "image" to listOf("M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M7 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0", "M21 17l-5-5-8 8"),
     "user" to listOf("M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0", "M4 21a8 8 0 0 1 16 0"),
     "userplus" to listOf("M6 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0", "M2 21a8 8 0 0 1 14-5M19 14v6M16 17h6"),
-    "focus" to listOf("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", "M7.5 12a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0", "M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0"),
+    "focus" to listOf("M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0", "M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0"),
     "chev" to listOf("M6 9l6 6 6-6"),
     "refresh" to listOf("M20 11a8 8 0 0 0-14.6-4.5L4 8", "M4 3v5h5", "M4 13a8 8 0 0 0 14.6 4.5L20 16", "M20 21v-5h-5"),
     "download" to listOf("M12 3v12", "M7 10l5 5 5-5", "M4 21h16"),
@@ -54,7 +56,7 @@ private fun vector(name: String): ImageVector = cache.getOrPut(name) {
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
         for (d in PATHS.getValue(name)) {
             addPath(
-                pathData = addPathNodes(d), stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f,
+                pathData = addPathNodes(d), fill = if (name == "starfill") SolidColor(Color.Black) else null, stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f,
                 strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
             )
         }

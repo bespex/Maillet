@@ -462,6 +462,8 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
         setFrom(InternetAddress(account.address, account.displayName.ifBlank { null }, "UTF-8"))
         if (out.to.isNotEmpty()) setRecipients(Message.RecipientType.TO, out.to.map { InternetAddress(it, true) }.toTypedArray())
         if (out.cc.isNotEmpty()) setRecipients(Message.RecipientType.CC, out.cc.map { InternetAddress(it, true) }.toTypedArray())
+        // SMTP leaves the Bcc header out of what goes over the wire; the copy in "Gesendet" and drafts keep it.
+        if (out.bcc.isNotEmpty()) setRecipients(Message.RecipientType.BCC, out.bcc.map { InternetAddress(it, true) }.toTypedArray())
         setSubject(out.subject, "UTF-8")
         sentDate = Date()
         if (out.attachments.isEmpty()) setText(out.text, "UTF-8")
@@ -504,11 +506,17 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
         val m = f.getMessageByUID(uid) as MimeMessage
         fun list(t: Message.RecipientType) = (m.getRecipients(t) ?: emptyArray()).map { (it as InternetAddress).address }
         Outgoing(
-            to = list(Message.RecipientType.TO), cc = list(Message.RecipientType.CC), subject = m.subject ?: "",
+            to = list(Message.RecipientType.TO), cc = list(Message.RecipientType.CC), bcc = list(Message.RecipientType.BCC), subject = m.subject ?: "",
             text = collect(m).text ?: "", inReplyTo = m.getHeader("In-Reply-To")?.firstOrNull()?.trim('<', '>', ' '),
             references = m.getHeader("References")?.firstOrNull()?.split(Regex("\\s+"))?.map { it.trim('<', '>') }?.filter { it.isNotEmpty() } ?: emptyList(),
             attachments = enclosures(m),
         )
+    }
+
+    /** The files of a mail with their content, to send them along when it is forwarded. */
+    @Synchronized
+    fun attachmentsOf(folder: String, uid: Long): List<Enclosure> = withFolder(folder, Folder.READ_ONLY) { f ->
+        (f.getMessageByUID(uid) as? MimeMessage)?.let(::enclosures) ?: emptyList()
     }
 
     /** The files of a mail with their content, so that a draft keeps them when it is written on. */
@@ -543,6 +551,82 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
         store().getFolder(name).appendMessages(arrayOf(msg))
     }
 
+    // ---------------------------------------------------------------- shared settings (A61)
+
+    @Volatile private var settingsFolder: String? = null
+
+    /**
+     * A short mark of the folder "Maillet" that changes whenever a settings mail is written or deleted there: UIDVALIDITY,
+     * UIDNEXT and the number of mails, from one STATUS command, without opening the folder. "none" while there is no folder.
+     */
+    @Synchronized
+    fun settingsMark(): String {
+        val name = settingsFolder ?: resolveFolder(SharedSettings.FOLDER, false)?.also { settingsFolder = it } ?: return "none"
+        val folder = store().getFolder(name) as IMAPFolder
+        val st = runCatching {
+            folder.doCommand { p -> p.status(name, arrayOf("MESSAGES", "UIDNEXT", "UIDVALIDITY")) } as org.eclipse.angus.mail.imap.protocol.Status
+        }.getOrElse { settingsFolder = null; throw it }
+        return "${st.uidvalidity}:${st.uidnext}:${st.total}"
+    }
+
+    /** The settings mails of [scope] in the folder "Maillet": UID and the text of their JSON attachment. */
+    @Synchronized
+    fun readSettings(scope: String): List<Pair<Long, String>> {
+        val folder = resolveFolder(SharedSettings.FOLDER, false) ?: return emptyList()
+        return withFolder(folder, Folder.READ_ONLY) { f ->
+            val msgs = f.messages
+            f.fetch(msgs, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID); add(SharedSettings.HEADER) })
+            msgs.filter { !it.isSet(Flags.Flag.DELETED) && it.getHeader(SharedSettings.HEADER)?.firstOrNull()?.trim() == scope }
+                .mapNotNull { m -> settingsText(m)?.let { f.getUID(m) to it } }
+        }
+    }
+
+    private fun settingsText(p: Part): String? {
+        if (p.isMimeType("multipart/*")) {
+            val mp = p.content as Multipart
+            for (i in 0 until mp.count) settingsText(mp.getBodyPart(i))?.let { return it }
+            return null
+        }
+        if (p.fileName == SharedSettings.FILE || p.isMimeType("application/json")) return p.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }
+        return null
+    }
+
+    /** Stores a settings mail of [scope] in the folder "Maillet" (made if missing), read, from and to the account itself. */
+    @Synchronized
+    fun appendSettings(scope: String, subject: String, note: String, json: String) {
+        val folder = resolveFolder(SharedSettings.FOLDER, true) ?: error("Cannot create folder '${SharedSettings.FOLDER}'")
+        val me = InternetAddress(account.address.ifBlank { account.user }, "Maillet", "UTF-8")
+        val msg = MimeMessage(Session.getInstance(Properties())).apply {
+            setFrom(me); setRecipient(Message.RecipientType.TO, me)
+            setSubject(subject, "UTF-8"); sentDate = Date()
+            setHeader(SharedSettings.HEADER, scope)
+            setContent(MimeMultipart().apply {
+                addBodyPart(MimeBodyPart().apply { setText(note, "UTF-8") })
+                addBodyPart(MimeBodyPart().apply {
+                    setDataHandler(jakarta.activation.DataHandler(ByteArrayDataSource(json.toByteArray(Charsets.UTF_8), "application/json; charset=utf-8")))
+                    fileName = SharedSettings.FILE
+                    disposition = Part.ATTACHMENT
+                    setHeader("Content-Transfer-Encoding", "base64")
+                })
+            })
+            saveChanges()
+        }
+        appendTo(folder, msg, seen = true)
+    }
+
+    /** Deletes the settings mails with these UIDs for good. */
+    @Synchronized
+    fun deleteSettings(uids: List<Long>) {
+        if (uids.isEmpty()) return
+        val folder = resolveFolder(SharedSettings.FOLDER, false) ?: return
+        withFolder(folder, Folder.READ_WRITE) { f ->
+            val msgs = uids.mapNotNull { f.getMessageByUID(it) }.toTypedArray()
+            if (msgs.isEmpty()) return@withFolder
+            f.setFlags(msgs, Flags(Flags.Flag.DELETED), true)
+            runCatching { f.expunge(msgs) }.onFailure { f.expunge() }
+        }
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private fun <T> withFolder(name: String, mode: Int, block: (IMAPFolder) -> T): T {
@@ -560,7 +644,7 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
         add(FetchProfile.Item.FLAGS)
         add(FetchProfile.Item.CONTENT_INFO)
         add(UIDFolder.FetchProfileItem.UID)
-        listOf("Message-ID", "In-Reply-To", "References", "List-Unsubscribe", "List-Id", "Precedence", "Auto-Submitted").forEach(::add)
+        listOf("Message-ID", "In-Reply-To", "References", "List-Unsubscribe", "List-Id", "Precedence", "Auto-Submitted", "Reply-To").forEach(::add)
     }
 
     internal fun summarize(f: IMAPFolder, m: Message): MailSummary {
@@ -585,6 +669,9 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
             flagged = m.isSet(Flags.Flag.FLAGGED),
             bulk = bulk,
             hasAttachments = runCatching { mm.isMimeType("multipart/mixed") }.getOrDefault(false),
+            cc = (mm.getRecipients(Message.RecipientType.CC) ?: emptyArray()).filterIsInstance<InternetAddress>().map { Person(it.personal, it.address ?: "") },
+            replyTo = runCatching { mm.getHeader("Reply-To")?.let { mm.replyTo.toList() } }.getOrNull().orEmpty()
+                .filterIsInstance<InternetAddress>().map { Person(it.personal, it.address ?: "") },
         )
     }
 

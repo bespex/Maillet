@@ -43,8 +43,17 @@ val LocalOpenSearch = androidx.compose.runtime.staticCompositionLocalOf<() -> Un
  * the search. The title stands on the same line as the name in the logo, on every view.
  */
 @Composable
-fun Header(title: String, detail: String?, onBack: (() -> Unit)? = null, extra: (@Composable () -> Unit)? = null) {
-    HeadRow(onBack, Modifier.padding(end = 4.dp, bottom = 18.dp)) {
+fun Header(title: String, detail: String?, onBack: (() -> Unit)? = null, extra: (@Composable () -> Unit)? = null, below: (@Composable () -> Unit)? = null) {
+    // [below]: a line too long for the space beside the logo, right-aligned under the whole head.
+    if (below != null) Column(Modifier.fillMaxWidth().padding(bottom = 18.dp), horizontalAlignment = Alignment.End) {
+        HeadRow(onBack, Modifier.padding(end = 4.dp)) { HeadTitle(title, extra, detail) }
+        Box(Modifier.padding(end = 4.dp, top = 2.dp)) { below() }
+    } else HeadRow(onBack, Modifier.padding(end = 4.dp, bottom = 18.dp)) { HeadTitle(title, extra, detail) }
+}
+
+@Composable
+private fun RowScope.HeadTitle(title: String, extra: (@Composable () -> Unit)?, detail: String?) {
+    run {
         Column(Modifier.weight(1f).padding(start = 12.dp), horizontalAlignment = Alignment.End) {
             // As large as the name in the logo beside it: the same height of the capitals (A41).
             Text(title, fontWeight = FontWeight.Light, fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = (-0.2).sp, textAlign = TextAlign.End,
@@ -53,6 +62,12 @@ fun Header(title: String, detail: String?, onBack: (() -> Unit)? = null, extra: 
             else if (detail != null) Text(detail, color = mq.muted, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.End, modifier = Modifier.padding(top = 4.dp))
         }
     }
+}
+
+/** A hint under the whole head, over the full width: for a sentence too long for the space beside the logo. */
+@Composable
+fun HeadHint(text: String) {
+    Text(text, color = mq.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.fillMaxWidth().padding(start = 4.dp))
 }
 
 /**

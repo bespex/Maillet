@@ -45,7 +45,7 @@ data class InView(val news: List<Item>, val noise: List<Item>, val old: List<Ite
 
 fun inView(items: List<Item>, focusKey: String?): InView {
     // The wish may point at a mail that looks like noise: it goes to the front all the same.
-    val wanted = items.firstOrNull { it.key == focusKey && (it.kind == Kind.NEW || it.kind == Kind.NOISE) }
+    val wanted = items.firstOrNull { it.isWish(focusKey) && (it.kind == Kind.NEW || it.kind == Kind.NOISE) }
     val news = items.filter { it.kind == Kind.NEW || it === wanted }
         .sortedWith(compareByDescending<Item> { it === wanted }.thenByDescending { it.answerTo != null }.thenBy { it.mail.date })
     return InView(news, items.filter { it.kind == Kind.NOISE && it !== wanted }.sortedByDescending { it.mail.date }, items.filter { it.kind == Kind.OLD }.sortedByDescending { it.mail.date })
@@ -83,17 +83,17 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
         val density = androidx.compose.ui.platform.LocalDensity.current
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Box(Modifier.onSizeChanged { headHeight = with(density) { it.height.toDp() } }) {
-            Header(stringResource(R.string.nav_focus), null) {
-                // The mails from people in full ink, "Nebenbei" quietly beside them: both count, not with the same weight.
-                Column(horizontalAlignment = Alignment.End) {
-                    if (news.isNotEmpty() || v.noise.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (news.isNotEmpty()) Rolling(news.size) { n -> Text(pluralStringResource(R.plurals.n_open, n, n), color = mq.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
-                        if (news.isNotEmpty() && v.noise.isNotEmpty()) Text(" · ", color = mq.muted, fontSize = 13.sp)
-                        if (v.noise.isNotEmpty()) Text(pluralStringResource(R.plurals.n_aside, v.noise.size, v.noise.size), color = mq.muted, fontSize = 13.sp)
-                    }
-                    if (decided > 0) Text(stringResource(R.string.decided_today, decided), color = mq.muted, fontSize = 13.sp)
+            Header(stringResource(R.string.nav_focus), null, below = {
+                // One line: the mails from people in full ink, "Nebenbei" and today's decisions quietly beside them.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    var first = true
+                    @androidx.compose.runtime.Composable
+                    fun dot() { if (!first) Text(" · ", color = mq.muted, fontSize = 13.sp); first = false }
+                    if (news.isNotEmpty()) { dot(); Rolling(news.size) { n -> Text(pluralStringResource(R.plurals.n_open, n, n), color = mq.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1) } }
+                    if (v.noise.isNotEmpty()) { dot(); Text(pluralStringResource(R.plurals.n_aside, v.noise.size, v.noise.size), color = mq.muted, fontSize = 13.sp, maxLines = 1) }
+                    if (decided > 0) { dot(); Text(stringResource(R.string.decided_today, decided), color = mq.muted, fontSize = 13.sp, maxLines = 1) }
                 }
-            }
+            })
             }
             if (accounts.isEmpty()) {
                 Column(Modifier.padding(top = 40.dp)) {
@@ -110,9 +110,13 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
             if (empty) EmptyInbox(remember { EmptyMoments.pick(ctx, model.prefs) }, animate = moment && !reduced, modifier = Modifier.heightIn(min = (screen - headHeight - 24.dp).coerceAtLeast(0.dp)))
             news.firstOrNull()?.let { h ->
                 key(h.key) {
+                    val filing = remember { mutableStateOf(false) }
                     // Right brings it forward: done. Left puts it away: keep.
                     SwipeRow(doneAction(model, h), keepAction(model, h), RoundedCornerShape(28.dp), plain = true) {
-                        MailHero(h, { onOpen(h) }) { ActionBar(model, h, false, { model.decide(h, Act.KEEP) }, {}, onCompose, Modifier.padding(top = 14.dp)) }
+                        MailHero(
+                            h, { onOpen(h) },
+                            menu = { MailMenu(model, h, false, { model.decide(h, Act.KEEP) }, { filing.value = true }, onCompose, {}, inFocus = true) },
+                        ) { ActionBar(model, h, false, { model.decide(h, Act.KEEP) }, {}, onCompose, Modifier.padding(top = 14.dp), filing) }
                     }
                 }
             }

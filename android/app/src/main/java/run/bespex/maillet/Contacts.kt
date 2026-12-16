@@ -80,7 +80,11 @@ object Contacts {
      * mailing list or a newsletter tool (club, landlord, school) is a person and comes into view; a noreply address of a
      * contact stays aside (A49).
      */
-    fun aside(m: MailSummary): Boolean = m.bulk && !(knows(m.from?.address) && !isNoReply(m.from?.address))
+    fun aside(m: MailSummary): Boolean {
+        // The user's own word about the sender comes first (A61).
+        SenderBoxes.box(m.from?.address)?.let { return it == "aside" }
+        return m.bulk && !(knows(m.from?.address) && !isNoReply(m.from?.address))
+    }
 
     /**
      * A sender who uses the name of a contact under another address: a hint, since phishing likes to borrow known names.

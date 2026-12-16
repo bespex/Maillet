@@ -88,7 +88,6 @@ val TrashMark: Symbol = { ink, _, w -> line("M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13",
 val SpamMark: Symbol = { ink, _, w -> line("M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM6.5 17.5l11-11", ink, w) }
 val FolderMark: Symbol = { ink, _, w -> line("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", ink, w) }
 val StarMark: Symbol = { ink, _, w -> line("M12 3.4l2.7 5.5 6 .9-4.4 4.2 1 6L12 17.2 6.7 20l1-6-4.4-4.2 6-.9z", ink, w) }
-val KeepMark: Symbol = { ink, _, w -> line("M7 4h10v16l-5-4-5 4z", ink, w) }
 val ReplyMark: Symbol = { ink, _, w -> line("M10 7L5 12l5 5M5 12h8a6 6 0 0 1 6 6", ink, w) }
 val WaitMark: Symbol = { ink, _, w -> line("M5 12h12M13 7l5 5-5 5", ink, w) }
 

@@ -7,6 +7,13 @@
     <string name="tag_wait">WAITING</string>
     <string name="to_x">To %1$s</string>
     <string name="from_x">From %1$s</string>
+    <string name="head_from">From</string>
+    <string name="head_to">To</string>
+    <string name="head_date">Date</string>
+    <string name="head_account">Account</string>
+    <string name="fold_signature">Signature</string>
+    <string name="fold_quote">Earlier messages</string>
+    <string name="fold_footer">Footer</string>
     <string name="no_subject">(no subject)</string>
     <string name="has_attachments">Has attachments</string>
     <string name="when_now">now</string>
@@ -70,8 +77,8 @@
     <string name="cc">Cc</string>
     <string name="f_subject">Subject</string>
     <string name="f_text">Message</string>
-    <string name="expect_answer">Answer expected</string>
-    <string name="expect_hint">Keep in view until answered</string>
+    <string name="expect_answer">Wait for an answer</string>
+    <string name="expect_hint">Stays under &quot;Kept&quot; until answered</string>
     <string name="send_done">Send &amp; done</string>
     <string name="send">Send</string>
     <string name="quote_intro">On %1$s, %2$s wrote:</string>
@@ -265,10 +272,37 @@
     <string name="act_add_contact">Add to contacts</string>
     <plurals name="sum_contacts"><item quantity="one">%d address</item><item quantity="other">%d addresses</item></plurals>
     <string name="f_from">From</string>
-    <string name="then_done">Then done</string>
+    <string name="then_done">Their mail is done</string>
+    <!-- %1$s: the possessive of the sender's name, as made by possessive / possessive_sibilant. -->
+    <string name="then_done_named">%1$s mail is done</string>
+    <string name="possessive">%1$s’s</string>
+    <string name="possessive_sibilant">%1$s’</string>
+    <string name="attach_unreadable">A shared file could not be read and is left out.</string>
+    <string name="cc_bcc">Cc · Bcc</string>
+    <string name="bcc">Bcc</string>
+    <string name="rcpt_add">Add address or name</string>
+    <string name="rcpt_invalid">Not a valid address</string>
+    <string name="reply_all">Reply all</string>
+    <string name="reply_all_with">Also answer %1$s</string>
     <string name="contacts_offer">Suggestions from your contacts?</string>
     <string name="contacts_offer_yes">Allow</string>
     <string name="attach_add">Add attachment</string>
     <string name="attach_too_big">Too large: at most %d MB can be sent along in one mail.</string>
     <string name="attach_title">Attachments</string>
+    <string name="settings_mail_global">Maillet: Shared settings</string>
+    <string name="settings_mail_account">Maillet: Settings of this account</string>
+    <string name="settings_mail_note">This mail belongs to Maillet. It holds settings that all your devices with Maillet share. Please do not delete or move it; Maillet replaces it itself when something changes.</string>
+    <string name="settings_home">Settings account</string>
+    <string name="settings_home_hint">The settings account holds the settings that apply across accounts, shared by all your devices. To change it, open another account.</string>
+    <string name="settings_home_this">This is the settings account: the shared settings of all devices are kept here. If it is removed, they move to another account.</string>
+    <string name="settings_home_make">Use as settings account</string>
+    <string name="settings_home_missing">The shared settings are in the account %1$s, which is not set up here. Until then, changes apply to this device only.</string>
+    <string name="remove_home_text">\"%1$s\" is the settings account. The shared settings move to \"%2$s\" first.</string>
+    <string name="remove_home_last">\"%1$s\" is the settings account and the last account. The shared settings then stay on this device only.</string>
+    <string name="remove_confirm">Remove</string>
+    <string name="settings_home_elsewhere">The shared settings are in an account that is not set up here. Until then, changes apply to this device only; choosing a settings account here makes them anew there.</string>
+    <string name="act_sender_aside">Always put sender in “Aside”</string>
+    <string name="act_sender_view">Always put sender in “In view”</string>
+    <string name="msg_sender_aside">Mails from %1$s now always go to “Aside”</string>
+    <string name="msg_sender_view">Mails from %1$s now always go to “In view”</string>
 </resources>

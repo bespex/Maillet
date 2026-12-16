@@ -353,6 +353,39 @@ class MailClientTest {
     }
 
     @Test
+    fun blindCopiesGetTheMailWithoutTheOthersSeeingThem() {
+        client.send(Outgoing(to = listOf("you@test.example"), subject = "Blind", text = "x", bcc = listOf("hidden@test.example")))
+        // GreenMail counts the copy put into "Gesendet" as received too: that one keeps the Bcc, the two delivered do not.
+        val got = server.receivedMessages.filter { it.subject == "Blind" }
+        assertEquals(2, got.count { it.getHeader("Bcc") == null }, "recipient and blind copy get it, without a Bcc header")
+        assertEquals(1, got.count { it.getHeader("Bcc") != null }, "one's own copy shows the blind copy")
+        val sent = client.list("Sent").single { it.subject == "Blind" }
+        val (folder, uid) = client.saveDraft(Outgoing(to = listOf("you@test.example"), subject = "Blind draft", text = "x", bcc = listOf("hidden@test.example")))
+        assertEquals(listOf("hidden@test.example"), client.readDraft(folder, uid!!).bcc, "a draft keeps its blind copies")
+        assertEquals("Blind", sent.subject)
+    }
+
+    @Test
+    fun knowsCopiesAndReplyToForAnsweringAll() {
+        deliver("lena@x.example", "Runde", "x", "Cc" to "Jonas <jonas@x.example>, me@test.example", "Reply-To" to "team@x.example")
+        val m = client.list("INBOX").single { it.subject == "Runde" }
+        assertEquals(listOf("jonas@x.example", "me@test.example"), m.cc.map { it.address })
+        assertEquals(listOf("team@x.example"), m.replyTo.map { it.address })
+        deliver("lena@x.example", "Ohne", "x")
+        assertEquals(emptyList(), client.list("INBOX").single { it.subject == "Ohne" }.replyTo, "no Reply-To, nothing invented")
+    }
+
+    @Test
+    fun aForwardTakesTheFilesAlong() {
+        val file = Enclosure("Plan.pdf", "application/pdf", ByteArray(1200) { it.toByte() })
+        client.send(Outgoing(to = listOf("me@test.example"), subject = "Mit Plan", text = "x", attachments = listOf(file)))
+        val m = client.list("INBOX").single { it.subject == "Mit Plan" }
+        val files = client.attachmentsOf(m.folder, m.uid)
+        assertEquals(listOf("Plan.pdf"), files.map { it.name })
+        assertTrue(files.single().data.contentEquals(file.data))
+    }
+
+    @Test
     fun sendsAWaitingCopyIntoTheGivenFolder() {
         client.send(Outgoing(to = listOf("you@test.example"), subject = "Ask", text = "?"), extraCopy = "Wartet".also(client::ensureFolder))
         assertEquals(listOf("Ask"), client.list("Wartet").map { it.subject })
@@ -427,5 +460,26 @@ class MailClientTest {
         assertEquals(2, client.empty("INBOX"))
         assertEquals(0, client.count("INBOX"))
         assertEquals(0, client.empty("INBOX"))
+    }
+
+    @Test
+    fun settingsMailsAreWrittenReadAndDeletedInTheirOwnHiddenFolder() {
+        val store = ImapSettingsStore(client, "acc", "me@test.example", { "Maillet: ${it.id}" }, "Diese Mail gehört zu Maillet.")
+        assertTrue(store.read(SharedSettings.Scope.GLOBAL).isEmpty(), "no folder yet: nothing to read")
+        assertEquals("none", store.mark())
+        val e = mapOf("category/c1" to SharedSettings.Entry(org.json.JSONObject().put("name", "Belege äöü"), "2026-12-16T08:00:00.000Z"))
+        store.write(SharedSettings.Scope.GLOBAL, e)
+        store.write(SharedSettings.Scope.ACCOUNT, mapOf("archive.folder" to SharedSettings.Entry("Done", "2026-12-16T08:00:00.000Z")))
+        val before = store.mark()
+        val read = store.read(SharedSettings.Scope.GLOBAL)
+        assertEquals(before, store.mark(), "reading changes nothing")
+        assertEquals(1, read.size)
+        assertTrue(SharedSettings.sameEntries(e, read.single().second.entries))
+        assertEquals(1, store.read(SharedSettings.Scope.ACCOUNT).size)
+        assertTrue(client.listFolders().none { it.name.endsWith("Maillet") }, "the folder does not show among the mailboxes")
+        store.delete(SharedSettings.Scope.GLOBAL, read.map { it.first })
+        assertTrue(store.mark() != before, "a deletion shows in the mark")
+        assertTrue(store.read(SharedSettings.Scope.GLOBAL).isEmpty())
+        assertEquals(1, store.read(SharedSettings.Scope.ACCOUNT).size)
     }
 }

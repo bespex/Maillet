@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.border
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,22 +86,24 @@ fun who(item: Item): String = when {
 
 /** The mail of the moment as a large card (the first of the new ones). */
 @Composable
-fun MailHero(item: Item, onOpen: () -> Unit, actions: @Composable () -> Unit = {}) {
+fun MailHero(item: Item, onOpen: () -> Unit, menu: @Composable () -> Unit = {}, actions: @Composable () -> Unit = {}) {
     val ctx = LocalContext.current
     val m = item.mail
     val shape = RoundedCornerShape(28.dp)
     // The card itself; the swipe row around it is plain.
+    // The account as a small plaque on the lower edge, half on the card (A57): it takes no room from the card.
+    Box(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
     Column(
         Modifier.fillMaxWidth().card(shape, rimTop = mq.accent).clickable(remember { MutableInteractionSource() }, null, onClick = onOpen).padding(20.dp),
     ) {
-        // The mark of the card: word and colour (A30), then what the mail is.
-        Text(
-            "● " + stringResource(R.string.in_focus).uppercase(), color = mq.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp, modifier = Modifier.padding(bottom = 8.dp),
-        )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // One line on top: the mark of the card (A30) on the left, what the mail is in the middle, its time on the right.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.in_focus).uppercase(), color = mq.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp, maxLines = 1, modifier = Modifier.weight(1f),
+            )
             Tag(item)
-            Text("${item.account.label} · ${whenText(ctx, m.date)}", color = mq.muted, fontSize = 13.sp)
+            Text(whenText(ctx, m.date), color = mq.muted, fontSize = 13.sp, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f).padding(end = 28.dp))
         }
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Avatar(person(item))
@@ -114,5 +118,13 @@ fun MailHero(item: Item, onOpen: () -> Unit, actions: @Composable () -> Unit = {
             Text(stringResource(R.string.has_attachments), color = mq.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
         }
         actions()
+    }
+    // "Mehr" at the top right, over the card, so that its tap area does not make the top line higher (A60).
+    Box(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp)) { menu() }
+    Text(
+        item.account.label, color = mq.muted, fontSize = 11.5.sp, maxLines = 1,
+        modifier = Modifier.align(Alignment.BottomCenter).offset(y = 9.dp).clip(RoundedCornerShape(10.dp)).background(mq.surface)
+            .border(1.dp, mq.line, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 1.dp),
+    )
     }
 }

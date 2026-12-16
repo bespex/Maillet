@@ -70,16 +70,15 @@ fun roleOf(model: MailModel, item: Item): run.bespex.maillet.core.FolderRole? {
 /**
  * The common decisions as symbols (A38): reply, keep (the star), file, (when switched on) delete with a second tap, and "done" always
  * at the right end. What makes no sense where the mail lies is missing: no "done" in the archive, no star and no delete in the
- * trash. [kept] says the mail is starred; [onKeep] sets or takes away the star (A30). Without [menu] "Mehr" stands elsewhere.
+ * trash. [kept] says the mail is starred; [onKeep] sets or takes away the star (A30). "Mehr" stands at the top ([MailMenu]).
  * [filing] opens the folder picker; pass it to open the picker from elsewhere too.
  */
 @Composable
 fun ActionBar(
     model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> Unit, onDecided: () -> Unit, onCompose: (Seed) -> Unit,
-    modifier: Modifier = Modifier, menu: Boolean = true, filing: MutableState<Boolean> = remember { mutableStateOf(false) },
+    modifier: Modifier = Modifier, filing: MutableState<Boolean> = remember { mutableStateOf(false) },
 ) {
     var sure by remember { mutableStateOf(false) }
-    var more by remember { mutableStateOf(false) }
     val glide = LocalGlide.current
     val role = roleOf(model, item)
     LaunchedEffect(sure) { if (sure) { delay(3000); sure = false } }
@@ -90,15 +89,9 @@ fun ActionBar(
         if (waiting) ActionIcon("reply", stringResource(R.string.act_chase), mq.accent) { onCompose(Seed(Mode.CHASE, item)) }
         else ActionIcon("reply", stringResource(R.string.reply), mq.accent) { onCompose(Seed(Mode.REPLY, item)) }
         if (item.kind != Kind.TASK && !waiting && role != FolderRole.TRASH) {
-            ActionIcon("mark", stringResource(if (kept) R.string.act_unkeep else R.string.act_keep), if (kept) mq.amber else mq.ink) { if (kept) onKeep(false) else glide(-1f) { onKeep(true) } }
+            ActionIcon(if (kept) "starfill" else "star", stringResource(if (kept) R.string.act_unkeep else R.string.act_keep), if (kept) mq.amber else mq.ink) { if (kept) onKeep(false) else glide(-1f) { onKeep(true) } }
         }
         ActionIcon("folder", stringResource(R.string.act_file)) { filing.value = true }
-        if (menu) Box {
-            ActionIcon("more", stringResource(R.string.act_more)) { more = true }
-            androidx.compose.material3.DropdownMenu(more, { more = false }) {
-                androidx.compose.material3.DropdownMenuItem({ Text(stringResource(R.string.forward)) }, { more = false; onCompose(Seed(Mode.FORWARD, item)) })
-            }
-        }
         if (mayDelete(model, item, role)) {
             if (sure) Text(
                 stringResource(R.string.act_sure), color = mq.onDanger, fontWeight = FontWeight.Bold, fontSize = 14.sp,

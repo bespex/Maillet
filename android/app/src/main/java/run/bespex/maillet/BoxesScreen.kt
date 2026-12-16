@@ -81,8 +81,8 @@ fun placeName(c: android.content.Context, p: Place): String = when {
 private const val ALL = "all"
 
 /**
- * "Postfächer" (A35): numbers only, no mails. The inbox stands out with what is unread; drafts, sent and archive are rows of one
- * card, spam and trash two small tiles. With several accounts "Alle" adds them up; the user's own folders belong to one account.
+ * "Postfächer" (A35): numbers only, no mails. The inbox stands out with what is unread; drafts, sent and archive are rows, the archive
+ * last, below spam and trash. With several accounts "Alle" adds them up; the user's own folders belong to one account.
  * The names are there at once, the numbers follow. [covered]: something lies on top; what is below is read again afterwards.
  */
 @Composable
@@ -126,7 +126,7 @@ fun BoxesScreen(model: MailModel, covered: Boolean, onFolder: (Place) -> Unit, o
             val mails = state.items.filter { it.account.id in ids }
             place(FolderRole.INBOX, shown)?.let { InboxCard(it, boxes, mails) { onFolder(it) } }
             // Every other folder of the role list is a plain row; spam and trash too, without tiles (A40).
-            val rows = listOf(FolderRole.DRAFTS, FolderRole.SENT, FolderRole.ARCHIVE, FolderRole.JUNK, FolderRole.TRASH).mapNotNull { place(it, shown) }
+            val rows = listOf(FolderRole.DRAFTS, FolderRole.SENT, FolderRole.JUNK, FolderRole.TRASH, FolderRole.ARCHIVE).mapNotNull { place(it, shown) }
             if (rows.isNotEmpty()) Column(Modifier.fillMaxWidth()) {
                 Hairline(0.dp, 0.dp)
                 rows.forEach { p ->

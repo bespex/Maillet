@@ -27,11 +27,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.first
 
 /** What is on top of the two main places. */
 private sealed interface Layer {
@@ -57,7 +61,9 @@ class MainActivity : ComponentActivity() {
                 val style = if (dark) androidx.activity.SystemBarStyle.dark(t) else androidx.activity.SystemBarStyle.light(t, t)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
-            MailletTheme(theme) { App(model) }
+            // A mail begun by another app opens straight in writing; closing it goes back to that app.
+            val outside = remember { prefillOf(intent) }
+            MailletTheme(theme) { App(model, outside) { finish() } }
         }
     }
 
@@ -70,10 +76,55 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** What another app hands over: a `mailto:` link, or text and files shared (T43). Null for an ordinary start. */
+internal fun prefillOf(intent: android.content.Intent?): Prefill? {
+    intent ?: return null
+    fun list(key: String) = intent.getStringArrayExtra(key)?.toList().orEmpty()
+    fun split(s: String?) = s?.split(',', ';')?.map { android.net.Uri.decode(it).trim() }?.filter { it.contains('@') }.orEmpty()
+    return when (intent.action) {
+        android.content.Intent.ACTION_SENDTO, android.content.Intent.ACTION_VIEW -> {
+            val data = intent.data?.toString()?.takeIf { android.net.MailTo.isMailTo(it) } ?: return null
+            val m = runCatching { android.net.MailTo.parse(data) }.getOrNull() ?: return null
+            Prefill(
+                to = split(m.to) + list(android.content.Intent.EXTRA_EMAIL),
+                cc = split(m.cc) + list(android.content.Intent.EXTRA_CC),
+                bcc = split(m.headers["bcc"]) + list(android.content.Intent.EXTRA_BCC),
+                subject = m.subject ?: intent.getStringExtra(android.content.Intent.EXTRA_SUBJECT).orEmpty(),
+                text = m.body ?: intent.getStringExtra(android.content.Intent.EXTRA_TEXT).orEmpty(),
+            )
+        }
+        android.content.Intent.ACTION_SEND, android.content.Intent.ACTION_SEND_MULTIPLE -> {
+            val files = if (intent.action == android.content.Intent.ACTION_SEND)
+                listOfNotNull(androidx.core.content.IntentCompat.getParcelableExtra(intent, android.content.Intent.EXTRA_STREAM, android.net.Uri::class.java))
+            else androidx.core.content.IntentCompat.getParcelableArrayListExtra(intent, android.content.Intent.EXTRA_STREAM, android.net.Uri::class.java).orEmpty()
+            Prefill(
+                to = list(android.content.Intent.EXTRA_EMAIL), cc = list(android.content.Intent.EXTRA_CC), bcc = list(android.content.Intent.EXTRA_BCC),
+                subject = intent.getStringExtra(android.content.Intent.EXTRA_SUBJECT).orEmpty(),
+                text = intent.getCharSequenceExtra(android.content.Intent.EXTRA_TEXT)?.toString().orEmpty(),
+                files = files,
+            )
+        }
+        else -> null
+    }
+}
+
 @Composable
-private fun App(model: MailModel) {
+private fun App(model: MailModel, outside: Prefill? = null, leave: () -> Unit = {}) {
     var tab by remember { mutableStateOf(Tab.FOCUS) }
     var layers by remember { mutableStateOf(listOf<Layer>()) }
+    // Opened for another app: writing comes first; without an account, setting one up.
+    var fromOutside by remember { mutableStateOf(outside != null) }
+    // Written for another app and closed: Maillet shows the note with "Undo" and goes back once the mail is out (or kept as a draft).
+    var closing by remember { mutableStateOf(false) }
+    LaunchedEffect(closing) {
+        if (!closing) return@LaunchedEffect
+        kotlinx.coroutines.flow.combine(model.undo, model.pending) { u, p -> u == null && p == 0 }.first { it }
+        leave()
+    }
+    LaunchedEffect(outside) {
+        if (outside == null) return@LaunchedEffect
+        layers = listOf(if (model.accounts.value.isNotEmpty()) Layer.Compose(Seed(Mode.NEW, prefill = outside)) else Layer.Setup(null))
+    }
     // The open page of the settings; kept here so that the back key closes it before it leaves the tab.
     var settingsPage by remember { mutableStateOf<SettingsPage?>(null) }
     // The logo in every head opens the search over the area of what is on screen (A30).
@@ -115,7 +166,7 @@ private fun App(model: MailModel) {
         androidx.compose.runtime.CompositionLocalProvider(LocalOpenSearch provides openSearch) {
             when (val top = layers.lastOrNull()) {
                 is Layer.Reader -> ReaderScreen(model, top.item, { layers = layers.dropLast(1) + Layer.Compose(it) }, ::pop)
-                is Layer.Compose -> ComposeScreen(model, top.seed, ::pop)
+                is Layer.Compose -> ComposeScreen(model, top.seed) { pop(); if (fromOutside && top.seed.prefill != null) { fromOutside = false; closing = true } }
                 is Layer.Folder -> FolderScreen(model, top.place, { push(Layer.Reader(it)) }, ::pop)
                 is Layer.Setup -> SetupScreen(model, top.account, ::pop)
                 null -> {}
@@ -136,13 +187,28 @@ private fun UndoBar(model: MailModel, visible: Boolean) {
     if (visible) Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 96.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
         val u = undo
         val msg = problem
-        if (msg != null) Text(msg, color = mq.onAccent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(mq.ink).padding(16.dp))
-        else if (u != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(mq.ink).padding(start = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                u.text ?: stringResource(when (u.act) { Act.DONE -> R.string.msg_done; Act.KEEP -> R.string.msg_kept; Act.FILE -> R.string.msg_filed; Act.TRASH -> R.string.msg_deleted; Act.SEND -> R.string.msg_sending; Act.RESTORE -> R.string.msg_restored }),
-                color = mq.page, fontSize = 15.sp, modifier = Modifier.weight(1f),
-            )
-            Text(stringResource(R.string.undo), color = mq.accentSoft, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.clickable { model.undo.value = null; u.run() }.padding(18.dp))
+        if (msg != null) Text(msg, color = mq.amber, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().shadow(14.dp, RoundedCornerShape(20.dp), ambientColor = mq.shadow, spotColor = mq.shadow).clip(RoundedCornerShape(20.dp)).background(mq.surface).padding(16.dp))
+        else if (u != null) androidx.compose.runtime.key(u) {
+            // The time left runs out as a thin line along the foot of the note.
+            val left = remember { androidx.compose.animation.core.Animatable(1f) }
+            LaunchedEffect(Unit) { left.animateTo(0f, androidx.compose.animation.core.tween(u.seconds * 1000, easing = androidx.compose.animation.core.LinearEasing)) }
+            val icon = when (u.act) { Act.DONE -> "check"; Act.KEEP -> "star"; Act.FILE -> "folder"; Act.TRASH -> "trash"; Act.SEND -> "send"; Act.RESTORE -> "back" }
+            // A card of its own colour, lifted, with the accent where the eye goes: the sign of the action and "Undo" (A57).
+            Column(Modifier.fillMaxWidth().shadow(14.dp, RoundedCornerShape(20.dp), ambientColor = mq.shadow, spotColor = mq.shadow).clip(RoundedCornerShape(20.dp)).background(mq.surface)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(32.dp).clip(androidx.compose.foundation.shape.CircleShape).background(mq.accentSoft), contentAlignment = Alignment.Center) { Ic(icon, mq.accent, 18.dp) }
+                    Text(
+                        u.text ?: stringResource(when (u.act) { Act.DONE -> R.string.msg_done; Act.KEEP -> R.string.msg_kept; Act.FILE -> R.string.msg_filed; Act.TRASH -> R.string.msg_deleted; Act.SEND -> R.string.msg_sending; Act.RESTORE -> R.string.msg_restored }),
+                        color = mq.ink, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                    )
+                    Text(
+                        stringResource(R.string.undo), color = mq.accent, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, maxLines = 1,
+                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable { model.undo.value = null; u.run() }.padding(horizontal = 14.dp, vertical = 16.dp),
+                    )
+                }
+                Box(Modifier.fillMaxWidth(left.value).height(3.dp).background(mq.accent))
+            }
         }
     }
 }

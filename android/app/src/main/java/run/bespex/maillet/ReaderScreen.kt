@@ -9,6 +9,7 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.draw.rotate
@@ -80,14 +81,17 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
         // The same head as every sub view: arrow and logo lead back, the menu stands at the right (A36).
         HeadRow(onBack, Modifier.padding(start = 16.dp, end = 8.dp, bottom = 10.dp)) {
             Box(Modifier.weight(1f))
+            // What the mail is (NEU, ANTWORT DA …) beside the menu, not on a line of its own.
+            if (item.kind == Kind.NEW || item.kind == Kind.TASK || item.kind == Kind.WAIT) Box(Modifier.heightIn(min = LOGO_BOX).padding(end = 4.dp), contentAlignment = Alignment.Center) { Tag(item) }
             Box(Modifier.heightIn(min = LOGO_BOX), contentAlignment = Alignment.Center) { MailMenu(model, item, kept, keep, { filing.value = true }, onCompose, onBack) }
         }
         Column(Modifier.padding(horizontal = 20.dp)) {
-            if (item.kind == Kind.NEW || item.kind == Kind.TASK || item.kind == Kind.WAIT) Box(Modifier.padding(bottom = 8.dp)) { Tag(item) }
-            Text(m.subject.ifBlank { stringResource(R.string.no_subject) }, fontFamily = MailFont, fontWeight = FontWeight.Bold, fontSize = 25.sp, lineHeight = 30.sp)
-            val who = if (item.outgoing) stringResource(R.string.to_x, m.to.joinToString { it.display }) else stringResource(R.string.from_x, m.from?.let { "${it.display} <${it.address}>" } ?: "")
-            Text("$who · ${whenText(ctx, m.date)} · ${item.account.label}", color = mq.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp))
-            if (!item.outgoing) SenderMark(m)
+            // Stands out by weight and face, not by size: an ordinary subject fits in one or two lines.
+            Text(m.subject.ifBlank { stringResource(R.string.no_subject) }, fontFamily = MailFont, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 25.sp)
+            var headOpen by remember(item.key) { mutableStateOf(false) }
+            MailHead(item, headOpen) { headOpen = !headOpen }
+            // A borrowed name always shows; whether the sender is a contact only with the head open.
+            if (!item.outgoing) SenderMark(m, full = headOpen)
             item.answerTo?.let {
                 Text(stringResource(R.string.answer_to, it.subject), color = mq.accent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(16.dp)).background(mq.accentSoft).padding(14.dp))
             }
@@ -110,13 +114,49 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
                     }
                 }
                 Column(Modifier.weight(1f).fillMaxWidth()) {
-                    if (b.html != null) HtmlBody(b.html!!, images) else Text(
-                        b.text?.trim().orEmpty(), fontFamily = MailFont, fontSize = 17.sp, lineHeight = 25.sp,
-                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-                    )
+                    if (b.html != null) HtmlBody(b.html!!, images) else PlainBody(item.key, b.text?.trim().orEmpty())
                 }
-                ActionBar(model, item, kept, keep, onBack, { onCompose(it) }, Modifier.navigationBarsPadding().padding(bottom = 4.dp), menu = false, filing = filing)
+                ActionBar(model, item, kept, keep, onBack, { onCompose(it) }, Modifier.navigationBarsPadding().padding(bottom = 4.dp), filing = filing)
             }
+        }
+    }
+}
+
+/**
+ * Who and when, folded (A57): the sender's name and how long ago; a tap opens the address, all recipients, the full date and the
+ * account. Mail of one's own names its recipients instead.
+ */
+@Composable
+private fun MailHead(item: Item, open: Boolean, onToggle: () -> Unit) {
+    val ctx = LocalContext.current
+    val m = item.mail
+    val who = if (item.outgoing) stringResource(R.string.to_x, m.to.joinToString { it.display }) else m.from?.display.orEmpty()
+    val others = if (item.outgoing) 0 else (m.to + m.cc).count { it.address.isNotBlank() && !it.address.equals(item.account.settings.address, true) }
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onToggle).padding(vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = mq.ink, fontWeight = FontWeight.SemiBold)) { append(who) }
+                    append(" · ${whenText(ctx, m.date)}")
+                    if (others > 0 && !open) append(" · +$others")
+                },
+                color = mq.muted, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            )
+            Ic("chev", mq.muted, 16.dp, Modifier.padding(start = 4.dp).rotate(if (open) 180f else 0f))
+        }
+        if (open) {
+            @Composable
+            fun line(label: String, value: String) = Row(Modifier.padding(top = 4.dp)) {
+                Text(label, color = mq.muted, fontSize = 13.sp, modifier = Modifier.width(56.dp))
+                Text(value, color = mq.ink, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.weight(1f))
+            }
+            fun list(p: List<run.bespex.maillet.core.Person>) = p.joinToString("\n") { if (it.name.isNullOrBlank()) it.address else "${it.name} <${it.address}>" }
+            Box(Modifier.height(2.dp))
+            m.from?.let { line(stringResource(R.string.head_from), list(listOf(it))) }
+            if (m.to.isNotEmpty()) line(stringResource(R.string.head_to), list(m.to))
+            if (m.cc.isNotEmpty()) line(stringResource(R.string.cc), list(m.cc))
+            m.date?.let { line(stringResource(R.string.head_date), java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.FULL, java.text.DateFormat.SHORT).format(java.util.Date.from(it))) }
+            line(stringResource(R.string.head_account), item.account.label)
         }
     }
 }
@@ -126,14 +166,14 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
  * contact under another address (phishing borrows known names); or, for a person not in the address book, the way to add them.
  */
 @Composable
-private fun SenderMark(m: run.bespex.maillet.core.MailSummary) {
+private fun SenderMark(m: run.bespex.maillet.core.MailSummary, full: Boolean) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val contacts by Contacts.entries.collectAsState()
     val from = m.from ?: return
     if (contacts.isEmpty() || !Contacts.active(ctx)) return
     val twin = Contacts.lookalike(m)
     when {
-        Contacts.knows(from.address) -> Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Contacts.knows(from.address) -> if (full) Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Ic("user", mq.ok, 18.dp)
             Text(stringResource(R.string.contact_known), color = mq.ok, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
         }
@@ -141,7 +181,7 @@ private fun SenderMark(m: run.bespex.maillet.core.MailSummary) {
             stringResource(R.string.contact_lookalike, twin.name, twin.address), color = mq.amber, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(16.dp)).background(mq.surface2).padding(14.dp),
         )
-        !Contacts.aside(m) && !run.bespex.maillet.core.isNoReply(from.address) -> Row(
+        full && !Contacts.aside(m) && !run.bespex.maillet.core.isNoReply(from.address) -> Row(
             Modifier.padding(bottom = 10.dp).clip(RoundedCornerShape(14.dp)).clickable { addContact(ctx, from.name, from.address) }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -161,13 +201,13 @@ fun addContact(ctx: android.content.Context, name: String?, address: String) {
 private val REMOTE = Regex("(?i)(<img[^>]+src\\s*=\\s*[\"']?https?:|url\\(\\s*[\"']?https?:|<link[^>]+href\\s*=\\s*[\"']?https?:)")
 
 /**
- * "Mehr" at the right of the head: every action on the mail with its name, in three groups (A38): what makes something new
+ * "Mehr" at the right of the head and of the focus card (A60; there without "In den Fokus nehmen", [inFocus]): every action on the mail with its name, in three groups (A38): what makes something new
  * (answer, forward), what takes the mail out of the inbox (done, file, delete), what changes it where it stays (star, focus).
  * The bar below repeats the common ones. What makes no sense here is missing: no "done" in the archive, no delete in the trash,
  * a draft only goes on or away. Every move can be taken back.
  */
 @Composable
-private fun MailMenu(model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> Unit, onFile: () -> Unit, onCompose: (Seed) -> Unit, onBack: () -> Unit) {
+fun MailMenu(model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> Unit, onFile: () -> Unit, onCompose: (Seed) -> Unit, onBack: () -> Unit, inFocus: Boolean = false) {
     var open by remember { mutableStateOf(false) }
     val role = roleOf(model, item)
     Box {
@@ -190,6 +230,10 @@ private fun MailMenu(model: MailModel, item: Item, kept: Boolean, onKeep: (Boole
             // Something new from the mail.
             if (waiting) entry("reply", R.string.act_chase) { onCompose(Seed(Mode.CHASE, item)) }
             else entry("reply", R.string.reply) { onCompose(Seed(Mode.REPLY, item)) }
+            // Answering everyone, only when the mail went to more people than oneself (T38).
+            val own = item.account.settings.address.lowercase()
+            if (!waiting && (item.mail.to + item.mail.cc).any { it.address.isNotBlank() && it.address.lowercase() != own && it.address.lowercase() != item.mail.from?.address?.lowercase() })
+                entry("replyall", R.string.reply_all) { onCompose(Seed(Mode.REPLY, item, all = true)) }
             entry("fwd", R.string.forward) { onCompose(Seed(Mode.FORWARD, item)) }
             gap()
             // The mail leaves the inbox; "done" for a waiting mail ends the waiting and moves nothing.
@@ -199,10 +243,17 @@ private fun MailMenu(model: MailModel, item: Item, kept: Boolean, onKeep: (Boole
             if (delete) entry("trash", R.string.act_delete) { model.decide(item, Act.TRASH); onBack() }
             // The mail stays where it is.
             val star = item.kind != Kind.TASK && !waiting && role != FolderRole.TRASH
-            val focus = item.kind in setOf(Kind.NEW, Kind.NOISE, Kind.OLD, Kind.KEPT, Kind.TASK) && model.prefs.focusKey != item.key
+            val focus = !inFocus && item.kind in setOf(Kind.NEW, Kind.NOISE, Kind.OLD, Kind.KEPT, Kind.TASK) && !item.isWish(model.prefs.focusKey)
             if (star || focus) gap()
-            if (star) entry("mark", if (kept) R.string.act_unkeep else R.string.act_keep) { onKeep(!kept) }
+            if (star) entry("star", if (kept) R.string.act_unkeep else R.string.act_keep) { onKeep(!kept) }
             if (focus) entry("focus", R.string.act_focus) { model.takeIntoFocus(item); onBack() }
+            // The user's word about the sender, as on the desktop (A61).
+            val sender = item.mail.from?.address
+            if (!item.outgoing && !sender.isNullOrBlank() && item.kind in setOf(Kind.NEW, Kind.NOISE, Kind.KEPT, Kind.OLD)) {
+                gap()
+                if (Contacts.aside(item.mail)) entry("eye", R.string.act_sender_view) { model.setSenderBox(item, "view") }
+                else entry("mute", R.string.act_sender_aside) { model.setSenderBox(item, "aside"); if (inFocus) onBack() }
+            }
             // The sender into the address book (A13), when not in it yet.
             val from = item.mail.from
             if (!item.outgoing && from != null && from.address.isNotBlank() && !Contacts.knows(from.address)) {
@@ -294,15 +345,48 @@ private suspend fun openAttachment(ctx: android.content.Context, model: MailMode
     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, a.contentType).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
+/** A plain text with its signature and the quoted earlier mails folded away (A58); a tap opens them. */
 @Composable
-private fun HtmlBody(html: String, images: Boolean) {
+private fun PlainBody(key: String, text: String) {
+    val parts = remember(key, text) { run.bespex.maillet.core.Folding.text(text) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Text(parts.main, fontFamily = MailFont, fontSize = 17.sp, lineHeight = 25.sp)
+        parts.signature?.let { FoldedPart(key, stringResource(R.string.fold_signature), it) }
+        parts.quote?.let { FoldedPart(key, stringResource(R.string.fold_quote), it) }
+    }
+}
+
+@Composable
+private fun FoldedPart(key: String, label: String, text: String) {
+    var open by remember(key, label) { mutableStateOf(false) }
+    Row(
+        Modifier.padding(top = 14.dp).clip(RoundedCornerShape(12.dp)).clickable { open = !open }.heightIn(min = 40.dp).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(label, color = mq.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Ic("chev", mq.muted, 16.dp, Modifier.rotate(if (open) 180f else 0f))
+    }
+    if (open) Text(text, fontFamily = MailFont, fontSize = 15.sp, lineHeight = 22.sp, color = mq.muted, modifier = Modifier.padding(top = 4.dp))
+}
+
+@Composable
+private fun HtmlBody(raw: String, images: Boolean) {
+    val sig = stringResource(R.string.fold_signature)
+    val quote = stringResource(R.string.fold_quote)
+    val foot = stringResource(R.string.fold_footer)
+    // Signature, quoted mails and a newsletter's foot folded with <details>, which needs no script (A58).
+    val html = remember(raw, sig) {
+        run.bespex.maillet.core.Folding.html(raw) { when (it) { run.bespex.maillet.core.Folding.Part.SIGNATURE -> sig; run.bespex.maillet.core.Folding.Part.QUOTE -> quote; run.bespex.maillet.core.Folding.Part.FOOTER -> foot } }
+    }
     // The scheme the user chose in the app (A39), not the phone's: otherwise light text lands on the light page.
     val dark = mq.dark
     val ink = if (dark) "#f3f2ef" else "#16181c"
     val page = remember(html, dark) {
         "<html><head><meta name='viewport' content='width=device-width, initial-scale=1'><style>" +
             "body{margin:0;padding:16px 20px;font-family:serif;font-size:17px;line-height:1.5;color:$ink;overflow-wrap:anywhere}" +
-            "img{max-width:100%;height:auto}table{max-width:100%}a{color:#0f7f73}</style></head><body>$html</body></html>"
+            "img{max-width:100%;height:auto}table{max-width:100%}a{color:#0f7f73}" +
+            "details.maillet-fold{margin-top:14px}details.maillet-fold>summary{list-style:none;cursor:pointer;color:#8a8780;font:600 14px sans-serif;padding:8px 0}" +
+            "details.maillet-fold>summary::-webkit-details-marker{display:none}details.maillet-fold>summary::after{content:' \\25BE'}details.maillet-fold[open]>summary::after{content:' \\25B4'}</style></head><body>$html</body></html>"
     }
     AndroidView(
         modifier = Modifier.fillMaxSize(),
