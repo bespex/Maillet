@@ -1,17 +1,6 @@
-# Build output
-/src-tauri/target/
-/src-tauri/gen/
-
-# Local tooling / assistant instructions
-AGENTS.md
-CLAUDE.md
+# Local drafts and tooling
+.scratch/
 .claude/
-
-# Editors & OS
-.idea/
-.vscode/
-*.swp
 .DS_Store
-
-# Python caches
-__pycache__/
+.idea/
+*.swp

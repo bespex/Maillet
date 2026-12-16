@@ -12,7 +12,7 @@ Maillet does not replace your mail program yet: it reads, sorts and manages, but
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/maillet-home-dark.png">
-  <img src="docs/images/maillet-home-light.png" width="700" alt="Maillet's overview: a tab per mailbox, a pinned mail, a fresh login code and the new mails as cards, newsletters in a list below">
+  <img src="desktop/docs/images/maillet-home-light.png" width="700" alt="Maillet's overview: a tab per mailbox, a pinned mail, a fresh login code and the new mails as cards, newsletters in a list below">
 </picture>
 
 ## Install
@@ -66,7 +66,7 @@ Requirements: Ubuntu 24.04+, Linux Mint 22+ or Debian 13+ (x86_64).
 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/maillet-tasks-dark.png">
-    <img src="docs/images/maillet-tasks-light.png" width="700" alt="Maillet's task board with mails as cards under Open, In progress and Done">
+    <img src="desktop/docs/images/maillet-tasks-light.png" width="700" alt="Maillet's task board with mails as cards under Open, In progress and Done">
   </picture>
 - **Pin, file, archive** – every mail gets its place with one click or one key. The aim is an empty inbox,
   not a full one.
@@ -76,7 +76,7 @@ Requirements: Ubuntu 24.04+, Linux Mint 22+ or Debian 13+ (x86_64).
 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/popup-code-dark.png">
-    <img src="docs/images/popup-code-light.png" width="400" alt="Popup showing the code 482913 from a GitHub mail, with the buttons Copy and Copy and destroy">
+    <img src="desktop/docs/images/popup-code-light.png" width="400" alt="Popup showing the code 482913 from a GitHub mail, with the buttons Copy and Copy and destroy">
   </picture>
 - **All your mailboxes** – Gmail, iCloud, GMX, your company account, Proton Mail via the Bridge. New mail
   arrives at once (IMAP IDLE), without polling.
@@ -88,11 +88,11 @@ Requirements: Ubuntu 24.04+, Linux Mint 22+ or Debian 13+ (x86_64).
 1. Start **Maillet** from your application menu. Its icon appears in the system tray.
 2. Click the tray icon and choose **Settings**. Under **Accounts**, click **+ Add account** and enter your
    mail server, username and password. **Test connection** checks them before you save. For Gmail, Proton
-   Mail and others, see [Setting up accounts](docs/accounts.md).
+   Mail and others, see [Setting up accounts](desktop/docs/accounts.md).
 3. Click the tray icon to open Maillet: new mails come first. Read a mail, then decide: pin it, make it a
    task, file it or archive it.
 4. For one-time passwords, open **Catalog** in the settings and click **+** next to the services you use, or
-   create your own rule under **Rules**, see [Rules](docs/rules.md).
+   create your own rule under **Rules**, see [Rules](desktop/docs/rules.md).
 
 Day to day:
 
@@ -109,7 +109,7 @@ Day to day:
 - **Connection problems** show up on the account card and as a desktop notification. Maillet reconnects on
   its own.
 - **No popup for a code?** The *Log* tab shows every checked mail and why each rule did or didn't match.
-  See [Why wasn't a code detected?](docs/rules.md#why-wasnt-a-code-detected)
+  See [Why wasn't a code detected?](desktop/docs/rules.md#why-wasnt-a-code-detected)
 
 ## Privacy & security
 
@@ -124,19 +124,21 @@ Day to day:
 
 ## Documentation
 
-- [Setting up accounts](docs/accounts.md): IMAP settings for common providers, Proton Mail Bridge, connection problems
-- [Rules](docs/rules.md): code and link rules, patterns, catalog, sharing rules, why a code wasn't detected
-- [Codes from your browser](docs/api.md): the local HTTP API for Tampermonkey and other scripts
-- [Configuration files](docs/configuration.md): where settings, rules and passwords are stored
+- [Setting up accounts](desktop/docs/accounts.md): IMAP settings for common providers, Proton Mail Bridge, connection problems
+- [Rules](desktop/docs/rules.md): code and link rules, patterns, catalog, sharing rules, why a code wasn't detected
+- [Codes from your browser](desktop/docs/api.md): the local HTTP API for Tampermonkey and other scripts
+- [Configuration files](desktop/docs/configuration.md): where settings, rules and passwords are stored
 - [Rule catalog](catalog/README.md): format and how to contribute
 
 ## Build from source
 
-See [DEVELOPMENT.md](DEVELOPMENT.md): building from source, tests, releases, architecture.
+One repository for both apps: `desktop/` (this app) and [`android/`](android/README.md); the rule catalog is in `catalog/`.
+
+See [desktop/DEVELOPMENT.md](desktop/DEVELOPMENT.md): building from source, tests, releases, architecture.
 
 ## License
 
 MIT – see [LICENSE](LICENSE). © 2026 Bert Speckels. Maillet started as a fork of
 [OTP Scout](https://github.com/Skrrytch/OTP-Scout).
 
-The motifs of the empty inbox are icons from [Lucide](https://lucide.dev), ISC License, see [docs/licenses/lucide.txt](docs/licenses/lucide.txt).
+The motifs of the empty inbox are icons from [Lucide](https://lucide.dev), ISC License, see [docs/licenses/lucide.txt](desktop/docs/licenses/lucide.txt).
