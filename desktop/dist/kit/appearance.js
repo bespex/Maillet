@@ -1,12 +1,13 @@
-// <sx-appearance>: the choice of colour theme and style, the same in every app (PLAN.md K4). It goes into
+// <sx-appearance>: the choice of colour theme and style, the same in every app (ROADMAP.md K4). It goes into
 // the app's own settings dialog; the app decides where, stores the value and puts it on the page.
 //
 //   <sx-appearance lang="de" axes="shape structure chrome emphasis density"></sx-appearance>
-//   el.value = { theme: "fjord", style: "calm" };
+//   el.value = { theme: "dusk", style: "calm" };
 //   el.addEventListener("change", (e) => save(e.detail));   // detail: { theme, style }
 //
 // Attributes: `lang` (de | en, else the page's), `axes` (the style axes the app uses; the others are not
-// offered). No preview: a choice applies to the app at once. Themes and styles stand in four columns.
+// offered). No preview: a choice applies to the app at once. Themes stand in three columns (auto and eight
+// themes, 3 × 3), styles in four (three presets and "custom").
 // The two headings are parts (`sx-appearance::part(label)`), so an app can give them its own look.
 // Without a framework, so React, Svelte and plain HTML use it alike; it takes the page's `--sx-*`
 // roles, so it looks like the app.
@@ -61,6 +62,7 @@ const OWN_CSS = `
 .label { font-weight: 600; margin: 0 0 6px; display: flex; align-items: baseline; gap: 8px; }
 .label small { font-weight: 400; color: var(--sx-ink-2, #666); }
 .grid { display: grid; gap: 6px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.grid.themes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 button { font: inherit; color: inherit; cursor: pointer; background: none; }
 .tile { display: flex; flex-direction: column; gap: 5px; padding: 5px; text-align: left;
   border: 1px solid var(--sx-line, #ccc); border-radius: var(--sx-radius-m, 6px); background: var(--sx-field, transparent); }
@@ -178,7 +180,7 @@ class SxAppearance extends HTMLElement {
             .join("")}</span></div>`)
             .join("");
         this.#root.innerHTML = `<style>${OWN_CSS}</style>
-      <div class="group"><p class="label" part="label">${esc(T.theme)}</p><div class="grid" role="radiogroup" aria-label="${esc(T.theme)}">${themes.join("")}</div></div>
+      <div class="group"><p class="label" part="label">${esc(T.theme)}</p><div class="grid themes" role="radiogroup" aria-label="${esc(T.theme)}">${themes.join("")}</div></div>
       <div class="group"><p class="label" part="label">${esc(T.style)}</p><div class="grid" role="radiogroup" aria-label="${esc(T.style)}">${presets.join("")}</div>
         ${preset ? `<button type="button" class="more" data-pick="toggle" aria-expanded="${this.#open}">${esc(T.customize)} ${this.#open ? "▴" : "▾"}</button>` : ""}
         ${this.#open || !preset ? `<div class="axes">${axes}</div>` : ""}</div>`;

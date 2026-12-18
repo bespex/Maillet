@@ -1,4 +1,4 @@
-// From a theme file to every role (PLAN.md K1): the file names a few colours with meaning, the rest is
+// From a theme file to every role (ROADMAP.md K1): the file names a few colours with meaning, the rest is
 // derived here so that every theme delivers every role. The rules come from CodeDeck (neutral scale,
 // accents, sessions) and Tasqlet (fields, hover, marks, inverted surfaces).
 import { contrast, fromLch, hueGap, lch, mix, reach, textOn } from "./color.js";

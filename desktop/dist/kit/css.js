@@ -1,6 +1,6 @@
 // From themes and recipes to one stylesheet (dist/sx.css). An app sets two kinds of attributes on <html>
 // (or on any element, theme and style together):
-//   data-sx-theme="fjord"                    the colour theme; "auto" follows light/dark of the system
+//   data-sx-theme="dusk"                     the colour theme; "auto" follows light/dark of the system
 //   data-sx-shape="round" data-sx-chrome="raised" …   one per style axis; a missing one takes "calm"
 // and marks its zones with the classes `sx-chrome`, `sx-emphasis`, `sx-area` (style.ts).
 import { derive } from "./derive.js";

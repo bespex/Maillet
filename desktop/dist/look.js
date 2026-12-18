@@ -9,7 +9,7 @@ const invoke = tauri && tauri.core ? tauri.core.invoke : null;
 const listen = tauri && tauri.event ? tauri.event.listen : null;
 
 /** Before the kit there was light or dark, kept per window in localStorage ("theme"). */
-const LEGACY = { light: { theme: 'paper', style: 'calm' }, dark: { theme: 'graphite', style: 'calm' } };
+const LEGACY = { light: { theme: 'sonne', style: 'calm' }, dark: { theme: 'venus', style: 'calm' } };
 export const DEFAULT_APPEARANCE = { theme: 'auto', style: 'calm' };
 
 /** The style axes that change something in Maillet; the picker offers only these. */

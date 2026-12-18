@@ -1,4 +1,4 @@
-// The style axes (PLAN.md K2) as recipes over the roles of a theme. One table feeds both the CSS (with
+// The style axes (ROADMAP.md K2) as recipes over the roles of a theme. One table feeds both the CSS (with
 // `color-mix(in oklab, …)`) and the check (with `mix` in OKLab), so what the check measures is what the
 // page shows.
 //

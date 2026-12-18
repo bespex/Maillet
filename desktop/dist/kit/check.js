@@ -1,4 +1,4 @@
-// The guard rails (PLAN.md K3): every theme with every style stays readable and keeps the meaning of each
+// The guard rails (ROADMAP.md K3): every theme with every style stays readable and keeps the meaning of each
 // colour apart. Merged from CodeDeck (tools/theme-check.mjs, STYLING.md B3) and Tasqlet (KONZEPT.md 7.1).
 // Checks the matrix of the steps that change colours: chrome, emphasis, color, structure.
 import { contrast, distance } from "./color.js";

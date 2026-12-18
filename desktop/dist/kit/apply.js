@@ -5,8 +5,9 @@ import { STYLES, THEMES } from "./data.gen.js";
 import { DEFAULT_STYLE } from "./style.js";
 import { AXES } from "./types.js";
 export const DEFAULT_APPEARANCE = { theme: "auto", style: "calm" };
-/** Themes that left the set, and the one a stored choice moves to (PLAN.md K8). */
-export const RETIRED = { sepia: "paper", contrast: "graphite", sage: "ink", neon: "studio" };
+/** Themes that left the set, and the one a stored choice moves to (ROADMAP.md K8). Not listed, so they fall
+ *  back to "auto": Frost, Studio and Terminal (2026-12-09), Sepia, Dune, Fjord and Amber (2026-12-18). */
+export const RETIRED = { contrast: "graphite", sage: "ink", neon: "graphite" };
 /** Styles that left the set, and the one a stored choice moves to. */
 export const RETIRED_STYLES = { plastic: "calm" };
 /** The seven steps of a stored style: a preset's, or the stored steps with unknown values replaced. */

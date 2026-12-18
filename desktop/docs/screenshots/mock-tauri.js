@@ -160,7 +160,7 @@
     save_rule: ({ rule: r }) => rules,
     get_last_code: () => location.pathname.endsWith('app.html') && location.hash === '#home'
       ? JSON.stringify({ code: '482913', kind: 'code', account: 'Gmail', rule: 'GitHub', timestamp: now / 1000 - 20 }) : null,
-    // ?theme=fjord&style=stage tries a colour theme and style; without, the windows follow light/dark of the system
+    // ?theme=dusk&style=stage tries a colour theme and style; without, the windows follow light/dark of the system
     get_appearance: () => { const q = new URLSearchParams(location.search); return q.get('theme') ? { theme: q.get('theme'), style: q.get('style') || 'calm' } : null },
   }
 

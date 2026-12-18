@@ -172,7 +172,7 @@ pub struct AppConfig {
     /// UI language code (`en`, `de`); missing means English.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
-    /// Colour theme and style of the windows, `{"theme": "fjord", "style": "calm"}`, from the be spex
+    /// Colour theme and style of the windows, `{"theme": "dusk", "style": "calm"}`, from the be spex
     /// kit (`dist/kit`). Kept as it comes: what the values mean is the kit's business in the windows,
     /// which also replaces unknown ones. Missing: the windows follow light/dark of the system.
     #[serde(default, skip_serializing_if = "Option::is_none")]
