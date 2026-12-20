@@ -114,6 +114,11 @@ class Prefs(context: Context) {
         get() = p.getString("notifyMode", "off") ?: "off"
         set(v) = p.edit().putString("notifyMode", v).apply()
 
+    /** Whether the question how new mail is to be announced was put after the first account (A9). */
+    var notifyAsked: Boolean
+        get() = p.getBoolean("notifyAsked", false)
+        set(v) = p.edit().putBoolean("notifyAsked", v).apply()
+
     var pollMinutes: Int
         get() = p.getInt("pollMinutes", 30)
         set(v) = p.edit().putInt("pollMinutes", v.coerceAtLeast(15)).apply()

@@ -1,8 +1,15 @@
 package run.bespex.maillet
 
+import run.bespex.maillet.kit.formWidth
+
+import run.bespex.maillet.kit.LocalWide
+import run.bespex.maillet.kit.SHEET_WIDTH
+
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Column
@@ -50,6 +57,26 @@ enum class SettingsPage { ACCOUNTS, DISPLAY, ACTIONS, NOTIFY, CONTACTS }
  */
 @Composable
 fun SettingsScreen(model: MailModel, page: SettingsPage?, onPage: (SettingsPage?) -> Unit, onEditAccount: (Account?) -> Unit) {
+    // Wide (A64): the overview on the left, the chosen page beside it; without a choice the accounts.
+    if (LocalWide.current) {
+        val open = page ?: SettingsPage.ACCOUNTS
+        Row(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(0.42f)) { SettingsOverview(model, onPage, open) }
+            Box(Modifier.width(1.dp).fillMaxHeight().background(mq.line))
+            Box(Modifier.weight(0.58f)) {
+                androidx.compose.runtime.key(open) {
+                    when (open) {
+                        SettingsPage.ACCOUNTS -> SettingsPageFrame(stringResource(R.string.label_accounts), null) { AccountsPart(model, onEditAccount) }
+                        SettingsPage.DISPLAY -> SettingsPageFrame(stringResource(R.string.label_display), null) { DisplayPart(model) }
+                        SettingsPage.ACTIONS -> SettingsPageFrame(stringResource(R.string.set_cat_actions), null) { ActionsPart(model) }
+                        SettingsPage.NOTIFY -> SettingsPageFrame(stringResource(R.string.label_notify), null) { NotifyPart(model) }
+                        SettingsPage.CONTACTS -> SettingsPageFrame(stringResource(R.string.label_contacts), null) { ContactsPart(model) }
+                    }
+                }
+            }
+        }
+        return
+    }
     when (page) {
         null -> SettingsOverview(model, onPage)
         SettingsPage.ACCOUNTS -> SettingsPageFrame(stringResource(R.string.label_accounts), { onPage(null) }) { AccountsPart(model, onEditAccount) }
@@ -61,9 +88,9 @@ fun SettingsScreen(model: MailModel, page: SettingsPage?, onPage: (SettingsPage?
 }
 
 @Composable
-private fun SettingsOverview(model: MailModel, onPage: (SettingsPage?) -> Unit) {
+private fun SettingsOverview(model: MailModel, onPage: (SettingsPage?) -> Unit, open: SettingsPage? = null) {
     val accounts by model.accounts.collectAsState()
-    val focus by model.focus.collectAsState()
+    val errors by model.accountErrors.collectAsState()
     val theme by model.theme.collectAsState()
     val p = model.prefs
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -71,25 +98,28 @@ private fun SettingsOverview(model: MailModel, onPage: (SettingsPage?) -> Unit) 
         Header(stringResource(R.string.settings), null)
         Box(Modifier.fillMaxWidth().height(1.dp).background(mq.line))
         // An account that cannot be read shows here already, in amber.
-        val broken = accounts.firstOrNull { !it.disabled && focus.errors[it.id] != null }
+        val broken = accounts.firstOrNull { !it.disabled && errors[it.id] != null }
         PartRow("inbox", 
             stringResource(R.string.label_accounts),
-            broken?.let { "${it.label}: ${focus.errors[it.id]}" } ?: accounts.joinToString(" · ") { it.label }.ifEmpty { stringResource(R.string.no_account) },
+            broken?.let { "${it.label}: ${errors[it.id]}" } ?: accounts.joinToString(" · ") { it.label }.ifEmpty { stringResource(R.string.no_account) },
             warn = broken != null,
+            on = open == SettingsPage.ACCOUNTS,
         ) { onPage(SettingsPage.ACCOUNTS) }
         val themeName = stringResource(when (theme) { "light" -> R.string.theme_light; "dark" -> R.string.theme_dark; else -> R.string.theme_system })
-        PartRow("eye", stringResource(R.string.label_display), "$themeName · ${stringResource(if (p.imagesAlways) R.string.sum_images_on else R.string.sum_images_off)}") { onPage(SettingsPage.DISPLAY) }
+        PartRow("eye", stringResource(R.string.label_display), "$themeName · ${stringResource(if (p.imagesAlways) R.string.sum_images_on else R.string.sum_images_off)}", on = open == SettingsPage.DISPLAY) { onPage(SettingsPage.DISPLAY) }
         val wait = p.undoSendSeconds
         PartRow("check", 
             stringResource(R.string.set_cat_actions),
             "${stringResource(if (p.deleteOffered) R.string.sum_delete_on else R.string.sum_delete_off)} · ${if (wait > 0) stringResource(R.string.sum_wait, wait) else stringResource(R.string.sum_wait_none)}",
+            on = open == SettingsPage.ACTIONS,
         ) { onPage(SettingsPage.ACTIONS) }
         val mode = when (p.notifyMode) { "poll" -> stringResource(R.string.sum_poll, p.pollMinutes); "push" -> stringResource(R.string.notify_push); else -> stringResource(R.string.notify_off) }
-        PartRow("clock", stringResource(R.string.label_notify), if (p.notifyMode != "off" && p.notifyAside) "$mode · ${stringResource(R.string.sum_aside_on)}" else mode) { onPage(SettingsPage.NOTIFY) }
+        PartRow("clock", stringResource(R.string.label_notify), if (p.notifyMode != "off" && p.notifyAside) "$mode · ${stringResource(R.string.sum_aside_on)}" else mode, on = open == SettingsPage.NOTIFY) { onPage(SettingsPage.NOTIFY) }
         val contacts by Contacts.entries.collectAsState()
         PartRow("user", 
             stringResource(R.string.label_contacts),
             if (Contacts.active(ctx)) pluralStringResource(R.plurals.sum_contacts, contacts.size, contacts.size) else stringResource(R.string.sum_contacts_off),
+            on = open == SettingsPage.CONTACTS,
         ) { onPage(SettingsPage.CONTACTS) }
         val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() }
         if (version != null) Text(stringResource(R.string.version, version), color = mq.muted, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(top = 24.dp, start = 6.dp))
@@ -98,8 +128,9 @@ private fun SettingsOverview(model: MailModel, onPage: (SettingsPage?) -> Unit) 
 
 /** A part in the overview, flat like a folder row: its sign, name, how it stands now, and ">" because it opens a page. */
 @Composable
-private fun PartRow(icon: String, title: String, summary: String, warn: Boolean = false, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun PartRow(icon: String, title: String, summary: String, warn: Boolean = false, on: Boolean = false, onClick: () -> Unit) {
+    // [on]: the page shown beside the overview (A64), set off quietly.
+    Row(Modifier.fillMaxWidth().then(if (on) Modifier.clip(RoundedCornerShape(14.dp)).background(mq.accentSoft) else Modifier).clickable(onClick = onClick).padding(horizontal = if (LocalWide.current) 8.dp else 0.dp).heightIn(min = 64.dp).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(40.dp), contentAlignment = Alignment.CenterStart) { Ic(icon, if (warn) mq.amber else mq.muted, 22.dp) }
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 16.5.sp)
@@ -112,8 +143,8 @@ private fun PartRow(icon: String, title: String, summary: String, warn: Boolean 
 
 /** A page of the settings: the head with the way back, then its content. */
 @Composable
-private fun SettingsPageFrame(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
+private fun SettingsPageFrame(title: String, onBack: (() -> Unit)?, content: @Composable () -> Unit) {
+    Column(Modifier.formWidth().fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
         Header(title, null, onBack)
         content()
     }
@@ -124,8 +155,9 @@ private fun AccountsPart(model: MailModel, onEditAccount: (Account?) -> Unit) {
     val accounts by model.accounts.collectAsState()
     val focus by model.focus.collectAsState()
     val shared by model.sharedStatus.collectAsState()
+    val errors by model.accountErrors.collectAsState()
     accounts.forEach { a ->
-        val err = focus.errors[a.id]
+        val err = errors[a.id]
         Row(Modifier.fillMaxWidth().ruled(mq.line).clickable { onEditAccount(a) }.padding(horizontal = 6.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(12.dp).clip(CircleShape).background(when { a.disabled -> mq.muted; err != null -> mq.amber; focus.loaded -> mq.ok; else -> mq.muted }))
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
@@ -164,35 +196,20 @@ private fun ActionsPart(model: MailModel) {
     SwitchRow(stringResource(R.string.set_delete), stringResource(R.string.set_delete_hint), delete) { delete = it; model.prefs.deleteOffered = it; model.syncSettings() }
     SettingRow(stringResource(R.string.set_undo), stringResource(R.string.set_undo_hint)) {
         Stepper("−") { if (wait > 0) { wait = (wait - 5).coerceAtLeast(0); model.prefs.undoSendSeconds = wait; model.syncSettings() } }
-        Text("$wait s", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 8.dp))
+        Text(stringResource(R.string.unit_seconds, wait), fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 8.dp))
         Stepper("+") { if (wait < 60) { wait = (wait + 5).coerceAtMost(60); model.prefs.undoSendSeconds = wait; model.syncSettings() } }
     }
 }
 
 @Composable
 private fun NotifyPart(model: MailModel) {
-    var mode by remember { mutableStateOf(model.prefs.notifyMode) }
     var poll by remember { mutableStateOf(model.prefs.pollMinutes) }
     var aside by remember { mutableStateOf(model.prefs.notifyAside) }
     var checking by remember { mutableStateOf(false) }
     var checked by remember { mutableStateOf<Int?>(null) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    fun choose(m: String) { mode = m; model.prefs.notifyMode = m; Background.apply(ctx, model.prefs, reload = true) }
-    val askPermission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
-    fun pick(m: String) {
-        if (m != "off" && android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) askPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        choose(m)
-    }
-    listOf("off" to R.string.notify_off, "poll" to R.string.notify_poll, "push" to R.string.notify_push).forEach { (m, title) ->
-        Row(Modifier.fillMaxWidth().ruled(mq.line).selectable(mode == m, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = { pick(m) }).padding(horizontal = 6.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.RadioButton(mode == m, null)
-            Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                Text(stringResource(title), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                Text(stringResource(when (m) { "off" -> R.string.notify_off_hint; "poll" -> R.string.notify_poll_hint; else -> R.string.notify_push_hint }), color = mq.muted, fontSize = 13.sp)
-            }
-        }
-    }
+    val mode = NotifyChoices(model)
     if (mode == "poll") SettingRow(stringResource(R.string.set_poll), null) {
         Stepper("−") { if (poll > 15) { poll = (poll - 15).coerceAtLeast(15); model.prefs.pollMinutes = poll; Background.apply(ctx, model.prefs) } }
         Text("$poll min", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 8.dp))
@@ -204,7 +221,75 @@ private fun NotifyPart(model: MailModel) {
         checking = true; checked = null
         scope.launch { checked = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Notifier.checkAll(ctx) }; checking = false; model.refresh() }
     }, Modifier.padding(top = 8.dp))
-    checked?.let { f -> Text(stringResource(if (f == 0) R.string.check_ok else R.string.check_failed, f), color = if (f == 0) mq.ok else mq.amber, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp)) }
+    checked?.let { f -> Text(if (f == 0) stringResource(R.string.check_ok) else pluralStringResource(R.plurals.n_accounts_failed, f, f), color = if (f == 0) mq.ok else mq.amber, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp)) }
+}
+
+/**
+ * How new mail is announced: off, a check every so often, or at once. Choosing one that announces asks for the permission. What
+ * stands in the way is said below the choices, each with the way into the system settings: notifications not allowed (then
+ * nothing is announced at all), and for "Sofort" the battery saving of the phone, which may end the service. Returns the mode.
+ */
+@Composable
+private fun NotifyChoices(model: MailModel): String {
+    var mode by remember { mutableStateOf(model.prefs.notifyMode) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    fun allowed() = androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled()
+    fun unrestricted() = ctx.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
+    var allowed by remember { mutableStateOf(allowed()) }
+    var unrestricted by remember { mutableStateOf(unrestricted()) }
+    // Back from the system settings: look again.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { allowed = allowed(); unrestricted = unrestricted(); onPauseOrDispose { } }
+    val askPermission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { allowed = allowed() }
+    fun pick(m: String) {
+        if (m != "off" && !allowed) askPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        mode = m; model.prefs.notifyMode = m; Background.apply(ctx, model.prefs, reload = true)
+    }
+    listOf("off" to R.string.notify_off, "poll" to R.string.notify_poll, "push" to R.string.notify_push).forEach { (m, title) ->
+        Row(Modifier.fillMaxWidth().ruled(mq.line).selectable(mode == m, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = { pick(m) }).padding(horizontal = 6.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.RadioButton(mode == m, null)
+            Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                Text(stringResource(title), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                Text(stringResource(when (m) { "off" -> R.string.notify_off_hint; "poll" -> R.string.notify_poll_hint; else -> R.string.notify_push_hint }), color = mq.muted, fontSize = 13.sp)
+            }
+        }
+    }
+    fun go(intent: android.content.Intent) {
+        runCatching { ctx.startActivity(intent) }.onFailure {
+            runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null))) }
+        }
+    }
+    if (mode != "off" && !allowed) {
+        Box(Modifier.padding(top = 12.dp)) { Notice(stringResource(R.string.notify_denied)) }
+        SecondaryButton(stringResource(R.string.notify_open_settings), {
+            go(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+        }, Modifier.padding(bottom = 8.dp))
+    }
+    if (mode == "push" && !unrestricted) Column(Modifier.fillMaxWidth().ruled(mq.line).padding(horizontal = 6.dp, vertical = 14.dp)) {
+        Text(stringResource(R.string.notify_battery), color = mq.muted, fontSize = 13.sp, lineHeight = 18.sp)
+        Text(
+            stringResource(R.string.notify_battery_open), color = mq.accent, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+            modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).clickable { go(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }.padding(vertical = 12.dp),
+        )
+    }
+    return mode
+}
+
+/**
+ * The question after the first account (A9): the app announces nothing by itself, so it asks once how new mail is to be
+ * announced. A sheet from below with the same choices as the settings; closing it leaves "off".
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun NotifyAsk(model: MailModel, onClose: () -> Unit) {
+    val sheet = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, sheetMaxWidth = SHEET_WIDTH, containerColor = mq.page) {
+        Column(Modifier.padding(horizontal = 16.dp).navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+            Text(stringResource(R.string.notify_ask_title), fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Text(stringResource(R.string.notify_ask_text), color = mq.muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+            NotifyChoices(model)
+            PrimaryButton(stringResource(R.string.notify_ask_done), onClose, Modifier.padding(top = 16.dp))
+        }
+    }
 }
 
 /**

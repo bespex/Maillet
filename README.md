@@ -3,15 +3,16 @@
 **Your mail, rethought: a quick look, a clear decision, an empty inbox.**
 
 Maillet is a mail client that lives in the system tray and organises mail around what you do with it. See
-what's new at a glance, turn a mail into a task and keep track of where it stands. One-time passwords appear
-the moment they arrive.
+what's new at a glance, decide each mail with one click, keep what matters and track the answers you wait for.
+One-time passwords appear the moment they arrive.
 
-Maillet does not replace your mail program yet: it reads, sorts and manages, but does not write mails.
+You read, decide and write mail in Maillet: new mails, replies and forwards, with attachments. An Android app
+with the same way of working is in [`android/`](android/README.md).
 
 **Website:** https://bespex.github.io/maillet/ · part of [be spex](https://bespex.github.io) – small, focused apps for Linux
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/maillet-home-dark.png">
+  <source media="(prefers-color-scheme: dark)" srcset="desktop/docs/images/maillet-home-dark.png">
   <img src="desktop/docs/images/maillet-home-light.png" width="700" alt="Maillet's overview: a tab per mailbox, a pinned mail, a fresh login code and the new mails as cards, newsletters in a list below">
 </picture>
 
@@ -61,21 +62,25 @@ Requirements: Ubuntu 24.04+, Linux Mint 22+ or Debian 13+ (x86_64).
   mails first.
 - **People before noise** – newsletters and automatic mails are set apart, so the mails written to you stand
   out.
-- **Mails become tasks** – make a mail a task and move it from open to in progress to done. The state lives
-  in folders on your mail server, so nothing is locked in.
+- **Keep what matters** – star a mail to keep it under *Kept*, and mark a sent mail "waiting for answer": it
+  shows its age and a nudge, and *Answer is here* when the reply arrives. The state lives on your mail server
+  (stars and folders), so nothing is locked in.
 
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/maillet-tasks-dark.png">
-    <img src="desktop/docs/images/maillet-tasks-light.png" width="700" alt="Maillet's task board with mails as cards under Open, In progress and Done">
+    <source media="(prefers-color-scheme: dark)" srcset="desktop/docs/images/maillet-kept-dark.png">
+    <img src="desktop/docs/images/maillet-kept-light.png" width="700" alt="Maillet's Kept view: mails you starred and the answers you are waiting for">
   </picture>
-- **Pin, file, archive** – every mail gets its place with one click or one key. The aim is an empty inbox,
-  not a full one.
+- **Decide, file, archive** – every mail gets its place with one click or one key, and one step back if you
+  change your mind. Mails you moved to the archive, spam or the trash come back from there. The aim is an empty
+  inbox, not a full one.
+- **Write** – new mail, reply and forward with attachments, Cc, a sender account and address suggestions from
+  your sent mail. A mail waits a few seconds before it leaves, so you can take it back.
 - **One-time passwords** – login codes and magic links are recognised as they arrive and offered for copying
   or opening, without opening the mail. Rules for common services come from a built-in catalog; you can
   write and test your own.
 
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/popup-code-dark.png">
+    <source media="(prefers-color-scheme: dark)" srcset="desktop/docs/images/popup-code-dark.png">
     <img src="desktop/docs/images/popup-code-light.png" width="400" alt="Popup showing the code 482913 from a GitHub mail, with the buttons Copy and Copy and destroy">
   </picture>
 - **All your mailboxes** – Gmail, iCloud, GMX, your company account, Proton Mail via the Bridge. New mail
@@ -89,8 +94,8 @@ Requirements: Ubuntu 24.04+, Linux Mint 22+ or Debian 13+ (x86_64).
 2. Click the tray icon and choose **Settings**. Under **Accounts**, click **+ Add account** and enter your
    mail server, username and password. **Test connection** checks them before you save. For Gmail, Proton
    Mail and others, see [Setting up accounts](desktop/docs/accounts.md).
-3. Click the tray icon to open Maillet: new mails come first. Read a mail, then decide: pin it, make it a
-   task, file it or archive it.
+3. Click the tray icon to open Maillet: new mails come first. Read a mail, then decide: keep it, file it or
+   archive it, or write an answer.
 4. For one-time passwords, open **Catalog** in the settings and click **+** next to the services you use, or
    create your own rule under **Rules**, see [Rules](desktop/docs/rules.md).
 
@@ -100,6 +105,7 @@ Day to day:
   mail. Several codes at once are stacked, and each disappears after two minutes.
 - **Attachments:** *View* opens an attachment with the program registered for its type, on a temporary copy
   that never lands in your Downloads folder. *Save* asks where to store it.
+- **Autostart:** *Settings → General → Start Maillet at login* starts Maillet with your desktop.
 - **Tray menu:** *Check now* checks all mailboxes immediately; the menu also opens *Settings* and *About*.
 - **Popup or sidebar:** under *Settings → General → Window* Maillet opens either as a popup at the tray
   icon or as a sidebar over the full height of the screen, on the side of the tray icon or an edge you

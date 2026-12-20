@@ -1,5 +1,7 @@
 package run.bespex.maillet
 
+import run.bespex.maillet.kit.TwoColumnList
+
 import androidx.compose.foundation.background
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.width
@@ -84,15 +86,15 @@ fun MailList(
     val density = minOf(chosen, most)
     val keys = items.map { it.key }
     LaunchedEffect(keys, density) { if (density != Density.COMPACT) model.loadPreviews(items) }
-    Column(modifier.fillMaxWidth()) {
-        items.forEachIndexed { i, item ->
-            key(item.key) {
-                if (i > 0) Hairline(timeWidth() + 12.dp, 0.dp)
-                val row = @Composable { MailRow(item, density, previews[item.key].orEmpty(), accounts.size > 1, age, byDay, quiet, item.key in seenNow) { onOpen(item) } }
-                if (swipes == null) row() else swipes(item).let { SwipeRow(it.right, it.left, joined = true) { Box(Modifier.background(mq.page)) { row() } } }
-            }
+    val line = timeWidth() + 12.dp
+    val cell = @Composable { item: Item ->
+        key(item.key) {
+            val row = @Composable { MailRow(item, density, previews[item.key].orEmpty(), accounts.size > 1, age, byDay, quiet, item.key in seenNow) { onOpen(item) } }
+            if (swipes == null) row() else swipes(item).let { SwipeRow(it.right, it.left, joined = true) { Box(Modifier.background(mq.page)) { row() } } }
         }
     }
+    // Wide enough (A64), the rows stand in two columns, read left to right, then down.
+    TwoColumnList(items, modifier, between = { Hairline(line, 0.dp) }) { cell(it) }
 }
 
 /**

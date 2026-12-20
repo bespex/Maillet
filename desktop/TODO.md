@@ -1,6 +1,6 @@
 # TODO
 
-<!-- Nächste Kennungen: T52, I3. Ältere Einträge ohne Kennung bleiben im alten Format. -->
+<!-- Nächste Kennungen: T75, I4. Ältere Einträge ohne Kennung bleiben im alten Format. -->
 
 ## Offene Punkte & Prüfungen
 <!-- Fragestellungen, offene Entscheidungen und notwendige Abklärungen -->
@@ -14,8 +14,8 @@
   - Warum: gebaut und gegen den lokalen Testserver geprüft; der Alltag mit echten Diensten fehlt.
   - Fertig, wenn: wie bei Android gegen echte Server geprüft (Gmail und ein IONOS-/Fastmail-Konto, Android-T25): Stern an der gesendeten Kopie auch dort, wo der Dienst selbst ablegt, „ANTWORT DA“ in Im Blick, Ende des Sterns mit der Entscheidung über die Antwort.
 - [ ] T20 Bedienkonzept und Doku nachziehen
-  - Stand: `docs/Bedienkonzept.md`, `docs/Aktionen.md` und `IDEAS.md` sind am 2026-12-13 nachgezogen.
-  - Fertig, wenn: auch `docs/accounts.md`, `docs/outlook.md`, README und Screenshots (`docs/screenshots/make.py`, Bild des Aufgaben-Boards) dem Stand entsprechen; die Abweichung von Abschnitt 3.3 des gemeinsamen Konzepts (T4) ist im Kit eingetragen.
+  - Stand: `docs/Bedienkonzept.md`, `docs/Aktionen.md` und `IDEAS.md` sind am 2026-12-13 nachgezogen; README, Paketbeschreibung und die Bilder Im Blick, Gemerkt und Code-Popup am 2026-12-19. Offen sind `docs/Aktionen.md` §8 (beschreibt Schalter je Aktion, gebaut ist nur „Löschen erlauben“) und der Kommentar zu den Aktionen in `dist/app.html`.
+  - Fertig, wenn: auch `docs/accounts.md`, `docs/outlook.md`, die übrigen Bilder (`docs/screenshots/make.py`) (`docs/screenshots/make.py`, Bild des Aufgaben-Boards) dem Stand entsprechen; die Abweichung von Abschnitt 3.3 des gemeinsamen Konzepts (T4) ist im Kit eingetragen.
 - [ ] T21 Praxistest Popup und Seitenleiste
   - Warum: Version 0.8.0 ist veröffentlicht; der Praxistest in Popup und Seitenleiste (Tray links und rechts) steht noch aus, dazu der Verweis „Desktop-Vorlage“ in `../android/CLAUDE.md`.
   - Fertig, wenn: beide Fensterarten im Alltag geprüft sind.
@@ -75,6 +75,54 @@
   - Warum: Die Regeln liegen nur in `rules.json` dieses Rechners; beim Wechsel des Computers gehen sie verloren. Die Einmal-Codes bleiben nur am Desktop, das Handy reicht die Einträge unverändert weiter (wie die Kategorien).
   - Wie: je Regel ein Eintrag in der Globalen Einstellungsmail (T33, Android-A61), erkannt am Namen wie beim Import (umbenennen = alte entfernt, neue angelegt); Reihenfolge und „eingeschaltet“ teilen. Statt der Tags stehen dort die Kennungen der Postfächer oder „alle Konten“; jeder Rechner übersetzt sie in seine Tags, die lokal bleiben. Postfächer, die ein Rechner nicht hat, bleiben unsichtbar in der Regel erhalten; Regeln für Outlook-Konten (Graph) bleiben lokal.
   - Fertig, wenn: auf einem neuen Rechner nach dem Einrichten der Konten die Regeln da und den richtigen Konten zugeordnet sind, dieselbe Regel auf zwei Rechnern nicht doppelt entsteht und eine Änderung am einen Rechner nach dem nächsten Abgleich am anderen gilt.
+- [ ] T57 Übersicht der Tastenkürzel
+  - Warum: Die Kürzel stehen nur in Tooltips und im Menü „…“; eine Taste oder Seite, die alle zeigt, fehlt. (Menüs mit Pfeiltasten und sichtbarer Tastaturfokus sind gebaut, 2026-12-19.)
+  - Fertig, wenn: eine Taste (zum Beispiel `?`) alle Kürzel zeigt, auch die Einstellungen sie nennen.
+- [ ] T59 Sprachreste und Wörter, Rest
+  - Warum: Code-Popup, Info-Seite und Update-Dialog folgen der Sprache seit 2026-12-19. Offen: „Löschen (Del)“ neben „Entf“, „Übersicht“ statt „Im Blick“ bei den Aktionen (`set.actions.off_a_mail_stays`), ein englischer Satz bei den Regeln („rule(s) not assigned to any account“), die Navigation heißt auch deutsch „Theme“; ungenutzte Schlüssel (`app.close`, `app.overview`, `mail.newsletter`, `reader.unread`, `toast.task_archived`).
+  - Fertig, wenn: diese Stellen angepasst und die ungenutzten Schlüssel entfernt sind.
+- [ ] T60 Verständliche Fehlermeldungen
+  - Warum: Fehler erscheinen als roher Text aus dem Backend, teils englisch und technisch.
+  - Fertig, wenn: die häufigen Fälle (kein Netz, Anmeldung falsch, Zeitüberschreitung, Ordner fehlt) in beiden Sprachen sagen, was los ist und was hilft.
+- [ ] T61 Weiter zur nächsten Mail
+  - Warum: Nach einer Entscheidung im Lesebereich schließt er; Pfeiltasten wirken dort nicht. (Die übrigen Führungslücken sind gebaut: Einstellungen öffnen am Konto, Hinweis auf ältere Mails mit Link, Rückfrage bei leerem Betreff, Hinweis bei „zu alt für Im Blick“.)
+  - Fertig, wenn: nach „Erledigt“ im Lesebereich die nächste Mail der Liste geöffnet wird (einstellbar oder mit Esc zurück) und die Pfeiltasten dort die Mail wechseln.
+- [ ] T62 Screenreader
+  - Warum: Meldungen haben kein `aria-live`, viele Symbolknöpfe nur `title`, die Reiter keine zugehörige Fläche.
+  - Fertig, wenn: Orca Meldungen, Knöpfe und Reiter ansagt.
+- [ ] T63 Content-Security-Policy für die App-Fenster
+  - Warum: Die Fenster haben keine CSP; ein vergessenes Escaping gäbe Mail-Inhalt Zugriff auf alle Befehle. Die Mail selbst ist abgeschottet, es fehlt die zweite Linie.
+  - Fertig, wenn: eine CSP gesetzt ist, alle Fenster damit laufen und das Code-Popup nur die Befehle erreicht, die es braucht.
+- [ ] T65 Gemeinsame Testfälle für die Einteilung
+  - Warum: Mensch oder Nebenbei entscheiden Rust und Kotlin je für sich, mit kleinen Abweichungen; die zugesagten gemeinsamen Beispiele (Android A5) gibt es nicht.
+  - Fertig, wenn: eine Datei mit Fällen von beiden Testsuiten gelesen wird (Android-T73).
+- [ ] T66 Verbindung härten
+  - Warum: Eine tote Leitung fällt erst nach bis zu fünf Minuten auf (Aufwachen, Netzwechsel), einige Befehle haben kein Zeitlimit, eine große Mail kann den Abgleich eines Kontos immer wieder abbrechen.
+  - Fertig, wenn: nach dem Aufwachen sofort geprüft wird, jeder Befehl ein Zeitlimit hat und eine nicht ladbare Mail den Abgleich nicht aufhält.
+- [ ] T67 Keine falsche Mail, keine doppelte Kopie
+  - Warum: Nach einer Neunummerierung des Postfachs (UIDVALIDITY) könnte eine Aktion die falsche Mail treffen; ein wiederholtes APPEND kann Entwurf oder Kopie doppeln.
+  - Fertig, wenn: ein Wechsel der Gültigkeit den Bestand des Kontos neu lädt und Ablegen auf dem Server nicht blind wiederholt wird.
+- [ ] T68 Logdatei und Diagnose
+  - Warum: Das Protokoll liegt nur im Speicher; nach einem Problem ist nichts mehr da.
+  - Fertig, wenn: eine rotierende Logdatei ohne Zugangsdaten und Mailinhalt entsteht und die Einstellungen „Diagnose kopieren“ bieten; `docs/configuration.md` nennt den Ort.
+- [ ] T69 Updates öfter und von Hand prüfen
+  - Warum: Geprüft wird nur beim Start; ein Tray-Programm läuft wochenlang.
+  - Fertig, wenn: täglich geprüft wird und „Info“ einen Knopf „Nach Updates suchen“ hat.
+- [ ] T70 Wartende Sendung beim Beenden
+  - Warum: Wer in der Wartezeit beendet, findet die Mail später stumm unter den Entwürfen.
+  - Fertig, wenn: Beenden die Sendung abwartet oder beim nächsten Start darauf hinweist.
+- [ ] T71 Oberfläche in Module teilen
+  - Warum: `app.html` und `index.html` tragen zusammen rund 5300 Zeilen Skript ohne Module, Typprüfung und Tests; Helfer stehen doppelt.
+  - Fertig, wenn: das Skript in Modulen unter `dist/` liegt (weiter ohne Build-Schritt), gemeinsame Helfer einmal vorhanden sind, `// @ts-check` läuft und ein Rauchtest die Hauptwege mit den Demodaten prüft.
+- [ ] T72 Schichten trennen
+  - Warum: `base` kennt `features`, `features` kennt `app`, der Mail-Kern hält das App-Handle; `app/mod.rs` trägt 79 Befehle. Das widerspricht `DEVELOPMENT.md`.
+  - Fertig, wenn: Abhängigkeiten nur abwärts zeigen und die Befehle nach Thema in eigenen Dateien liegen.
+- [ ] T73 Versionsnummer in `config.json`
+  - Warum: Ohne Version verliert ein älteres Maillet neuere Felder stillschweigend.
+  - Fertig, wenn: die Datei eine Version trägt und eine neuere nicht überschrieben wird (wie `rules.json`).
+- [ ] T74 Signatur und frühere Nachrichten zuklappen
+  - Warum: Das Handy klappt Signatur, Zitate und Newsletter-Fuß zu (Android-A58), der Desktop zeigt alles.
+  - Fertig, wenn: dieselben Fälle wie am Handy zugeklappt sind und ein Klick sie öffnet.
 - [ ] Code-Regel aus geöffneter Mail (Entwurf in `.scratch/entwurf-code-regel-aus-mail.md`), offene Teile nach Ansehen und Speichern:
   - Hinweis „Sieht nach einem Anmeldecode aus“ im Lesebereich
   - Umschalter „alle Konten“, Übergabe an den vollen Regeleditor
@@ -92,3 +140,7 @@
   - Schnellantworten: Textbausteine mit Platzhaltern, per Kürzel wählbar; ein Baustein kann eine Folgeaktion haben („Bin dran“ merkt, „Erledigt“ archiviert).
   - Delegieren: Mail weiterleiten und im selben Schritt „Warte auf: Name“ merken.
   - Antwortschuld: Mails von Menschen mit Frage oder Bitte ohne meine Antwort als Liste „Ich schulde Antworten“ mit Alter.
+- I3 Kleinere Wünsche aus der Vollständigkeitsprüfung (2026-12-19)
+  - Ordner umbenennen und löschen, Papierkorb und Spam leeren (das Handy kann Leeren).
+  - Bilder aus dem Netz je Absender freigeben; Aktionen an der Benachrichtigung (Erledigt, Merken).
+  - Kopfzeilen und Quelltext einer Mail ansehen.

@@ -1,5 +1,13 @@
 package run.bespex.maillet
 
+import run.bespex.maillet.kit.LocalRailColors
+import run.bespex.maillet.kit.LocalWide
+import run.bespex.maillet.kit.MAIN_RAIL
+import run.bespex.maillet.kit.NOTE_WIDTH
+import run.bespex.maillet.kit.RailColors
+import run.bespex.maillet.kit.isWideWindow
+import run.bespex.maillet.kit.sideInsets
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,6 +21,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -24,6 +39,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,10 +53,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.first
 
-/** What is on top of the two main places. */
-private sealed interface Layer {
+/** What is on top of the main places; the model keeps the open ones. A mail being written carries what is written so far. */
+internal sealed interface Layer {
     data class Reader(val item: Item) : Layer
-    data class Compose(val seed: Seed) : Layer
+    data class Compose(val seed: Seed, val writing: Writing = Writing()) : Layer
     data class Folder(val place: Place) : Layer
     data class Setup(val account: Account?) : Layer
 }
@@ -61,10 +77,33 @@ class MainActivity : ComponentActivity() {
                 val style = if (dark) androidx.activity.SystemBarStyle.dark(t) else androidx.activity.SystemBarStyle.light(t, t)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
-            // A mail begun by another app opens straight in writing; closing it goes back to that app.
-            val outside = remember { prefillOf(intent) }
-            MailletTheme(theme) { App(model, outside) { finish() } }
+            MailletTheme(theme) { App(model) { finish() } }
         }
+        // Not again after a turn of the screen: what the intent asked for is open by then.
+        if (savedInstanceState == null) take(intent, first = true)
+    }
+
+    /** A tap on a notification or a mail link while the app is open. */
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        take(intent, first = false)
+    }
+
+    /**
+     * What the intent asks for: the mail of a notification, or a mail begun by another app, which opens straight in writing
+     * (without an account, setting one up). Started for that ([first]), closing the mail goes back to the other app.
+     */
+    private fun take(intent: android.content.Intent?, first: Boolean) {
+        intent ?: return
+        if (intent.action == Notifier.ACTION_OPEN) {
+            val account = intent.getStringExtra("account") ?: return
+            model.open(account, intent.getStringExtra("folder") ?: "INBOX", intent.getLongExtra("uid", -1))
+            return
+        }
+        val prefill = prefillOf(intent) ?: return
+        if (first) model.outside = true
+        val layer = if (model.accounts.value.isNotEmpty()) Layer.Compose(Seed(Mode.NEW, prefill = prefill)) else Layer.Setup(null)
+        model.layers.value = model.layers.value + layer
     }
 
     override fun onStart() {
@@ -109,30 +148,28 @@ internal fun prefillOf(intent: android.content.Intent?): Prefill? {
 }
 
 @Composable
-private fun App(model: MailModel, outside: Prefill? = null, leave: () -> Unit = {}) {
-    var tab by remember { mutableStateOf(Tab.FOCUS) }
-    var layers by remember { mutableStateOf(listOf<Layer>()) }
-    // Opened for another app: writing comes first; without an account, setting one up.
-    var fromOutside by remember { mutableStateOf(outside != null) }
-    // Written for another app and closed: Maillet shows the note with "Undo" and goes back once the mail is out (or kept as a draft).
+private fun App(model: MailModel, leave: () -> Unit = {}) {
+    var tab by rememberSaveable { mutableStateOf(Tab.FOCUS) }
+    val layers by model.layers.collectAsState()
+    // Written for another app and closed: Maillet shows the note with "Undo" and goes back once the mail is out (or kept as a
+    // draft). A mail that did not go out is open in writing again by then: the app stays.
     var closing by remember { mutableStateOf(false) }
     LaunchedEffect(closing) {
         if (!closing) return@LaunchedEffect
         kotlinx.coroutines.flow.combine(model.undo, model.pending) { u, p -> u == null && p == 0 }.first { it }
-        leave()
-    }
-    LaunchedEffect(outside) {
-        if (outside == null) return@LaunchedEffect
-        layers = listOf(if (model.accounts.value.isNotEmpty()) Layer.Compose(Seed(Mode.NEW, prefill = outside)) else Layer.Setup(null))
+        if (model.layers.value.none { it is Layer.Compose }) leave() else closing = false
     }
     // The open page of the settings; kept here so that the back key closes it before it leaves the tab.
-    var settingsPage by remember { mutableStateOf<SettingsPage?>(null) }
+    var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     // The logo in every head opens the search over the area of what is on screen (A30).
     var scope by remember { mutableStateOf<Scope?>(null) }
+    // A notification was tapped: its mail opens over "Im Blick", whatever was on screen.
+    LaunchedEffect(Unit) { model.toFocus.collect { tab = Tab.FOCUS; settingsPage = null; scope = null } }
     val focus by model.focus.collectAsState()
-    fun push(l: Layer) { layers = layers + l }
-    fun pop() { layers = layers.dropLast(1) }
-    val warn = focus.errors.isNotEmpty()
+    val errors by model.accountErrors.collectAsState()
+    fun push(l: Layer) { model.layers.value = model.layers.value + l }
+    fun pop() { model.layers.value = model.layers.value.dropLast(1) }
+    val warn = errors.isNotEmpty()
     val context = androidx.compose.ui.platform.LocalContext.current
     val openSearch = {
         scope = when (val top = layers.lastOrNull()) {
@@ -145,19 +182,20 @@ private fun App(model: MailModel, outside: Prefill? = null, leave: () -> Unit = 
         if (!model.prefs.searchHintShown) { model.prefs.searchHintShown = true; model.problem.value = context.getString(R.string.search_hint_first) }
     }
 
-    Box(Modifier.fillMaxSize().background(mq.page)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            Box(Modifier.weight(1f)) {
-                androidx.compose.runtime.CompositionLocalProvider(LocalOpenSearch provides openSearch) {
-                    when (tab) {
-                        Tab.FOCUS -> FocusScreen(model, onOpen = { push(Layer.Reader(it)) }, onCompose = { push(Layer.Compose(it)) }, onAddAccount = { push(Layer.Setup(null)) })
-                        Tab.KEPT -> KeptScreen(model, onOpen = { push(Layer.Reader(it)) }, onAddAccount = { push(Layer.Setup(null)) })
-                        Tab.BOXES -> BoxesScreen(model, covered = layers.isNotEmpty(), onFolder = { push(Layer.Folder(it)) }, onAddAccount = { push(Layer.Setup(null)) })
-                        Tab.SETTINGS -> SettingsScreen(model, settingsPage, { settingsPage = it }, onEditAccount = { push(Layer.Setup(it)) })
-                    }
-                }
-            }
-            BottomBar(tab, { if (it == Tab.SETTINGS && tab == Tab.SETTINGS) settingsPage = null; tab = it }, alert = warn) { if (model.accounts.value.isNotEmpty()) push(Layer.Compose(Seed(Mode.NEW))) else push(Layer.Setup(null)) }
+    // Wide (A64): from 600 dp, a phone on its side or a tablet. The bar stands at the left then, and the camera cut-out and a system
+    // bar at the side are kept clear for every view.
+    val wide = isWideWindow()
+    val railColors = RailColors(page = mq.page, line = mq.line, ink = mq.ink, muted = mq.muted, accent = mq.accent)
+    androidx.compose.runtime.CompositionLocalProvider(LocalWide provides wide, LocalRailColors provides railColors) {
+    Box(Modifier.fillMaxSize().background(mq.page).sideInsets(wide)) {
+        val selectTab: (Tab) -> Unit = { if (it == Tab.SETTINGS && tab == Tab.SETTINGS) settingsPage = null; tab = it }
+        val newMail = { if (model.accounts.value.isNotEmpty()) push(Layer.Compose(Seed(Mode.NEW))) else push(Layer.Setup(null)) }
+        if (wide) Row(Modifier.fillMaxSize().statusBarsPadding()) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalOpenSearch provides openSearch) { SideRail(tab, selectTab, alert = warn, compose = newMail) }
+            Box(Modifier.weight(1f).fillMaxHeight()) { Views(model, tab, layers, settingsPage, { settingsPage = it }, { tab = it }, openSearch, ::push) }
+        } else Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Box(Modifier.weight(1f)) { Views(model, tab, layers, settingsPage, { settingsPage = it }, { tab = it }, openSearch, ::push) }
+            BottomBar(tab, selectTab, alert = warn, compose = newMail)
         }
         androidx.activity.compose.BackHandler(enabled = layers.isEmpty() && tab != Tab.FOCUS) { if (tab == Tab.SETTINGS && settingsPage != null) settingsPage = null else tab = Tab.FOCUS }
         TidyDialog(model)
@@ -165,15 +203,41 @@ private fun App(model: MailModel, outside: Prefill? = null, leave: () -> Unit = 
         scope?.let { sc -> SearchScreen(model, sc, { push(Layer.Reader(it)) }) { scope = null } }
         androidx.compose.runtime.CompositionLocalProvider(LocalOpenSearch provides openSearch) {
             when (val top = layers.lastOrNull()) {
-                is Layer.Reader -> ReaderScreen(model, top.item, { layers = layers.dropLast(1) + Layer.Compose(it) }, ::pop)
-                is Layer.Compose -> ComposeScreen(model, top.seed) { pop(); if (fromOutside && top.seed.prefill != null) { fromOutside = false; closing = true } }
+                is Layer.Reader -> ReaderScreen(model, top.item, { model.layers.value = (model.layers.value - top) + Layer.Compose(it) }, ::pop)
+                // Keyed: another mail on top starts with fields and focus of its own.
+                is Layer.Compose -> androidx.compose.runtime.key(top.writing.id) {
+                    ComposeScreen(model, top) { model.layers.value = model.layers.value - top; if (model.outside && top.seed.prefill != null) closing = true }
+                }
                 is Layer.Folder -> FolderScreen(model, top.place, { push(Layer.Reader(it)) }, ::pop)
                 is Layer.Setup -> SetupScreen(model, top.account, ::pop)
                 null -> {}
             }
         }
+        val ask by model.askNotify.collectAsState()
+        if (ask && layers.none { it is Layer.Setup }) NotifyAsk(model) { model.askNotify.value = false }
         // Above an open folder too, but never over a mail that is read or written.
         UndoBar(model, visible = layers.lastOrNull().let { it == null || it is Layer.Folder })
+    }
+    }
+}
+
+/** The main view of the open [tab], beside the rail or above the bar. */
+@Composable
+private fun Views(
+    model: MailModel, tab: Tab, layers: List<Layer>, settingsPage: SettingsPage?, onSettingsPage: (SettingsPage?) -> Unit,
+    onTab: (Tab) -> Unit, openSearch: () -> Unit, push: (Layer) -> Unit,
+) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalOpenSearch provides openSearch) {
+        when (tab) {
+            Tab.FOCUS -> FocusScreen(model, onOpen = { push(Layer.Reader(it)) }, onCompose = { push(Layer.Compose(it)) }, onAddAccount = { push(Layer.Setup(null)) }, onOlder = {
+                // The inbox of every account, under "Postfächer": there the older mails load page by page.
+                val inboxes = model.active().map { it to run.bespex.maillet.core.FolderInfo("INBOX", run.bespex.maillet.core.FolderRole.INBOX) }
+                if (inboxes.isNotEmpty()) { onTab(Tab.BOXES); push(Layer.Folder(Place(inboxes))) }
+            })
+            Tab.KEPT -> KeptScreen(model, onOpen = { push(Layer.Reader(it)) }, onAddAccount = { push(Layer.Setup(null)) })
+            Tab.BOXES -> BoxesScreen(model, covered = layers.isNotEmpty(), onFolder = { push(Layer.Folder(it)) }, onAddAccount = { push(Layer.Setup(null)) })
+            Tab.SETTINGS -> SettingsScreen(model, settingsPage, onSettingsPage, onEditAccount = { push(Layer.Setup(it)) })
+        }
     }
 }
 
@@ -184,7 +248,13 @@ private fun UndoBar(model: MailModel, visible: Boolean) {
     val problem by model.problem.collectAsState()
     LaunchedEffect(undo) { val u = undo; if (u != null) { kotlinx.coroutines.delay(u.seconds * 1000L); if (model.undo.value === u) model.undo.value = null } }
     LaunchedEffect(problem) { if (problem != null) { kotlinx.coroutines.delay(6000); model.problem.value = null } }
-    if (visible) Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 96.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
+    // Above the bar, or beside the rail when the window is wide (A64), and no wider than a phone there.
+    val wide = LocalWide.current
+    if (visible) Box(
+        Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = if (wide) 16.dp else 96.dp, start = if (wide) MAIN_RAIL + 16.dp else 16.dp, end = 16.dp),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Box(Modifier.widthIn(max = NOTE_WIDTH)) {
         val u = undo
         val msg = problem
         if (msg != null) Text(msg, color = mq.amber, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().shadow(14.dp, RoundedCornerShape(20.dp), ambientColor = mq.shadow, spotColor = mq.shadow).clip(RoundedCornerShape(20.dp)).background(mq.surface).padding(16.dp))
@@ -209,6 +279,7 @@ private fun UndoBar(model: MailModel, visible: Boolean) {
                 }
                 Box(Modifier.fillMaxWidth(left.value).height(3.dp).background(mq.accent))
             }
+        }
         }
     }
 }

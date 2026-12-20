@@ -44,7 +44,7 @@ def browser() -> str:
 def prepare(site: Path) -> None:
     shutil.copytree(ROOT / "dist", site)
     shutil.copy(HERE / "mock-tauri.js", site)
-    catalog = (ROOT / "catalog" / "catalog.json").read_text()
+    catalog = (ROOT.parent / "catalog" / "catalog.json").read_text()  # the catalog lives next to desktop/
     i18n = (ROOT / "dist" / "i18n" / "en.json").read_text()
     inject = f'<meta charset="utf-8">\n<script>window.__DEMO_CATALOG__ = {catalog}\nwindow.__DEMO_I18N__ = {i18n}</script>\n<script src="mock-tauri.js"></script>'
     for page in ("index.html", "code.html", "app.html"):

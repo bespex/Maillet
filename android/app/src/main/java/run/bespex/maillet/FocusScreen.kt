@@ -1,5 +1,9 @@
 package run.bespex.maillet
 
+import run.bespex.maillet.kit.LocalWide
+
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
@@ -57,11 +61,13 @@ fun inView(items: List<Item>, focusKey: String?): InView {
  * left there is no card: a quiet note, "clear all" as the main button, and the list in the chosen density.
  */
 @Composable
-fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> Unit, onAddAccount: () -> Unit) {
+fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> Unit, onAddAccount: () -> Unit, onOlder: () -> Unit = {}) {
     val state by model.focus.collectAsState()
     val accounts by model.accounts.collectAsState()
     val wish by model.focusKey.collectAsState()
     val decided by model.decided.collectAsState()
+    // What the last reading said, and what the push service cannot reach.
+    val errors by model.accountErrors.collectAsState()
     val oldOpen by model.oldOpen.collectAsState()
     val v = inView(state.items, wish)
     val news = v.news
@@ -81,7 +87,34 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
         val screen = maxHeight
         var headHeight by remember { mutableStateOf(0.dp) }
         val density = androidx.compose.ui.platform.LocalDensity.current
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        val side = LocalWide.current && accounts.isNotEmpty() && !onlyAside && (v.noise.isNotEmpty() || state.old > 0)
+        val asidePart = @androidx.compose.runtime.Composable {
+            if (v.noise.isNotEmpty()) {
+                val clearAll = pluralStringResource(R.plurals.aside_all, v.noise.size, v.noise.size)
+                if (onlyAside) {
+                    AsideNote()
+                    SecondaryButton(clearAll, model::clearAside)
+                    Label(stringResource(R.string.label_aside), v.noise.size) { DensitySwitch(model) }
+                    AsideList(model, v.noise, onOpen, Density.FULL)
+                } else {
+                    // Next to mail from people it stays short: one line each.
+                    Label(stringResource(R.string.label_aside), v.noise.size)
+                    AsideList(model, v.noise, onOpen, Density.COMPACT)
+                    Text(
+                        clearAll, color = mq.accent, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { model.clearAside() }.padding(horizontal = 6.dp, vertical = 14.dp),
+                    )
+                }
+            }
+        }
+        val oldPart = @androidx.compose.runtime.Composable {
+            if (state.old > 0) {
+                Fold(stringResource(R.string.label_old, state.old), oldOpen) { model.setOldOpen(!oldOpen) }
+                if (oldOpen) MailList(model, v.old, onOpen) { rowSwipes(model, it) }
+            }
+        }
+        Row(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Box(Modifier.onSizeChanged { headHeight = with(density) { it.height.toDp() } }) {
             Header(stringResource(R.string.nav_focus), null, below = {
                 // One line: the mails from people in full ink, "Nebenbei" and today's decisions quietly beside them.
@@ -102,7 +135,7 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
                 }
                 return@Column
             }
-            state.errors.forEach { (id, msg) ->
+            errors.forEach { (id, msg) ->
                 val label = accounts.firstOrNull { it.id == id }?.label ?: id
                 Notice("$label: $msg")
             }
@@ -124,28 +157,21 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
                 Label(stringResource(R.string.label_next), news.size - 1) { DensitySwitch(model) }
                 MailList(model, news.drop(1), onOpen) { rowSwipes(model, it) }
             }
-            if (state.more > 0) Text(pluralStringResource(R.plurals.n_more, state.more, state.more), color = mq.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 24.dp, start = 6.dp))
-            if (v.noise.isNotEmpty()) {
-                val clearAll = pluralStringResource(R.plurals.aside_all, v.noise.size, v.noise.size)
-                if (onlyAside) {
-                    AsideNote()
-                    SecondaryButton(clearAll, model::clearAside)
-                    Label(stringResource(R.string.label_aside), v.noise.size) { DensitySwitch(model) }
-                    AsideList(model, v.noise, onOpen, Density.FULL)
-                } else {
-                    // Next to mail from people it stays short: one line each.
-                    Label(stringResource(R.string.label_aside), v.noise.size)
-                    AsideList(model, v.noise, onOpen, Density.COMPACT)
-                    Text(
-                        clearAll, color = mq.accent, fontWeight = FontWeight.Bold, fontSize = 15.sp,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { model.clearAside() }.padding(horizontal = 6.dp, vertical = 14.dp),
-                    )
-                }
-            }
-            if (state.old > 0) {
-                Fold(stringResource(R.string.label_old, state.old), oldOpen) { model.setOldOpen(!oldOpen) }
-                if (oldOpen) MailList(model, v.old, onOpen) { rowSwipes(model, it) }
-            }
+            // The older mails of the inbox are not loaded here: the inbox under "Postfächer" shows them, page by page.
+            if (state.more > 0) Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    append(pluralStringResource(R.plurals.n_more, state.more, state.more))
+                    append(" ")
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = mq.accent, fontWeight = FontWeight.Bold))
+                    append(stringResource(R.string.more_in_inbox))
+                },
+                color = mq.muted, fontSize = 13.sp, lineHeight = 19.sp,
+                modifier = Modifier.padding(top = 14.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onOlder).padding(horizontal = 6.dp, vertical = 12.dp),
+            )
+            if (!side) { asidePart(); oldPart() }
+        }
+        // Wide (A64): "Nebenbei" and the old inbox stand in a column of their own beside the mails from people.
+        if (side) Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 16.dp).padding(bottom = 24.dp)) { asidePart(); oldPart() }
         }
         }
     }

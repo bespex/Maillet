@@ -38,6 +38,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -54,7 +56,7 @@ sealed interface Scope {
 
 /**
  * The search, opened by the logo. "Im Blick" and "Gemerkt" look at the mails already on the screen; a folder and "Überall"
- * ask the servers (subject and sender, not the text of the mails). The chip "Überall" widens the area.
+ * ask the servers (subject, sender and recipients; the text of the mails as a second step, "Auch im Text suchen"). The chip "Überall" widens the area.
  */
 @Composable
 fun SearchScreen(model: MailModel, scope: Scope, onOpen: (Item) -> Unit, close: () -> Unit) {
@@ -62,8 +64,13 @@ fun SearchScreen(model: MailModel, scope: Scope, onOpen: (Item) -> Unit, close: 
     var query by rememberSaveable { mutableStateOf("") }
     var everywhere by rememberSaveable { mutableStateOf(scope == Scope.Everywhere) }
     val state by model.focus.collectAsState()
-    var found by remember { mutableStateOf<List<Item>>(emptyList()) }
+    var found by remember { mutableStateOf(MailModel.Found()) }
     var busy by remember { mutableStateOf(false) }
+    // "Weitere Treffer" asks for more of every folder; "Auch im Text suchen" is a second step, because it can take long.
+    var pages by rememberSaveable { mutableStateOf(1) }
+    var inText by rememberSaveable { mutableStateOf(false) }
+    var failed by remember { mutableStateOf<String?>(null) }
+    val accounts by model.accounts.collectAsState()
     val narrow = !everywhere && scope != Scope.Everywhere
     val local = narrow && (scope == Scope.InView || scope == Scope.Kept)
     val q = query.trim()
@@ -72,13 +79,19 @@ fun SearchScreen(model: MailModel, scope: Scope, onOpen: (Item) -> Unit, close: 
         val kinds = if (scope == Scope.InView) setOf(Kind.NEW, Kind.NOISE, Kind.OLD, Kind.REST) else setOf(Kind.KEPT, Kind.TASK, Kind.WAIT)
         state.items.filter { it.kind in kinds && (it.mail.subject.contains(q, true) || (it.mail.from?.display ?: "").contains(q, true) || (it.mail.from?.address ?: "").contains(q, true)) }
             .sortedByDescending { it.mail.date }
-    } else found
+    } else found.items
 
-    LaunchedEffect(q, everywhere) {
-        if (local || q.isEmpty()) { found = emptyList(); busy = false; return@LaunchedEffect }
+    // Another word or area starts small again, without the text.
+    LaunchedEffect(q, everywhere) { pages = 1; inText = false }
+    LaunchedEffect(q, everywhere, pages, inText) {
+        failed = null
+        if (local || q.isEmpty()) { found = MailModel.Found(); busy = false; return@LaunchedEffect }
         busy = true
         delay(400)
-        found = runCatching { model.search(q, (scope as? Scope.InFolder)?.takeIf { narrow }?.place) }.getOrDefault(emptyList())
+        runCatching { model.search(q, (scope as? Scope.InFolder)?.takeIf { narrow }?.place, pages, inText) }
+            .onSuccess { found = it }
+            // A search that failed is no empty result.
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; found = MailModel.Found(); failed = model.why(it) }
         busy = false
     }
     val focus = remember { FocusRequester() }
@@ -105,8 +118,9 @@ fun SearchScreen(model: MailModel, scope: Scope, onOpen: (Item) -> Unit, close: 
                         }
                     },
                 )
+                val clear = stringResource(R.string.search_clear)
                 if (query.isNotEmpty()) Box(
-                    Modifier.size(48.dp).clip(CircleShape).clickable { query = "" },
+                    Modifier.size(48.dp).clip(CircleShape).clickable { query = "" }.semantics { contentDescription = clear },
                     contentAlignment = Alignment.Center,
                 ) { Ic("x", mq.muted, 20.dp) }
             }
@@ -122,11 +136,25 @@ fun SearchScreen(model: MailModel, scope: Scope, onOpen: (Item) -> Unit, close: 
             Pill(stringResource(R.string.search_all), everywhere || scope == Scope.Everywhere) { everywhere = true }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+            // What went wrong stands above whatever was found: an account that did not answer is no "nothing found".
+            failed?.let { Box(Modifier.padding(top = 12.dp)) { Notice(stringResource(R.string.search_failed, it)) } }
+            found.errors.takeIf { !local && q.isNotEmpty() }?.forEach { (id, msg) ->
+                Box(Modifier.padding(top = 12.dp)) { Notice(stringResource(R.string.search_failed, "${accounts.firstOrNull { it.id == id }?.label ?: id}: $msg")) }
+            }
+            val broken = failed != null || (!local && found.errors.isNotEmpty())
             when {
                 q.isEmpty() -> Text(stringResource(R.string.search_start), color = mq.muted, fontSize = 17.sp, modifier = Modifier.padding(top = 24.dp))
                 busy && hits.isEmpty() -> Text(stringResource(R.string.loading), color = mq.muted, modifier = Modifier.padding(top = 24.dp))
-                hits.isEmpty() -> Text(stringResource(R.string.search_none), color = mq.muted, fontSize = 17.sp, modifier = Modifier.padding(top = 24.dp))
+                hits.isEmpty() -> if (!broken) Text(stringResource(R.string.search_none), color = mq.muted, fontSize = 17.sp, modifier = Modifier.padding(top = 24.dp))
                 else -> MailList(model, hits, { keyboard.clearFocus(); onOpen(it) }, Modifier.padding(top = 8.dp))
+            }
+            // The servers were asked: more of the same, and the text of the mails as a second step.
+            if (!local && q.isNotEmpty() && failed == null && !(busy && hits.isEmpty())) {
+                if (found.more) SecondaryButton(stringResource(if (busy) R.string.loading else R.string.search_more), { if (!busy) pages++ }, Modifier.padding(top = 18.dp))
+                if (!inText) Text(
+                    stringResource(R.string.search_in_text), color = mq.accent, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 15.sp,
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).clickable(enabled = !busy) { inText = true }.padding(horizontal = 6.dp, vertical = 14.dp),
+                )
             }
         }
     }

@@ -1,5 +1,9 @@
 package run.bespex.maillet
 
+import run.bespex.maillet.kit.SHEET_WIDTH
+
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,14 +80,15 @@ fun roleOf(model: MailModel, item: Item): run.bespex.maillet.core.FolderRole? {
 @Composable
 fun ActionBar(
     model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> Unit, onDecided: () -> Unit, onCompose: (Seed) -> Unit,
-    modifier: Modifier = Modifier, filing: MutableState<Boolean> = remember { mutableStateOf(false) },
+    modifier: Modifier = Modifier, filing: MutableState<Boolean> = remember { mutableStateOf(false) }, vertical: Boolean = false,
 ) {
     var sure by remember { mutableStateOf(false) }
     val glide = LocalGlide.current
     val role = roleOf(model, item)
     LaunchedEffect(sure) { if (sure) { delay(3000); sure = false } }
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        if (item.draft) { ActionIcon("edit", stringResource(R.string.act_edit_draft), mq.accent) { onCompose(Seed(Mode.DRAFT, item)) }; return@Row }
+    val actions = @Composable {
+        if (item.draft) ActionIcon("edit", stringResource(R.string.act_edit_draft), mq.accent) { onCompose(Seed(Mode.DRAFT, item)) }
+        else {
         val waiting = item.kind == Kind.WAIT
         // A sent mail that waits for an answer is nudged ("Nachhaken") or no longer expected; every other mail is answered or done.
         if (waiting) ActionIcon("reply", stringResource(R.string.act_chase), mq.accent) { onCompose(Seed(Mode.CHASE, item)) }
@@ -100,7 +105,11 @@ fun ActionBar(
         }
         if (waiting) ActionIcon("check", stringResource(R.string.act_stop_waiting), mq.ok) { model.endWaiting(item); onDecided() }
         else if (role != FolderRole.ARCHIVE) ActionIcon("check", stringResource(R.string.act_done), mq.ok) { glide(1f) { model.decide(item, Act.DONE); onDecided() } }
+        }
     }
+    // Wide (A64), the actions stand in a column at the right edge, under the thumb.
+    if (vertical) Column(modifier.fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) { actions() }
+    else Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) { actions() }
     if (filing.value) FilePicker(model, item.account, onPick = { filing.value = false; glide(1f) { model.decide(item, Act.FILE, it); onDecided() } }, onClose = { filing.value = false })
 }
 
@@ -113,7 +122,7 @@ private fun FilePicker(model: MailModel, account: Account, onPick: (String) -> U
     var folders by remember { mutableStateOf<List<FolderInfo>?>(null) }
     var q by remember { mutableStateOf("") }
     LaunchedEffect(account.id) { folders = runCatching { model.folders(account) }.getOrDefault(emptyList()) }
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = mq.page) {
+    ModalBottomSheet(onDismissRequest = onClose, sheetMaxWidth = SHEET_WIDTH, containerColor = mq.page) {
         Column(Modifier.padding(horizontal = 16.dp).navigationBarsPadding().heightIn(min = 320.dp)) {
             Text(stringResource(R.string.file_title), fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.padding(bottom = 10.dp))
             OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.search_folder)) })

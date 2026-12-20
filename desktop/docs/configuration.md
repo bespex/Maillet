@@ -288,7 +288,7 @@ Maillet doesn't create the following:
 - **No log files** — logging goes to stdout/stderr only; the Log tab keeps the last 500 entries in memory
 - **No code or mail history**: detected codes and mail text are never written to disk
 - **No cache directory** — no `~/.cache/maillet/`
-- **No autostart entry** — no `~/.config/autostart/maillet.desktop`
+- **No autostart entry unless you ask for one**: *Settings → General → Start Maillet at login* writes `~/.config/autostart/maillet.desktop` and removes it again when switched off. The file is the setting; for an AppImage it points at the AppImage file and follows it when you start a moved or newer one.
 - **No lock file or PID file**
 
 

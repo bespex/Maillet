@@ -51,9 +51,13 @@ body { font-family:"Inter","Segoe UI",Roboto,"Noto Sans",sans-serif; background:
 const TIMEOUT_MS = 120000
 const MAX_ENTRIES = 5
 const core = window.__TAURI__.core
+// Texts come from the app's tables (dist/i18n), read again for every new code so a changed language applies at once.
+let T = {}
+const t = (key, vars = {}) => Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, v), T[key] ?? key)
+const refreshT = async () => { try { T = (await core.invoke('get_i18n')).strings } catch { /* stays with the keys */ } }
 const LABELS = {
-  code: { primary:'Copy', destroy:'Copy and destroy', done:'✓ Copied', destroyed:'✓ Copied & deleted', failed:'Copied, but delete failed: ' },
-  link: { primary:'Open link', destroy:'Open and destroy', done:'✓ Opened', destroyed:'✓ Opened & deleted', failed:'Opened, but delete failed: ' },
+  code: { primary:'pop.copy', destroy:'pop.copy_destroy', done:'pop.copied', destroyed:'pop.copied_deleted', failed:'pop.copy_failed' },
+  link: { primary:'pop.open', destroy:'pop.open_destroy', done:'pop.opened', destroyed:'pop.opened_deleted', failed:'pop.open_failed' },
 }
 
 // Newest first. Each entry: { id, data, deadline, busy, done, error }
@@ -63,7 +67,7 @@ let paused = false
 
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
 const isLink = e => e.data.kind === 'link'
-const labels = e => LABELS[isLink(e) ? 'link' : 'code']
+const labels = e => Object.fromEntries(Object.entries(LABELS[isLink(e) ? 'link' : 'code']).map(([k, v]) => [k, t(v)]))
 const byId = id => entries.find(e => e.id === id)
 
 // "claude.ai/magic-link" instead of the full token URL
@@ -71,7 +75,8 @@ function shortLink(url) {
   try { const u = new URL(url); return u.host + (u.pathname === '/' ? '' : u.pathname) } catch { return url }
 }
 
-function add(payload) {
+async function add(payload) {
+  await refreshT()
   const data = typeof payload === 'string' ? JSON.parse(payload) : payload
   // The same code/link again (e.g. a duplicate request) refreshes the existing entry.
   const dup = entries.find(e => e.data.code === data.code && e.data.kind === data.kind)
@@ -96,16 +101,16 @@ function render() {
       <div class="top">
         <img src="icon.png" alt="">
         <span><b>${esc(d.account || 'Maillet')}</b> · ${esc(d.rule || '')}</span>
-        ${i === 0 && total > 1 ? `<span class="count" title="${total} pending">${total}</span>` : ''}
-        <button class="close" title="Dismiss${i === 0 ? ' (Esc)' : ''}" onclick="remove(${e.id})">✕</button>
+        ${i === 0 && total > 1 ? `<span class="count" title="${t('pop.pending', { n: total })}">${total}</span>` : ''}
+        <button class="close" title="${t('pop.dismiss')}${i === 0 ? ' (Esc)' : ''}" aria-label="${t('pop.dismiss')}" onclick="remove(${e.id})">✕</button>
       </div>
-      <div class="code ${isLink(e) ? 'link' : ''}" title="${isLink(e) ? esc(d.code) + '\n\nClick to open' : 'Click to copy'}"
+      <div class="code ${isLink(e) ? 'link' : ''}" title="${isLink(e) ? esc(d.code) + '\n\n' + t('pop.click_open') : t('pop.click_copy')}"
            onclick="primary(${e.id})">${isLink(e) ? '🔗 ' + esc(shortLink(d.code)) : esc(d.code)}</div>
       <div class="meta"><div>${esc(d.from || '')}</div><div class="subject">${esc(d.subject || '')}</div></div>
       <div class="actions ${canDestroy ? '' : 'single'}">
         <button class="btn ${e.done === 'primary' ? 'done' : ''}" ${e.busy ? 'disabled' : ''} onclick="primary(${e.id})">${e.done === 'primary' ? l.done : l.primary}</button>
         ${canDestroy ? `<button class="btn danger ${e.done === 'destroy' ? 'done' : ''}" ${e.busy ? 'disabled' : ''} onclick="destroy(${e.id})">${
-          e.done === 'destroy' ? l.destroyed : e.busy ? 'Deleting…' : l.destroy}</button>` : ''}
+          e.done === 'destroy' ? l.destroyed : e.busy ? t('pop.deleting') : l.destroy}</button>` : ''}
       </div>
       ${e.error ? `<div class="error">${esc(e.error)}</div>` : ''}
       <div class="bar"><div></div></div>

@@ -89,6 +89,10 @@ pub struct MailContent {
     pub attachments: Vec<Attachment>,
     /// Where answers should go (`Reply-To`), if the sender asks for another address.
     pub reply_to: Vec<String>,
+    /// Who the mail went to (`To`), each as `Name <address>` or the bare address.
+    pub to: Vec<String>,
+    /// Who got a copy (`Cc`), in the same form.
+    pub cc: Vec<String>,
     /// Key of the raw mail in the app's attachment cache (set by the app layer).
     pub key: String,
     /// The raw mail, kept so attachments can be opened without fetching it again.

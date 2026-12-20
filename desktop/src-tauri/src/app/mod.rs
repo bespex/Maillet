@@ -1,6 +1,7 @@
 //! Application layer: state, Tauri commands, watcher tasks, tray and windows.
 
 mod attachments;
+mod autostart;
 mod compose;
 mod shared_sync;
 mod shortcut;
@@ -188,13 +189,14 @@ async fn move_folder_mail(state: State<'_, AppState>, account_id: String, from: 
     state.commands.move_found(&account, &[from], &message_id, Some(&to), false).await.map_err(err)
 }
 
-/// Undo of [`file_mail`]: back to the inbox.
+/// Undo of [`file_mail`], and bringing a mail back from the archive, spam, the trash or an own folder:
+/// into the inbox. Returns the inbox folder, for the undo of the latter.
 #[tauri::command]
-async fn unfile_mail(state: State<'_, AppState>, account_id: String, message_id: String, folder: String, kept: Option<bool>) -> Result<(), String> {
+async fn unfile_mail(state: State<'_, AppState>, account_id: String, message_id: String, folder: String, kept: Option<bool>) -> Result<String, String> {
     let account = account_by_id(&state, &account_id).await?;
     state.commands.move_found(&account, &[folder], &message_id, Some(&account.mailbox), kept.unwrap_or(false)).await.map_err(err)?;
     state.check_now.notify_waiters();
-    Ok(())
+    Ok(account.mailbox)
 }
 
 #[tauri::command]
@@ -602,8 +604,12 @@ pub(crate) fn check_now_sync(app: &AppHandle) {
 
 /// Async: building a window in a synchronous command can block the main thread.
 #[tauri::command]
-async fn open_window(app: AppHandle, label: String) {
+async fn open_window(app: AppHandle, label: String, page: Option<String>) {
     windows::show(&app, &label);
+    // The settings window jumps to a page, e.g. `accounts` or `account:<id>` / `account:new` for the account form.
+    if let Some(page) = page {
+        let _ = app.emit_to(label.as_str(), "settings-go", page);
+    }
 }
 
 /// Strings of the current language for the window, plus the available languages.
@@ -734,6 +740,16 @@ async fn unarchive_mails(state: State<'_, AppState>, items: Vec<Archived>) -> Re
     }
     state.check_now.notify_waiters();
     Ok(moved)
+}
+
+#[tauri::command]
+fn get_autostart() -> bool {
+    autostart::enabled()
+}
+
+#[tauri::command]
+async fn set_autostart(enabled: bool) -> Result<(), String> {
+    async_runtime::spawn_blocking(move || autostart::set(enabled)).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -1313,7 +1329,7 @@ pub fn run() {
         .manage(compose::ComposeFiles::default())
         .manage(shared_sync::SharedSync::default())
         .invoke_handler(tauri::generate_handler![
-            list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, set_notify_aside, trash_folder_mail, move_folder_mail, report_blick, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
+            list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, get_autostart, set_autostart, set_notify_aside, trash_folder_mail, move_folder_mail, report_blick, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
             get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, find_provider, list_providers, empty_moments, restart_imap,
             tidy::old_scan, tidy::old_archive, tidy::old_restore, tidy::old_choose, tidy::tidy_old_inbox, compose::send_mail, compose::cancel_send, compose::start_answer, compose::save_draft, compose::read_draft, compose::discard_draft, compose::add_attachments, compose::pick_attachments, compose::forward_attachments, compose::forget_attachments, compose::known_addresses, compose::list_outgoing, compose::set_expected, compose::set_send_wait, shared_sync::set_settings_account, shared_sync::get_shared_status, shared_sync::get_focus, shared_sync::set_focus,
             get_status, get_log, clear_log,
@@ -1335,6 +1351,7 @@ pub fn run() {
             windows::set_pref(&handle, form, side);
             let keys = handle.state::<AppState>().config.blocking_lock().shortcut.clone();
             shortcut::register(&handle, keys);
+            autostart::refresh();
             updates::check_in_background(&handle);
             shared_sync::spawn(handle.clone());
 

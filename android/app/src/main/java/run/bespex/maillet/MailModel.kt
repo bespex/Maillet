@@ -20,6 +20,8 @@ import run.bespex.maillet.core.Outgoing
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.cancelAndJoin
 
 /**
  * Where a mail shows up: in the inbox without a decision ([NEW], or [NOISE] when it looks like bulk mail, shown as "Nebenbei"),
@@ -88,6 +90,9 @@ enum class Act { DONE, KEEP, FILE, TRASH, SEND, RESTORE }
 /** The last decision, which can be taken back for a few seconds. */
 data class Undo(val act: Act, val seconds: Int = 6, val text: String? = null, val run: () -> Unit)
 
+/** How many mails a folder view loads at a time. */
+const val PAGE = 100
+
 class MailModel(app: Application) : AndroidViewModel(app) {
     val store = AccountStore(app)
     val prefs = Prefs(app)
@@ -120,6 +125,35 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     /** Mails (`Item.key`) that are on their way out: a folder read meanwhile does not show them again. */
     private val leaving: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
+    /** Mails written or on their way out that the server does not have yet, kept on the phone. */
+    val unsent = UnsentStore(app)
+    /**
+     * What is open on top of the main places. Kept here so that it outlives a turn of the screen and a change of the scheme; a
+     * mail left unsent by an earlier run opens in writing again.
+     */
+    internal val layers = MutableStateFlow<List<Layer>>(unsent.all().map { Layer.Compose(Seed(Mode.NEW), restored(it)) })
+    /** The mail a notification was tapped for: account id, folder and UID; taken by the screen once. */
+    val openRequest = MutableStateFlow<Triple<String, String, Long>?>(null)
+    /** Tells the screen to show "Im Blick": a notification was tapped. */
+    val toFocus = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** The app was started by another app to write one mail: closing that mail goes back there. */
+    var outside = false
+    /** The first account was just set up: ask once how new mail is to be announced. */
+    val askNotify = MutableStateFlow(false)
+    /** What is wrong with an account, by its id: what the last reading said, else what the push service reports. */
+    val accountErrors = kotlinx.coroutines.flow.combine(focus, IdleStatus.errors) { f, push ->
+        f.errors + push.filterKeys { it !in f.errors }.mapValues { (_, msg) -> app.getString(R.string.push_failed, msg) }
+    }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyMap())
+
+    private fun restored(u: Unsent) = Writing(u.id).apply {
+        account = accounts.value.firstOrNull { it.id == u.account }
+        to = u.to.joinToString(", "); cc = u.cc.joinToString(", "); bcc = u.bcc.joinToString(", "); showCc = u.cc.isNotEmpty() || u.bcc.isNotEmpty()
+        subject = u.subject; tv = androidx.compose.ui.text.input.TextFieldValue(u.text)
+        inReplyTo = u.inReplyTo; references = u.references
+        note = getApplication<Application>().getString(if (u.sending) R.string.unsent_maybe_sent else R.string.unsent_restored)
+        ready = true; seeded = true
+    }
+
     init {
         syncSettings()
         // New mail found in the background: read again once a reading under way is done.
@@ -132,12 +166,33 @@ class MailModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Opens the mail a notification was tapped for, over "Im Blick". Not known yet (the app just started, or the mail is newer
+     * than the last reading): the accounts are read first. No longer there: "Im Blick" alone. A mail being written stays below.
+     */
+    fun open(account: String, folder: String, uid: Long) {
+        viewModelScope.launch {
+            fun find() = focus.value.items.firstOrNull { it.account.id == account && it.mail.folder == folder && it.mail.uid == uid }
+            var item = find()
+            if (item == null) {
+                val before = focus.value.checked
+                refresh()
+                kotlinx.coroutines.withTimeoutOrNull(20_000) { focus.first { it.loaded && !it.loading && it.checked != before } }
+                item = find()
+            }
+            toFocus.tryEmit(Unit)
+            layers.update { open -> open.filter { it is Layer.Compose } + listOfNotNull(item?.let { Layer.Reader(it) }) }
+        }
+    }
+
     @Synchronized
     fun client(a: Account): MailClient = clients.getOrPut(a.id) { MailClient(a.settings) }
 
     fun active() = accounts.value.filter { !it.disabled && it.settings.password.isNotEmpty() }
 
     fun saveAccount(a: Account) {
+        // The first account: the app announces nothing by itself, so the question is put once (A9).
+        if (accounts.value.isEmpty() && prefs.notifyMode == "off" && !prefs.notifyAsked) { prefs.notifyAsked = true; askNotify.value = true }
         store.upsert(a)
         synchronized(this) { clients.remove(a.id)?.close() }
         accounts.value = store.load()
@@ -247,8 +302,8 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                 }
             }.awaitAll()
             val ok = results.mapNotNull { (_, r) -> r.getOrNull() }
-            val errors = results.mapNotNull { (id, r) -> r.exceptionOrNull()?.let { id to (it.message ?: it.javaClass.simpleName) } }.toMap()
-            focus.value = FocusState(loading = false, loaded = true, items = ok.flatMap { it.first }, errors = errors, old = ok.sumOf { it.second }, more = ok.sumOf { it.third }, checked = java.time.Instant.now())
+            val errors = results.mapNotNull { (id, r) -> r.exceptionOrNull()?.let { id to (why(it)) } }.toMap()
+            focus.value = FocusState(loading = false, loaded = true, items = ok.flatMap { it.first }.filter { it.key !in leaving }, errors = errors, old = ok.sumOf { it.second }, more = ok.sumOf { it.third }, checked = java.time.Instant.now())
             if (errors.isEmpty()) Notifier.sync(getApplication(), ok.flatMap { it.first })
             maybeTidy()
         }
@@ -315,7 +370,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                 val dest = when (act) {
                     Act.DONE -> c.archiveFolder(item.account.archiveFolder)
                     Act.FILE -> requireNotNull(target)
-                    Act.TRASH -> c.folderFor(FolderRole.TRASH) ?: error("No trash folder on the server")
+                    Act.TRASH -> c.folderFor(FolderRole.TRASH) ?: throw NoTrashFolder()
                     Act.RESTORE -> "INBOX"
                     else -> error("not a move")
                 }
@@ -338,12 +393,12 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                         viewModelScope.launch(Dispatchers.IO) {
                             runCatching {
                                 c.findByMessageId(dest, id)?.let { uid -> c.move(dest, uid, origin, markSeen = false, flagged = item.mail.flagged) }
-                            }.onFailure { problem.value = it.message }
+                            }.onFailure { problem.value = why(it) }
                             refresh()
                         }
                     }
                 }
-            }.onFailure { leaving -= item.key; problem.value = it.message ?: it.javaClass.simpleName; refresh() }
+            }.onFailure { leaving -= item.key; problem.value = why(it); refresh() }
         }
     }
 
@@ -353,7 +408,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
         setKind(item, if (on) Kind.KEPT else if (Contacts.aside(item.mail)) Kind.NOISE else Kind.NEW, on)
         if (on && item.isWish(focusKey.value)) setFocus(null)
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { client(item.account).setFlagged(item.mail.folder, item.mail.uid, on) }.onFailure { problem.value = it.message; refresh() }
+            runCatching { client(item.account).setFlagged(item.mail.folder, item.mail.uid, on) }.onFailure { problem.value = why(it); refresh() }
         }
         if (on) undo.value = Undo(Act.KEEP, 6, said(Act.KEEP, item.mail, R.string.msg_kept_x, R.string.msg_kept)) { keep(item.copy(kind = Kind.KEPT, mail = item.mail.copy(flagged = true)), false) }
     }
@@ -364,12 +419,12 @@ class MailModel(app: Application) : AndroidViewModel(app) {
         if (!item.mail.flagged) { focus.update { st -> st.copy(items = st.items.filter { it.key != item.key }) }; decideLegacyWait(item); return }
         focus.update { st -> st.copy(items = st.items.filter { it.key != item.key }) }
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { client(item.account).setFlagged(item.mail.folder, item.mail.uid, false) }.onFailure { problem.value = it.message; refresh() }
+            runCatching { client(item.account).setFlagged(item.mail.folder, item.mail.uid, false) }.onFailure { problem.value = why(it); refresh() }
         }
         val who = item.mail.to.firstOrNull()?.display ?: ""
         undo.value = Undo(Act.DONE, 6, getApplication<Application>().getString(R.string.msg_not_expected, who)) {
             viewModelScope.launch(Dispatchers.IO) {
-                runCatching { client(item.account).setFlagged(item.mail.folder, item.mail.uid, true) }.onFailure { problem.value = it.message }
+                runCatching { client(item.account).setFlagged(item.mail.folder, item.mail.uid, true) }.onFailure { problem.value = why(it) }
                 refresh()
             }
         }
@@ -399,7 +454,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
             Kind.KEPT -> {
                 setKind(item, Kind.NEW, false)
                 viewModelScope.launch(Dispatchers.IO) {
-                    runCatching { client(item.account).setFlagged(item.mail.folder, item.mail.uid, false) }.onFailure { problem.value = it.message; refresh() }
+                    runCatching { client(item.account).setFlagged(item.mail.folder, item.mail.uid, false) }.onFailure { problem.value = why(it); refresh() }
                 }
             }
             Kind.TASK -> viewModelScope.launch(Dispatchers.IO) {
@@ -408,7 +463,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                     c.move(item.mail.folder, item.mail.uid, "INBOX", markSeen = false, flagged = false)
                     val uid = item.mail.messageId?.let { c.findByMessageId("INBOX", it) }
                     if (uid != null && item.mailId == null) setFocus("${item.account.id}/INBOX/$uid")
-                }.onFailure { problem.value = it.message ?: it.javaClass.simpleName }
+                }.onFailure { problem.value = why(it) }
                 refresh()
             }
             else -> {}
@@ -480,7 +535,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                     undo.value = Undo(Act.DONE, 120, app.getString(R.string.msg_tidied, n)) {
                         viewModelScope.launch(Dispatchers.IO) {
                             problem.value = app.getString(R.string.msg_tidy_back)
-                            runCatching { c.moveBack(dest, "INBOX", moved) }.onSuccess { problem.value = null }.onFailure { problem.value = it.message }
+                            runCatching { c.moveBack(dest, "INBOX", moved) }.onSuccess { problem.value = null }.onFailure { problem.value = why(it) }
                             refresh()
                         }
                     }
@@ -489,7 +544,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                 failed = e
             }
             tidy.value = null
-            failed?.let { problem.value = it.message ?: it.javaClass.simpleName }
+            failed?.let { problem.value = why(it) }
             refresh()
         }
     }
@@ -519,11 +574,11 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                     mails.forEach { Notifier.cancel(getApplication(), a.id, it.mail.uid) }
                 }.onFailure { failed = it }
             }
-            failed?.let { problem.value = it.message ?: it.javaClass.simpleName }
+            failed?.let { problem.value = why(it) }
             val app = getApplication<Application>()
             if (moved.isNotEmpty()) undo.value = Undo(Act.DONE, 6, app.getString(R.string.msg_aside_done, aside.size)) {
                 viewModelScope.launch(Dispatchers.IO) {
-                    moved.forEach { (a, ids) -> runCatching { val c = client(a); c.moveBack(c.archiveFolder(a.archiveFolder), "INBOX", ids) }.onFailure { problem.value = it.message } }
+                    moved.forEach { (a, ids) -> runCatching { val c = client(a); c.moveBack(c.archiveFolder(a.archiveFolder), "INBOX", ids) }.onFailure { problem.value = why(it) } }
                     refresh()
                 }
             }
@@ -531,17 +586,34 @@ class MailModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Mails whose subject or sender contains [text]: in one folder, or in the folders of every account (not spam, not trash). */
-    suspend fun search(text: String, only: Place?): List<Item> = withContext(Dispatchers.IO) {
-        if (text.isBlank()) return@withContext emptyList()
+    /** What a search on the servers found: the hits, whether there may be more than were asked for, and what went wrong by account id. */
+    data class Found(val items: List<Item> = emptyList(), val more: Boolean = false, val errors: Map<String, String> = emptyMap())
+
+    /**
+     * Mails whose subject, sender or recipients contain [text], with [inText] also their text: in one place, or in the folders of
+     * every account (not spam, not trash). [pages] widens every limit: so many times 15 hits a folder, 25 folders an account, 60 hits.
+     */
+    suspend fun search(text: String, only: Place?, pages: Int = 1, inText: Boolean = false): Found = withContext(Dispatchers.IO) {
+        if (text.isBlank()) return@withContext Found()
+        val errors = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val cut = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun failed(a: Account, e: Throwable) { errors[a.id] = why(e) }
         val targets = if (only != null) only.targets.map { (a, f) -> a to listOf(f) } else active().map { a ->
             a to runCatching {
-                client(a).listFolders().filter { it.selectable && it.role != FolderRole.JUNK && it.role != FolderRole.TRASH }.take(25)
-            }.getOrDefault(listOf(FolderInfo("INBOX", FolderRole.INBOX)))
+                client(a).listFolders().filter { it.selectable && it.role != FolderRole.JUNK && it.role != FolderRole.TRASH }
+                    .let { all -> if (all.size > 25 * pages) cut.set(true); all.take(25 * pages) }
+            }.onFailure { failed(a, it) }.getOrDefault(emptyList())
         }
-        targets.flatMap { (a, folders) ->
-            folders.flatMap { f -> runCatching { client(a).search(f.name, text.trim(), 15) }.getOrDefault(emptyList()).map { itemOf(a, f, it) } }
-        }.sortedByDescending { it.mail.date }.take(60)
+        val each = (if (only != null) 60 else 15) * pages
+        val hits = targets.map { (a, folders) ->
+            async {
+                folders.flatMap { f ->
+                    runCatching { client(a).search(f.name, text.trim(), each, inText) }.onFailure { failed(a, it) }.getOrDefault(emptyList())
+                        .also { if (it.size >= each) cut.set(true) }.map { itemOf(a, f, it) }
+                }
+            }
+        }.awaitAll().flatten().sortedByDescending { it.mail.date }
+        Found(hits.take(60 * pages), cut.get() || hits.size > 60 * pages, errors)
     }
 
     /**
@@ -552,48 +624,88 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     /** Sends and drafts on their way to the server; the app opened for another app closes only when this is zero. */
     val pending = MutableStateFlow(0)
 
-    fun send(account: Account, out: Outgoing, expectAnswer: Boolean, finish: Item?, draft: Pair<String, Long>?, chase: Item? = null) {
+    /**
+     * [origin] is the writing the mail comes from: if it does not go out (the send fails, or "Undo"), writing opens again with
+     * everything in it, and says why. Until the server has the mail, or a draft of it, the text is also kept on the phone ([unsent]).
+     */
+    /** A failure in words the person can act on (see [Errors]). */
+    fun why(e: Throwable): String = Errors.text(getApplication(), e)
+
+    internal fun send(account: Account, out: Outgoing, expectAnswer: Boolean, finish: Item?, draft: Pair<String, Long>?, chase: Item? = null, origin: Layer.Compose? = null) {
         val seconds = prefs.undoSendSeconds
         finish?.let { f -> focus.update { st -> st.copy(items = st.items.filter { it.key != f.key }) } }
         pending.update { it + 1 }
+        val id = origin?.writing?.id ?: java.util.UUID.randomUUID().toString()
+        unsent.save(Unsent.of(id, account, out, sending = true))
+        val kept = java.util.concurrent.atomic.AtomicReference(draft)
+        val sent = java.util.concurrent.atomic.AtomicBoolean(false)
+        val returned = java.util.concurrent.atomic.AtomicBoolean(false)
+        // Back into writing, once. A draft made here holds the mail as it is: only a change needs saving again.
+        fun back(error: String?) {
+            if (origin == null) { error?.let { problem.value = it }; return }
+            if (!returned.compareAndSet(false, true)) return
+            val d = kept.get()
+            val fresh = d != null && d != draft
+            origin.writing.apply { this.draft = d; initial = if (fresh) out else null; note = error }
+            layers.update { it + origin }
+        }
         val job: Job = viewModelScope.launch(Dispatchers.IO) { try {
             val c = client(account)
-            var kept = draft
             if (seconds > 0) {
-                kept = runCatching { c.saveDraft(out) }.getOrNull()?.let { (f, u) -> if (u != null) f to u else null } ?: draft
-                draft?.let { d -> if (kept != d) runCatching { c.delete(d.first, d.second) } }
+                runCatching { c.saveDraft(out) }.getOrNull()?.let { (f, u) -> if (u != null) f to u else null }?.let { saved ->
+                    kept.set(saved)
+                    draft?.let { d -> runCatching { c.delete(d.first, d.second) } }
+                    unsent.remove(id)
+                }
                 delay(seconds * 1000L)
             }
-            runCatching {
-                // "Antwort erwartet": the copy in "Gesendet" gets the star, and shows under "Gemerkt" as "Wartet auf Antwort".
-                c.send(out, flagCopy = expectAnswer)
-            }.onFailure {
-                if (it is MailClient.CopyFailed) problem.value = it.message
-                else { problem.value = it.message ?: it.javaClass.simpleName; refresh(); return@launch }
+            // "Antwort erwartet": the copy in "Gesendet" gets the star, and shows under "Gemerkt" as "Wartet auf Antwort".
+            val failure = runCatching { c.send(out, flagCopy = expectAnswer) }.exceptionOrNull()
+            if (failure != null && failure !is MailClient.CopyFailed) {
+                back(why(failure))
+                refresh()
+                return@launch
             }
-            kept?.let { d -> runCatching { c.delete(d.first, d.second) } }
+            sent.set(true)
+            unsent.remove(id)
+            if (failure != null) problem.value = failure.message
+            kept.get()?.let { d -> runCatching { c.delete(d.first, d.second) } }
             // A nudge: the star moves from the old mail to the new one.
             chase?.let { w -> runCatching { c.setFlagged(w.mail.folder, w.mail.uid, false) } }
             finish?.let { decide(it, Act.DONE) }
             refresh()
         } finally { pending.update { it - 1 } } }
         if (seconds > 0) undo.value = Undo(Act.SEND, seconds) {
-            job.cancel()
-            problem.value = null
-            refresh()
+            // Counted as on its way until it is clear whether the mail still went out: an app opened for another app waits for that.
+            pending.update { it + 1 }
+            viewModelScope.launch {
+                try {
+                    job.cancelAndJoin()
+                    problem.value = null
+                    if (sent.get()) problem.value = getApplication<Application>().getString(R.string.msg_sent_already) else back(null)
+                    refresh()
+                } finally { pending.update { it - 1 } }
+            }
         }
     }
 
-    /** Keeps an unfinished mail in the drafts folder (and replaces the draft it was started from). */
-    fun saveDraft(account: Account, out: Outgoing, old: Pair<String, Long>?) {
+    /**
+     * Keeps an unfinished mail in the drafts folder (and replaces the draft it was started from). Until the server has it, the
+     * text stays on the phone under [id]: if saving fails it opens in writing again at the next start.
+     */
+    fun saveDraft(account: Account, out: Outgoing, old: Pair<String, Long>?, id: String = java.util.UUID.randomUUID().toString()) {
         pending.update { it + 1 }
+        unsent.save(Unsent.of(id, account, out, sending = false))
         viewModelScope.launch(Dispatchers.IO) {
             try {
             runCatching {
                 val c = client(account)
                 c.saveDraft(out)
                 old?.let { c.delete(it.first, it.second) }
-            }.onFailure { android.util.Log.w("Maillet", "saving the draft failed", it); problem.value = it.message ?: it.javaClass.simpleName }
+            }.onSuccess { unsent.remove(id) }.onFailure {
+                android.util.Log.w("Maillet", "saving the draft failed", it)
+                problem.value = getApplication<Application>().getString(R.string.draft_kept_here, why(it))
+            }
             } finally { pending.update { it - 1 } }
         }
     }
@@ -618,7 +730,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
         seenNow.value = seenNow.value + item.key
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { client(item.account).setSeen(item.mail.folder, item.mail.uid, true) }
-                .onFailure { seenNow.value = seenNow.value - item.key; problem.value = it.message ?: it.javaClass.simpleName }
+                .onFailure { seenNow.value = seenNow.value - item.key; problem.value = why(it) }
         }
     }
 
@@ -643,11 +755,24 @@ class MailModel(app: Application) : AndroidViewModel(app) {
         return focus.value.items.firstOrNull { it.key == item.key }?.copy(mail = m, sent = item.sent) ?: item
     }
 
-    /** The newest 100 mails of every folder of [place], newest first, and what went wrong by account id. */
-    suspend fun mailsOf(place: Place): Pair<List<Item>, Map<String, String>> = withContext(Dispatchers.IO) {
-        val results = place.targets.map { (a, f) -> async { a.id to runCatching { client(a).list(f.name, 100).map { itemOf(a, f, it) } } } }.awaitAll()
+    /** The newest [limit] mails of every folder of [place], newest first, and what went wrong by account id. */
+    suspend fun mailsOf(place: Place, limit: Int = PAGE): Pair<List<Item>, Map<String, String>> = withContext(Dispatchers.IO) {
+        val results = place.targets.map { (a, f) -> async { a.id to runCatching { client(a).list(f.name, limit).map { itemOf(a, f, it) } } } }.awaitAll()
         results.flatMap { it.second.getOrDefault(emptyList()) }.filter { it.key !in leaving }.sortedByDescending { it.mail.date } to
-            results.mapNotNull { (id, r) -> r.exceptionOrNull()?.let { id to (it.message ?: it.javaClass.simpleName) } }.toMap()
+            results.mapNotNull { (id, r) -> r.exceptionOrNull()?.let { id to (why(it)) } }.toMap()
+    }
+
+    /**
+     * "Ältere laden": the next [PAGE] mails of every folder of [place] below what is [loaded] of it, newest first. Empty when
+     * there is nothing older; a folder that cannot be read throws.
+     */
+    suspend fun olderOf(place: Place, loaded: List<Item>): List<Item> = withContext(Dispatchers.IO) {
+        place.targets.map { (a, f) ->
+            async {
+                val lowest = loaded.filter { it.account.id == a.id && it.mail.folder == f.name }.minOfOrNull { it.mail.uid } ?: return@async emptyList()
+                client(a).listOlder(f.name, lowest, PAGE).map { itemOf(a, f, it) }
+            }
+        }.awaitAll().flatten().filter { it.key !in leaving }.sortedByDescending { it.mail.date }
     }
 
     fun setDensity(d: Density) { prefs.density = d; density.value = d }
@@ -678,7 +803,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                             boxes.update { it.copy(folders = it.folders + (a.id to list), errors = it.errors - a.id) }
                             countFolders(a, list.filter { it.selectable && it.role != null && it.role != FolderRole.ARCHIVE }.map { it.name })
                         }
-                        .onFailure { e -> boxes.update { it.copy(errors = it.errors + (a.id to (e.message ?: e.javaClass.simpleName))) } }
+                        .onFailure { e -> boxes.update { it.copy(errors = it.errors + (a.id to (why(e)))) } }
                 }
             }.awaitAll()
         }
@@ -689,7 +814,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     suspend fun emptyPlace(place: Place): Pair<Int, String?> = withContext(Dispatchers.IO) {
         var n = 0
         var failed: String? = null
-        place.targets.forEach { (a, f) -> runCatching { n += client(a).empty(f.name) }.onFailure { failed = it.message ?: it.javaClass.simpleName } }
+        place.targets.forEach { (a, f) -> runCatching { n += client(a).empty(f.name) }.onFailure { failed = why(it) } }
         place.targets.forEach { (a, f) -> countFolders(a, listOf(f.name)) }
         n to failed
     }

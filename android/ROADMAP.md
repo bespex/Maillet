@@ -2,7 +2,9 @@
 
 Ziel: Auf dem Handy neue Mails entscheiden, Aufgaben und Nachverfolgung im Blick haben, durch Postfächer springen und antworten oder schreiben, alles über IMAP und SMTP direkt zum Mail-Dienst (Vorgabe `docs/KONZEPT.md`, Zielbild `docs/click-dummy/`).
 
-Stand: 2026-12-15
+Stand: 2026-12-19
+
+Reihenfolge nach der Vollständigkeitsprüfung vom 2026-12-19: E14 abschließen (T77), aus E16 der Diensttyp (T70) und der Postausgang (E12) vor den übrigen Aufgaben von E9 bis E13, E15 dazwischen nach Gelegenheit.
 
 Details der Aufgaben in `TODO.md`, Entscheidungen (A…) in `docs/ENTSCHEIDUNGEN.md`. Die Etappen sind vom Nutzer bestätigt (A9); die Aufgaben je Etappe werden angelegt, wenn die Etappe beginnt.
 
@@ -144,6 +146,62 @@ Voraussetzung: E9 (T37, Postzeiten gelten auf beiden Geräten)
 - [ ] T34 Weitere Sprüche für den leeren Eingang
 
 Prüfung: Ein Tag mit drei Postzeiten: Zwischendurch erscheinen nur Mails von Favoriten, Codes und erwartete Antworten; der leere Eingang zeigt die Zahlen der Woche.
+
+## E14: Lücken aus der Vollständigkeitsprüfung
+
+Status: in Arbeit
+
+Ziel: Was im Alltag fehlte und in keiner Planung stand, ist da; vor allem geht kein geschriebener Text mehr verloren (Prüfung vom 2026-12-19, A63).
+
+Voraussetzung: keine
+
+- [x] T55 Geschriebener Text geht beim Senden nicht verloren
+- [x] T56 Schreiben und Navigation überstehen Drehen und das Verlassen der App
+- [x] T57 Absendername je Konto
+- [x] T58 Ältere Mails nachladen
+- [x] T59 Suche nach Empfänger und im Text, weitere Treffer, Fehler sichtbar
+- [x] T60 Text-Mails: Links antippbar, Text markierbar
+- [x] T61 Anhänge speichern und teilen
+- [x] T62 Tipp auf die Meldung öffnet die Mail
+- [x] T63 Führung zu den Meldungen
+- [ ] T77 Auf einem Gerät ansehen, was nur gebaut ist
+
+Prüfung: Auf Emulator oder Handy: im Flugmodus senden (das Schreiben kommt mit dem Text zurück), beim Schreiben drehen und die App verlassen, eine Meldung antippen, einen Anhang speichern und teilen, im Archiv ältere Mails laden, eine gesendete Mail über den Empfänger finden.
+
+## E15: Feinschliff der Bedienung
+
+Status: offen
+
+Ziel: Meldungen sagen, was los ist; nichts scheitert still; die App ist mit TalkBack bedienbar.
+
+Voraussetzung: keine
+
+- [ ] T64 Verständliche Fehlermeldungen
+- [ ] T65 Meldungen und „Rückgängig“ trennen
+- [ ] T66 Rückfragen und Fristen angleichen
+- [ ] T67 Barrierefreiheit
+- [ ] T68 Texte aufräumen
+- [ ] T69 Stille Fehlschläge sichtbar machen
+
+Prüfung: Jede Meldung einmal ausgelöst, deutsch und englisch; ein Durchgang mit TalkBack.
+
+## E16: Absicherung und Unterbau
+
+Status: offen
+
+Ziel: „Sofort“ läuft dauerhaft, die App zeigt auch ohne Netz etwas, und der Kern der App ist getestet.
+
+Voraussetzung: keine (T70 zusammen mit T11)
+
+- [ ] T70 Diensttyp für „Sofort“ klären
+- [ ] T71 Letzter Stand ohne Netz
+- [ ] T72 Hinweis auf eine neue Version
+- [ ] T73 Gemeinsame Prüfung mit dem Desktop
+- [ ] T74 Fremde Dateien und große Anhänge
+- [ ] T75 `MailModel` teilen und testen
+- [ ] T76 Rennen schließen
+
+Prüfung: „Sofort“ meldet auf einem Handy mit Android 15 oder neuer auch nach einem Tag; im Flugmodus zeigt die App den letzten Stand; die CI fährt Tests der App, Lint und den Vergleich der gemeinsamen Dateien.
 
 ## Später
 

@@ -169,6 +169,50 @@ fun Logo(name: String, description: String, modifier: Modifier = Modifier, back:
     }
 }
 
+/**
+ * The logo for a narrow place (A64): the sign alone, magnifier or angle, in the accent; with [name] the word small below it and
+ * the stroke under "MAIL", as at the top of the rail. 48 dp wide at least, springy, with a description for screen readers.
+ */
+@Composable
+fun LogoMark(description: String, modifier: Modifier = Modifier, back: Boolean = false, name: Boolean = false, onClick: () -> Unit) {
+    val ink = mq.ink
+    val accent = mq.accent
+    val press = remember { MutableInteractionSource() }
+    val tick = rememberTick()
+    val word = remember { PathParser().parsePathString(LOGO_NAME).toPath() }
+    Box(
+        modifier.heightIn(min = LOGO_BOX).width(if (name) 72.dp else LOGO_BOX).springy(press)
+            .clickable(interactionSource = press, indication = null, role = Role.Button) { tick(); onClick() }
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.width(if (name) 64.dp else 28.dp).height(if (name) 44.dp else 28.dp)) {
+            // The sign spans x 11…66 and y 22…80 of the drawing; it is scaled to [sign] and centred at the top.
+            val sign = if (name) 26.dp.toPx() else size.height
+            val s = sign / 58f
+            val ox = size.width / 2 - 38.5f * s
+            val oy = -22f * s
+            val w = 6.5f * s
+            fun p(x: Float, y: Float) = Offset(ox + x * s, oy + y * s)
+            if (back) {
+                val angle = Path().apply { moveTo(p(62f, 22f).x, p(62f, 22f).y); lineTo(p(33f, 51f).x, p(33f, 51f).y); lineTo(p(62f, 80f).x, p(62f, 80f).y) }
+                drawPath(angle, accent, style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            } else {
+                drawCircle(accent, 23f * s, p(34f, 45f), style = Stroke(w))
+                drawLine(accent, p(50.3f, 61.3f), p(66f, 77f), w, StrokeCap.Round)
+            }
+            if (name) {
+                // The word spans x 13…288 and y 24…64 of the drawing (before it is moved right for the sign).
+                val n = size.width / 280f
+                val nx = (size.width - 275f * n) / 2 - 13f * n
+                val ny = size.height - 83f * n
+                withTransform({ translate(nx, ny); scale(n, n, pivot = Offset.Zero) }) { drawPath(word, ink, style = androidx.compose.ui.graphics.drawscope.Fill) }
+                drawLine(accent, Offset(nx + 16.7f * n, ny + 80f * n), Offset(nx + 165.2f * n, ny + 80f * n), 6.5f * n, StrokeCap.Round)
+            }
+        }
+    }
+}
+
 /** The drawing is [LOGO_W] by [LOGO_H] units; the name is moved right by [LOGO_DX] to leave room for the sign. */
 private const val LOGO_W = 372f
 private const val LOGO_H = 112f

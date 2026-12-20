@@ -105,7 +105,9 @@
     known_addresses: () => [{ address: 'mira.hansen@example-corp.com', count: 9 }, { address: 'sam.okafor@example-corp.com', count: 6 }, { address: 'mike@weber-bau.example', count: 2 }, { address: 'info@miet-verein.example', count: 1 }],
     list_outgoing: () => accounts.map(a => ({ account_id: a.id, sent: 'Sent', drafts_folder: 'Drafts', drafts: drafts.filter(d => d.account_id === a.id), waiting: waiting.filter(w => w.account_id === a.id), followups: [waiting[0].message_id] })),
     get_mail: ({ id }) => ({ key: 'demo', text: `${inbox.find(x => x.id === id).preview}\n\nThanks!`, html: null, attachments: [], reply_to: [], remote_images: 0 }),
-    get_folder_mail: () => ({ key: 'demo', text: 'Hi, could you tell me whether this is final?', html: null, attachments: [], reply_to: [], remote_images: 0 }),
+    get_folder_mail: () => ({ key: 'demo', text: 'Hi, could you tell me whether this is final?\n\nThe draft is here: https://docs.example.com/offer/2026-12 (second tab).', html: null, attachments: [], reply_to: [], to: ['Alex Doe <alex.doe@example-corp.com>', 'Mira Hansen <mira.hansen@example-corp.com>'], cc: ['sam.okafor@example-corp.com'], remote_images: 0 }),
+    unfile_mail: () => 'INBOX',
+    get_autostart: () => false,
     start_answer: ({ subject, who, date, text, forward }) => ({ subject: `${forward ? 'Fwd' : 'Re'}: ${subject}`, body: `\n\nOn ${date}, ${who} wrote:\n${text.split('\n').map(l => `> ${l}`).join('\n')}\n` }),
     read_draft: () => ({ to: ['mira.hansen@example-corp.com'], cc: [], subject: 'Re: Offer for the spring campaign – your feedback?', body: 'Hi Mira,\n\nthe offer looks good. On the two open points:\n', in_reply_to: inbox[0].message_id, references: [], richer: false }),
     save_draft: () => '<draft@example>',
@@ -211,6 +213,9 @@
     'folder-sent': () => openInbox('acc-work', 'Sent'),
     // A folder where anyone may delete: hovering a row shows the trash button (forced visible here).
     'folder-archive': async () => { document.getElementById('navBoxes').click(); await new Promise(r => setTimeout(r, 200)); openInbox('acc-work', 'Archive'); await new Promise(r => setTimeout(r, 300)); const r = document.querySelector('.nrow .nacts'); if (r) r.style.display = 'flex' },
+    // A mail opened from the archive: recipients, a link in plain text, "To the inbox" and delete.
+    'folder-mail': async () => { document.getElementById('navBoxes').click(); await new Promise(r => setTimeout(r, 200)); openInbox('acc-work', 'Archive'); await new Promise(r => setTimeout(r, 300)); const r = document.querySelector('.nrow[data-id]'); if (r) r.click() },
+    general: () => go('general'),
     // Nothing kept and nothing waited for: only the title and the empty state in the middle.
     'kept-empty': async () => { document.getElementById('navKept').click(); await new Promise(r => setTimeout(r, 300)); S.data = { ...S.data, kept: [] }; S.tasks = []; S.out = []; render() },
     'old-hidden': () => { S.accounts = S.accounts.map(a => ({ ...a, old_before: Math.floor(now / 86400000) + 1 })); render() },

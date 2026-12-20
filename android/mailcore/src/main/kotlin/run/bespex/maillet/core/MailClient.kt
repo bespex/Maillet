@@ -181,11 +181,40 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
         messages.reversed().map { summarize(f, it) }
     }
 
-    /** Mails of [folder] whose subject or sender contains [text], newest first (at most [limit]). The body is not searched: servers differ too much in speed. */
+    /**
+     * The next [limit] mails of [folder] below the UID [beforeUid], newest first: what "load older" asks for. Found by the place
+     * of that mail in the folder; if it is gone meanwhile, by the UIDs below it.
+     */
     @Synchronized
-    fun search(folder: String, text: String, limit: Int = 30): List<MailSummary> = withFolder(folder, Folder.READ_ONLY) { f ->
-        // Two plain searches instead of one OR: every server understands them.
-        val found = (f.search(jakarta.mail.search.SubjectTerm(text)) + f.search(jakarta.mail.search.FromStringTerm(text))).distinctBy { it.messageNumber }
+    fun listOlder(folder: String, beforeUid: Long, limit: Int = 100): List<MailSummary> = withFolder(folder, Folder.READ_ONLY) { f ->
+        if (beforeUid <= 1) return@withFolder emptyList()
+        val anchor = f.getMessageByUID(beforeUid)
+        val messages = if (anchor != null) {
+            val last = anchor.messageNumber - 1
+            if (last < 1) return@withFolder emptyList()
+            f.getMessages(maxOf(1, last - limit + 1), last)
+        } else f.getMessagesByUID(1, beforeUid - 1).filterNotNull().sortedBy { it.messageNumber }.takeLast(limit).toTypedArray()
+        if (messages.isEmpty()) return@withFolder emptyList()
+        f.fetch(messages, summaryProfile())
+        messages.reversed().map { summarize(f, it) }
+    }
+
+    /**
+     * Mails of [folder] whose subject, sender or recipients (To, Cc) contain [text], newest first (at most [limit]). With
+     * [inText] the text of the mails is searched too, which some servers take long for: asked for on its own.
+     */
+    @Synchronized
+    fun search(folder: String, text: String, limit: Int = 30, inText: Boolean = false): List<MailSummary> = withFolder(folder, Folder.READ_ONLY) { f ->
+        // Plain searches instead of one OR: every server understands them. The subject must answer; a kind of search a server
+        // refuses (GreenMail: FROM) is left out.
+        val more = listOfNotNull(
+            jakarta.mail.search.FromStringTerm(text),
+            jakarta.mail.search.RecipientStringTerm(Message.RecipientType.TO, text),
+            jakarta.mail.search.RecipientStringTerm(Message.RecipientType.CC, text),
+            if (inText) jakarta.mail.search.BodyTerm(text) else null,
+        )
+        val found = (f.search(jakarta.mail.search.SubjectTerm(text)).toList() + more.flatMap { t -> runCatching { f.search(t).toList() }.getOrDefault(emptyList()) })
+            .distinctBy { it.messageNumber }
         val messages = found.sortedBy { it.messageNumber }.takeLast(limit).toTypedArray()
         if (messages.isEmpty()) return@withFolder emptyList()
         f.fetch(messages, summaryProfile())

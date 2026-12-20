@@ -3,7 +3,7 @@
 <!-- Status: [ ] offen, [~] in Arbeit, [x] erledigt. Etappen in Reihenfolge der Umsetzung. -->
 
 Ziel: Maillet nutzt den gemeinsamen Rahmen der be-spex-Tray-Apps (`../../../kit/ROADMAP.md` K9, entschieden mit dem Nutzer am 2026-11-26) und hat eine eigene Suche. Es ändert sich, wo Werkzeuge stehen und wie sie bedient werden, nicht der Inhalt.
-Stand: 2026-12-15
+Stand: 2026-12-19
 
 ## P0: Layout des Rahmens
 Status: erledigt
@@ -42,7 +42,7 @@ Prüfung: Suchen mit jedem Filter liefert die passenden Mails, Esc führt zurüc
 
 ---
 
-Ab hier: Angleichung an Maillet Android (Entscheidung mit dem Nutzer am 2026-12-13, Konzept `../../../kit/docs/bedienkonzept/KONZEPT.md`, Android A30/A31). Gleiche Begriffe, Merken statt Aufgabe und Anpinnen, Postfächer als Kacheln, Schreiben und Senden. Die Kürzel P bleiben (im Projekt eingeführt). Reihenfolge: P4 bis P8, dann P10 bis P12 aus dem Review vom 2026-12-13 (`docs/Review.md`), zuletzt P9; P3 (Suche) läuft unabhängig, nur Gemerkt ist dort als Bereich dazu zu nehmen.
+Ab hier: Angleichung an Maillet Android (Entscheidung mit dem Nutzer am 2026-12-13, Konzept `../../../kit/docs/bedienkonzept/KONZEPT.md`, Android A30/A31). Gleiche Begriffe, Merken statt Aufgabe und Anpinnen, Postfächer als Kacheln, Schreiben und Senden. Die Kürzel P bleiben (im Projekt eingeführt). Reihenfolge: P4 bis P8, dann P10 bis P12 aus dem Review vom 2026-12-13 (`docs/Review.md`), zuletzt P9; nach der Vollständigkeitsprüfung vom 2026-12-19 kommen P18 und aus P20 die CSP (T63) und die Tests bei jedem Push (T64) vor P13, P19 danach, P21 zuletzt; P3 (Suche) läuft unabhängig, nur Gemerkt ist dort als Bereich dazu zu nehmen.
 
 ## P4: Begriffe und Merken
 Status: in Arbeit
@@ -222,6 +222,61 @@ Voraussetzung: P13 (T33), P16 (T47, für wichtige Kontakte)
 - [ ] T50 Wochenblick am leeren Eingang
 
 Prüfung: Ein Tag mit drei Postzeiten: Zwischendurch erscheinen nur Mails wichtiger Kontakte, Codes und erwartete Antworten.
+
+## P18: Lücken aus der Vollständigkeitsprüfung
+Status: in Arbeit
+Ziel: Was im Alltag fehlte und in keiner Planung stand, ist da (Prüfung vom 2026-12-19).
+Voraussetzung: keine
+
+- [x] T52 Mail aus Archiv, Spam, Papierkorb und eigenen Ordnern in den Eingang zurückholen
+- [x] T53 Empfänger (An, Cc) im Lesebereich
+- [x] T54 Links in reinen Text-Mails anklickbar
+- [x] T55 Autostart beim Anmelden
+- [x] T56 `Entf` löscht auch in Archiv, Spam und eigenen Ordnern
+
+Prüfung: In der Vorschau mit Demodaten gesehen, Tests grün; offen ist der Alltag: eine Mail aus dem Papierkorb zurückholen und mit Rückgängig wieder hinlegen, nach dem Anmelden startet Maillet von selbst (deb und AppImage).
+
+## P19: Feinschliff der Bedienung
+Status: offen
+Ziel: Tastatur, Sprache und Meldungen sind durchgehend; kein Weg endet halb.
+Voraussetzung: keine
+
+- [~] T57 Übersicht der Tastenkürzel (Menüs mit der Tastatur und sichtbarer Fokus gebaut)
+- [x] T58 Löschen einheitlich mit Rückgängig
+- [~] T59 Sprachreste und Wörter, Rest
+- [ ] T60 Verständliche Fehlermeldungen
+- [~] T61 Weiter zur nächsten Mail (übrige Führungslücken gebaut)
+- [ ] T62 Screenreader
+- [ ] T74 Signatur und frühere Nachrichten zuklappen
+
+Prüfung: Ein Tag nur mit der Tastatur; jede Meldung einmal ausgelöst, deutsch und englisch.
+
+## P20: Absicherung
+Status: offen
+Ziel: Ein Fehler in der Oberfläche oder auf der Leitung bleibt ohne Folgen, und jede Änderung wird geprüft, bevor sie ausgeliefert wird.
+Voraussetzung: keine
+
+- [ ] T63 Content-Security-Policy für die App-Fenster
+- [x] T64 Tests bei jedem Push
+- [ ] T65 Gemeinsame Testfälle für die Einteilung
+- [ ] T66 Verbindung härten
+- [ ] T67 Keine falsche Mail, keine doppelte Kopie
+- [ ] T68 Logdatei und Diagnose
+- [ ] T69 Updates öfter und von Hand prüfen
+- [ ] T70 Wartende Sendung beim Beenden
+
+Prüfung: Die Tests laufen bei jedem Push samt Mail-Server; nach dem Aufwachen des Rechners erscheint eine neue Mail binnen Sekunden; die Logdatei zeigt den Verlauf eines Verbindungsfehlers.
+
+## P21: Unterbau
+Status: offen
+Ziel: Oberfläche und Kern lassen sich in Teilen ändern und prüfen.
+Voraussetzung: P20 (T64, damit der Umbau geprüft wird)
+
+- [ ] T71 Oberfläche in Module teilen
+- [ ] T72 Schichten trennen
+- [ ] T73 Versionsnummer in `config.json`
+
+Prüfung: Der Rauchtest läuft mit den Demodaten grün; `DEVELOPMENT.md` beschreibt den Aufbau, wie er ist.
 
 ## Später
 

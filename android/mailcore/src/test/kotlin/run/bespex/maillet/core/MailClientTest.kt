@@ -277,6 +277,60 @@ class MailClientTest {
     }
 
     @Test
+    fun searchesRecipientsAndOnRequestTheText() {
+        deliver("anna@x.example", "Invoice March", "The gardener was here")
+        deliver("bob@x.example", "Lunch", "y")
+        // Mail of one's own: the recipient is what one remembers.
+        client.send(Outgoing(to = listOf("carla@there.example"), cc = listOf("dora@there.example"), subject = "Plan", text = "Tomorrow"))
+        // GreenMail only finds a recipient by the whole address; real servers also by a part of it or of the name.
+        assertEquals(listOf("Plan"), client.search("Sent", "carla@there.example").map { it.subject })
+        assertEquals(listOf("Plan"), client.search("Sent", "dora@there.example").map { it.subject })
+        assertTrue(client.search("INBOX", "gardener").isEmpty(), "the text is only searched on request")
+        assertEquals(listOf("Invoice March"), client.search("INBOX", "gardener", inText = true).map { it.subject })
+        // A hit in several fields counts once; the limit keeps the newest.
+        deliver("anna@x.example", "Lunch again", "lunch")
+        assertEquals(listOf("Lunch again", "Lunch"), client.search("INBOX", "lunch", inText = true).map { it.subject })
+        assertEquals(listOf("Lunch again"), client.search("INBOX", "lunch", limit = 1).map { it.subject })
+    }
+
+    @Test
+    fun loadsOlderMailsPageByPage() {
+        (1..7).forEach { deliver("anna@x.example", "Mail $it", "x") }
+        val first = client.list("INBOX", 3)
+        assertEquals(listOf("Mail 7", "Mail 6", "Mail 5"), first.map { it.subject })
+        val second = client.listOlder("INBOX", first.last().uid, 3)
+        assertEquals(listOf("Mail 4", "Mail 3", "Mail 2"), second.map { it.subject })
+        val third = client.listOlder("INBOX", second.last().uid, 3)
+        assertEquals(listOf("Mail 1"), third.map { it.subject })
+        assertTrue(client.listOlder("INBOX", third.last().uid, 3).isEmpty(), "nothing below the oldest mail")
+        // The mail the page hangs on is gone meanwhile (decided elsewhere): the page still comes.
+        val anchor = first.last().uid
+        client.delete("INBOX", anchor)
+        assertEquals(listOf("Mail 4", "Mail 3"), client.listOlder("INBOX", anchor, 2).map { it.subject })
+    }
+
+    @Test
+    fun sendsUnderTheSendersNameEncoded() {
+        val named = MailClient(account.copy(displayName = "Müller, Jörg"))
+        named.use { it.send(Outgoing(to = listOf("you@test.example"), subject = "Name", text = "x")) }
+        val got = server.receivedMessages.first { it.subject == "Name" }
+        val raw = got.getHeader("From").single()
+        assertTrue(raw.all { it.code < 128 }, "the header is plain ASCII: $raw")
+        assertTrue(raw.contains("=?UTF-8?"), "the name is an encoded word: $raw")
+        val from = got.from.single() as InternetAddress
+        assertEquals("Müller, Jörg", from.personal)
+        assertEquals("me@test.example", from.address)
+        // A plain name with a comma is quoted, so that it stays one sender.
+        MailClient(account.copy(displayName = "Miller, Joe")).use { it.send(Outgoing(to = listOf("you@test.example"), subject = "Plain", text = "x")) }
+        val plain = server.receivedMessages.first { it.subject == "Plain" }
+        assertEquals(1, plain.from.size)
+        assertEquals("Miller, Joe", (plain.from.single() as InternetAddress).personal)
+        // Without a name the address stands alone.
+        MailClient(account.copy(displayName = " ")).use { it.send(Outgoing(to = listOf("you@test.example"), subject = "Bare", text = "x")) }
+        assertEquals("me@test.example", server.receivedMessages.first { it.subject == "Bare" }.getHeader("From").single())
+    }
+
+    @Test
     fun doneMailLosesItsStarOnTheWayAndTheUndoGivesItBack() {
         deliver("a@x.example", "Keep me", "x")
         val uid = client.list("INBOX").single().uid

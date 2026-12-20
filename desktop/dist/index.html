@@ -547,6 +547,11 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
       <div class="seg" id="win-side"><button data-v="auto" onclick="saveWindowForm(null, this.dataset.v)" data-t="set.general.side_of_the_tray">Side of the tray icon</button><button data-v="left" onclick="saveWindowForm(null, this.dataset.v)" data-t="set.general.left">Left</button><button data-v="right" onclick="saveWindowForm(null, this.dataset.v)" data-t="set.general.right">Right</button></div></div>
   </div>
   <div class="card">
+    <h3 class="card-title" data-t="set.general.autostart">Autostart</h3>
+    <label class="check"><input type="checkbox" id="autostart" onchange="setAutostart(this.checked)"> <span data-t="set.general.start_at_login">Start Maillet at login</span></label>
+    <div class="hint" data-t="set.general.autostart_note">Maillet then starts with the desktop and waits in the tray.</div>
+  </div>
+  <div class="card">
     <div class="card-head"><h3 class="card-title" data-t="set.general.inbox">Inbox</h3>
       <span class="inline"><input type="number" id="inbox-days" min="1" max="365" style="width:80px"> <span class="hint" style="margin:0" data-t="set.general.days">days</span>
       <button class="btn-primary" onclick="saveInboxDays()" data-t="set.accounts.save">Save</button></span></div>
@@ -1985,6 +1990,13 @@ async function setupListeners() {
   await ev.listen('settings-changed', async () => { await loadShared(); if (!editAccountId) renderAccountList(); else renderSharedCard(accounts.find(x => x.id === editAccountId)) })
   await ev.listen('api-status', (event) => renderApiStatus(event.payload))
   await ev.listen('log-entry', (event) => onLogEntry(event.payload))
+  await ev.listen('settings-go', async (event) => {
+    const page = String(event.payload || '')
+    if (!page.startsWith('account:')) { go(page); return }
+    go('accounts')
+    const id = page.slice('account:'.length)
+    await openAccount(id === 'new' ? null : id)
+  })
 }
 
 // Esc hides the window, but not while an account or rule is being edited.
@@ -2011,6 +2023,7 @@ async function loadPreferences() {
   // Both at once: one after the other, the fields filled in visibly late.
   const [i18n, st] = await Promise.all([invoke('get_i18n'), invoke('get_app_status')])
   document.getElementById('lang-seg').innerHTML = i18n.languages.map(l => `<button class="${l.code === i18n.language ? 'on' : ''}" aria-pressed="${l.code === i18n.language}" onclick="pickLanguage('${l.code}')">${esc(l.name)}</button>`).join('')
+  invoke('get_autostart').then(on => { document.getElementById('autostart').checked = on }).catch(() => {})
   document.getElementById('nt-enabled').checked = st.notifications
   document.getElementById('nt-aside').checked = !!st.notify_aside
   showShortcut(st.shortcut)
@@ -2161,6 +2174,10 @@ async function setLanguage(code) {
 }
 async function setNotifyAside(on) {
   try { await invoke('set_notify_aside', { enabled: on }) } catch (e) { showToast(String(e), 'error') }
+}
+async function setAutostart(on) {
+  try { await invoke('set_autostart', { enabled: on }); showToast(on ? t('set.js.autostart_on') : t('set.js.autostart_off'), 'success') }
+  catch (e) { document.getElementById('autostart').checked = !on; showToast(String(e), 'error') }
 }
 async function setNotifications(on) {
   try { await invoke('set_notifications', { enabled: on }); showToast(on ? t('set.js.nt_on') : t('set.js.nt_off'), 'success') } catch (e) { showToast(String(e), 'error') }

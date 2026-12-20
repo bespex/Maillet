@@ -1,5 +1,8 @@
 package run.bespex.maillet
 
+import run.bespex.maillet.kit.MainRail
+import run.bespex.maillet.kit.RailTab
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -10,8 +13,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -82,16 +90,52 @@ fun BottomBar(tab: Tab, select: (Tab) -> Unit, alert: Boolean, compose: () -> Un
     }
 }
 
+/**
+ * The bottom bar turned on its side for a wide window (A64, the kit's `MainRail`): the logo at the top (the search), a clear line,
+ * then the same row standing up: Im Blick, Gemerkt, the pencil, Postfächer, Einstellungen.
+ */
+@Composable
+fun SideRail(tab: Tab, select: (Tab) -> Unit, alert: Boolean, compose: () -> Unit) {
+    val failed = stringResource(R.string.notice_account_failed)
+    val dot = mq.accent
+    MainRail(
+        mark = { LogoMark(stringResource(R.string.search_open), name = true, onClick = LocalOpenSearch.current) },
+        entries = listOf(
+            { RailEntry(stringResource(R.string.nav_focus), tab == Tab.FOCUS, NavInView) { select(Tab.FOCUS) } },
+            { RailEntry(stringResource(R.string.nav_kept), tab == Tab.KEPT, NavKept) { select(Tab.KEPT) } },
+            { NewMailButton(compose, 52.dp) },
+            { RailEntry(stringResource(R.string.nav_boxes), tab == Tab.BOXES, NavBoxes) { select(Tab.BOXES) } },
+            {
+                // A dot on "Einstellungen" while an account cannot be read.
+                RailEntry(
+                    stringResource(R.string.settings), tab == Tab.SETTINGS, NavSettings,
+                    if (!alert) Modifier else Modifier.semantics { stateDescription = failed }
+                        .drawBehind { drawCircle(dot, 4.dp.toPx(), Offset(size.width / 2 + 15.dp.toPx(), 7.dp.toPx())) },
+                ) { select(Tab.SETTINGS) }
+            },
+        ),
+    )
+}
+
+/** An entry of the rail: the kit's `RailTab` with the drawn symbol of the bar and its springy tap with a tick. */
+@Composable
+private fun RailEntry(text: String, on: Boolean, symbol: Symbol, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val tick = rememberTick()
+    val ink = if (on) mq.ink else mq.muted
+    val mark = if (on) mq.accent else mq.muted
+    RailTab(text, on, { SymbolIcon(symbol, ink, mark = mark, size = 26.dp, stroke = 1.7f) }, modifier, press = { Modifier.springy(it) }) { tick(); onClick() }
+}
+
 /** The round "new mail" button in the middle: the look of Tasqlet's "+", with a drawn pencil. */
 @Composable
-private fun NewMailButton(onClick: () -> Unit) {
+private fun NewMailButton(onClick: () -> Unit, size: androidx.compose.ui.unit.Dp = 60.dp) {
     val accent = mq.accent
     val press = remember { MutableInteractionSource() }
     val tick = rememberTick()
     val label = stringResource(R.string.new_mail)
     val onAccent = mq.onAccent
     Box(
-        Modifier.springy(press).size(60.dp)
+        Modifier.springy(press).size(size)
             .drop(CircleShape, accent, accent.copy(alpha = 0.45f))
             .semantics { contentDescription = label }
             .clickable(interactionSource = press, indication = null, role = Role.Button) { tick(); onClick() },

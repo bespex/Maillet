@@ -125,6 +125,10 @@ Jede tiefere Ebene ist einen Klick entfernt, und `Esc` führt immer eine Ebene z
 
 **Löschen:** Ob „Löschen“ unter den Aktionen steht, gilt für „Im Blick“ und den Eingang – manche Menschen löschen dort grundsätzlich nicht. In Archiv, Spam, Entwürfen und eigenen Ordnern hat jede Zeile und der Lesebereich immer einen Papierkorb; Rückgängig legt die Mail in ihren Ordner zurück. Gesendet und Papierkorb bleiben zum Lesen (wie A48 der Android-App).
 
+**Zurück in den Eingang:** Aus Archiv, Spam, Papierkorb und eigenen Ordnern holt jede Zeile und der Lesebereich eine Mail in den Eingang zurück (Taste `I`; im Spam heißt es „Kein Spam“, im Papierkorb „Wiederherstellen“), mit Rückgängig in den Ordner zurück. So lässt sich ein „Erledigt“ oder „Löschen“ auch nach Ablauf der Rückgängig-Meldung zurücknehmen (wie A47 am Handy).
+
+**Empfänger und Links:** Die geöffnete Mail zeigt unter dem Absender „An“ und „Cc“ mit Namen in einer Zeile; ein Klick zeigt alle mit Adresse. Adressen (`http`, `https`, `mailto`) in reinen Text-Mails sind anklickbar.
+
 **Suche:** Feld oben, Treffer darunter, `Esc` zurück. Sie beginnt in der offenen Ansicht, „Überall“ nimmt alle geladenen Mails dazu. Eingrenzen mit `von:`, `konto:`, `hat:anhang`, `vor:`. Auf dem Server sucht sie noch nicht.
 
 **Postfächer als Überblick:** Schlichte Abschnitte mit Haarlinien; erst beim Überfahren ein Hauch der Akzentfarbe, für alle Bereiche derselbe (eigene Farben je Bereich sähen nach Bedeutung aus). Der Name des Bereichs ist die Überschrift. Der Eingang steht groß oben (ungelesen, insgesamt, älteste Mail, eingetroffene Antworten, die drei neuesten). Entwürfe, Gesendet, Spam, Papierkorb und Archiv zeigen Anzahl, die neuesten Mails und die Zugänge der letzten 7 Tage, Gesendet dazu „wartet auf Antwort“. Der Kopf eines Abschnitts öffnet den Ordner, eine Zeile die Mail (ein Entwurf öffnet sich zum Weiterschreiben). Bei mehreren Konten fasst „Alle“ sie zusammen; die Zeile mit den Konten führt in den Ordner eines einzelnen. Am Handy bleiben es Kacheln ohne diese Zahlen.

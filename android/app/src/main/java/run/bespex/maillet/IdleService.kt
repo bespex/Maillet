@@ -74,8 +74,11 @@ class IdleService : Service() {
             onNew = { mails -> Notifier.report(applicationContext, a, mails) },
             onState = { s ->
                 when (s) {
-                    is IdleWatcher.State.Connected -> Log.i(TAG, "connected: ${a.label}")
-                    is IdleWatcher.State.Failed -> Log.w(TAG, "failed: ${a.label}: ${s.error.javaClass.simpleName}, retry in ${s.retryInMillis / 1000} s")
+                    is IdleWatcher.State.Connected -> { Log.i(TAG, "connected: ${a.label}"); IdleStatus.connected(a.id) }
+                    is IdleWatcher.State.Failed -> {
+                        Log.w(TAG, "failed: ${a.label}: ${s.error.javaClass.simpleName}, retry in ${s.retryInMillis / 1000} s")
+                        IdleStatus.failed(a.id, s.error)
+                    }
                 }
             },
         )
@@ -127,6 +130,7 @@ class IdleService : Service() {
     private fun cancelAlarm() = getSystemService(AlarmManager::class.java).cancel(alarmIntent())
 
     private fun stopWatching() {
+        IdleStatus.clear()
         val old = running.toList()
         running.clear()
         close(old)
@@ -150,5 +154,35 @@ class IdleService : Service() {
         private const val ACTION_CHECK = "run.bespex.maillet.CHECK"
         private const val CHECK_MINUTES = 15L
         private const val CATCH_UP = 30
+    }
+}
+
+/**
+ * What the push service cannot reach, by account id, for the app to show as an account error (service and app share a process).
+ * A refused login counts at once; anything else (no network for a moment) only after [TRIES] failures in a row. A connection
+ * that stands again takes the error away.
+ */
+object IdleStatus {
+    private const val TRIES = 3
+    val errors = kotlinx.coroutines.flow.MutableStateFlow<Map<String, String>>(emptyMap())
+    private val failures = HashMap<String, Int>()
+
+    @Synchronized
+    fun failed(account: String, error: Throwable) {
+        val n = (failures[account] ?: 0) + 1
+        failures[account] = n
+        if (n >= TRIES || error is jakarta.mail.AuthenticationFailedException) errors.value = errors.value + (account to (error.message?.trim()?.ifEmpty { null } ?: error.javaClass.simpleName))
+    }
+
+    @Synchronized
+    fun connected(account: String) {
+        failures.remove(account)
+        errors.value = errors.value - account
+    }
+
+    @Synchronized
+    fun clear() {
+        failures.clear()
+        errors.value = emptyMap()
     }
 }

@@ -1,5 +1,7 @@
 package run.bespex.maillet
 
+import run.bespex.maillet.kit.formWidth
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +53,8 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
     var address by remember { mutableStateOf(s?.address ?: "") }
     var password by remember { mutableStateOf("") }
     var label by remember { mutableStateOf(existing?.label ?: "") }
+    // The name the recipients see beside the address; without one the address stands alone.
+    var name by remember { mutableStateOf(s?.displayName ?: "") }
     var imapHost by remember { mutableStateOf(s?.imap?.host ?: "") }
     var imapPort by remember { mutableStateOf((s?.imap?.port ?: 993).toString()) }
     var smtpHost by remember { mutableStateOf(s?.smtp?.host ?: "") }
@@ -69,7 +73,7 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
         val pw = password.ifEmpty { s?.password ?: "" }
         return AccountSettings(
             imap = ServerSettings(imapHost.trim(), ip, sec(ip, 993)), smtp = ServerSettings(smtpHost.trim(), sp, sec(sp, 465)),
-            user = user.ifBlank { address }.trim(), password = pw, address = address.trim(), allowInvalidCerts = invalid,
+            user = user.ifBlank { address }.trim(), password = pw, address = address.trim(), displayName = name.trim(), allowInvalidCerts = invalid,
         )
     }
 
@@ -99,12 +103,14 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
         ProviderPicker(list.providers, onDone, onPick = { p -> chosen = p; if (p != null) apply(p, address); picking = false })
         return
     }
-    Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
+    SubFrame(stringResource(if (existing == null) R.string.add_account else R.string.edit_account), onDone) {
+    Column(Modifier.formWidth().fillMaxSize().background(mq.page).statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
         Header(stringResource(if (existing == null) R.string.add_account else R.string.edit_account), null, onDone, below = { HeadHint(stringResource(R.string.setup_hint)) })
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Field(address, ::onAddress, stringResource(R.string.f_address), KeyboardType.Email)
             provider?.let { p -> ProviderCard(p) }
             Field(password, { password = it }, stringResource(if (existing == null) R.string.f_password else R.string.f_password_keep), KeyboardType.Password, secret = true)
+            Field(name, { name = it }, stringResource(R.string.f_name))
             Field(label, { label = it }, stringResource(R.string.f_label))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field(imapHost, { imapHost = it }, stringResource(R.string.f_imap), KeyboardType.Uri, Modifier.weight(1f))
@@ -130,7 +136,7 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
                     val r = withContext(Dispatchers.IO) {
                         runCatching { MailClient(settings()).use { it.testConnection(); it.testSmtp() } }
                     }
-                    result = r.fold({ true to "✓ IMAP · SMTP" }, { false to (it.message ?: it.javaClass.simpleName) })
+                    result = r.fold({ true to ctx.getString(R.string.check_ok_both) }, { false to Errors.text(ctx, it) })
                     busy = false
                 }
             })
@@ -159,6 +165,7 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
                 }
             }
         }
+    }
     }
 }
 

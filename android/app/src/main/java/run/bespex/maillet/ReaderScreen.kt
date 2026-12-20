@@ -1,5 +1,9 @@
 package run.bespex.maillet
 
+import run.bespex.maillet.kit.LocalWide
+import run.bespex.maillet.kit.readWidth
+
+import androidx.compose.foundation.layout.fillMaxHeight
 import android.content.Intent
 import android.graphics.Color as AColor
 import android.net.Uri
@@ -71,20 +75,31 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
     var error by remember(item.key) { mutableStateOf<String?>(null) }
     var images by remember(item.key) { mutableStateOf(model.prefs.imagesAlways) }
     LaunchedEffect(item.key) {
-        runCatching { model.body(item) }.onSuccess { body = it; model.markSeen(item) }.onFailure { error = it.message ?: it.javaClass.simpleName }
+        runCatching { model.body(item) }.onSuccess { body = it; model.markSeen(item) }.onFailure { error = Errors.text(ctx, it) }
+    }
+    // The attachment being fetched (its place in the mail), and what went wrong with the last one.
+    var busy by remember(item.key) { mutableStateOf<Int?>(null) }
+    var fileNote by remember(item.key) { mutableStateOf<String?>(null) }
+    var saving by remember(item.key) { mutableStateOf<Attachment?>(null) }
+    // "Speichern": the system asks where (no storage permission needed), then the file is written there.
+    val pickPlace = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->
+        val a = saving
+        val target = result.data?.data
+        saving = null
+        if (a == null || target == null || result.resultCode != android.app.Activity.RESULT_OK) return@rememberLauncherForActivityResult
+        scope.launch {
+            busy = a.partIndex
+            fileNote = saveAttachment(ctx, model, item, a, target)
+            busy = null
+            if (fileNote == null) android.widget.Toast.makeText(ctx, R.string.att_saved, android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
     val m = item.mail
     var kept by remember(item.key) { mutableStateOf(m.flagged) }
     val filing = remember(item.key) { mutableStateOf(false) }
     val keep: (Boolean) -> Unit = { model.keep(item, it); kept = it }
-    Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding()) {
-        // The same head as every sub view: arrow and logo lead back, the menu stands at the right (A36).
-        HeadRow(onBack, Modifier.padding(start = 16.dp, end = 8.dp, bottom = 10.dp)) {
-            Box(Modifier.weight(1f))
-            // What the mail is (NEU, ANTWORT DA …) beside the menu, not on a line of its own.
-            if (item.kind == Kind.NEW || item.kind == Kind.TASK || item.kind == Kind.WAIT) Box(Modifier.heightIn(min = LOGO_BOX).padding(end = 4.dp), contentAlignment = Alignment.Center) { Tag(item) }
-            Box(Modifier.heightIn(min = LOGO_BOX), contentAlignment = Alignment.Center) { MailMenu(model, item, kept, keep, { filing.value = true }, onCompose, onBack) }
-        }
+    val tagged = item.kind == Kind.NEW || item.kind == Kind.TASK || item.kind == Kind.WAIT
+    val headPart = @Composable {
         Column(Modifier.padding(horizontal = 20.dp)) {
             // Stands out by weight and face, not by size: an ordinary subject fits in one or two lines.
             Text(m.subject.ifBlank { stringResource(R.string.no_subject) }, fontFamily = MailFont, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 25.sp)
@@ -96,12 +111,24 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
                 Text(stringResource(R.string.answer_to, it.subject), color = mq.accent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(16.dp)).background(mq.accentSoft).padding(14.dp))
             }
         }
+    }
+    val bodyPart = @Composable { col: androidx.compose.foundation.layout.ColumnScope ->
+        with(col) {
         val b = body
         when {
             error != null -> Column(Modifier.padding(horizontal = 20.dp)) { Notice(error!!) }
             b == null -> Text(stringResource(R.string.loading), color = mq.muted, modifier = Modifier.padding(20.dp))
             else -> {
-                if (b.attachments.isNotEmpty()) Attachments(item.key, b.attachments) { a -> scope.launch { openAttachment(ctx, model, item, a) } }
+                if (b.attachments.isNotEmpty()) {
+                    Attachments(item.key, b.attachments, busy) { a, what ->
+                        if (busy != null) return@Attachments
+                        fileNote = null
+                        // Saving asks for the place first; the file is fetched once it is chosen.
+                        if (what == FileUse.SAVE) { saving = a; runCatching { pickPlace.launch(createIntent(a)) }.onFailure { saving = null; fileNote = ctx.getString(R.string.att_no_app) } }
+                        else scope.launch { busy = a.partIndex; fileNote = useAttachment(ctx, model, item, a, what); busy = null }
+                    }
+                    fileNote?.let { Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp)) { Notice(it) } }
+                }
                 val hasRemote = b.html?.let { REMOTE.containsMatchIn(it) } == true
                 if (hasRemote && !images) {
                     Row(
@@ -114,11 +141,49 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
                     }
                 }
                 Column(Modifier.weight(1f).fillMaxWidth()) {
-                    if (b.html != null) HtmlBody(b.html!!, images) else PlainBody(item.key, b.text?.trim().orEmpty())
+                    if (b.html != null) HtmlBody(b.html!!, images) else PlainBody(item.key, b.text?.trim().orEmpty()) { link ->
+                        // A mail address opens in writing here; everything else goes to the app that knows it (the browser).
+                        val mail = if (link.startsWith("mailto:", true)) prefillOf(Intent(Intent.ACTION_VIEW, Uri.parse(link))) else null
+                        if (mail != null) onCompose(Seed(Mode.NEW, prefill = mail))
+                        else runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            .onFailure { android.widget.Toast.makeText(ctx, R.string.link_no_app, android.widget.Toast.LENGTH_SHORT).show() }
+                    }
                 }
-                ActionBar(model, item, kept, keep, onBack, { onCompose(it) }, Modifier.navigationBarsPadding().padding(bottom = 4.dp), filing = filing)
             }
         }
+        }
+    }
+    // Wide (A64): one rail at the left, as in every sub view: the way back, under a hairline the actions spread over the height,
+    // the menu at the foot; the mail gets the rest of the width.
+    if (LocalWide.current) {
+        Row(Modifier.fillMaxSize().background(mq.page)) {
+            SubRail(null, onBack) {
+                if (body != null) ActionBar(model, item, kept, keep, onBack, { onCompose(it) }, Modifier.weight(1f).padding(vertical = 4.dp), filing = filing, vertical = true)
+                else Box(Modifier.weight(1f))
+                MailMenu(model, item, kept, keep, { filing.value = true }, onCompose, onBack)
+            }
+            // The mail no wider than a line can be read comfortably (rule 12); the rest stays margin on both sides.
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.readWidth().fillMaxSize().statusBarsPadding().padding(top = 8.dp)) {
+                    if (tagged) Box(Modifier.padding(start = 20.dp, bottom = 6.dp)) { Tag(item) }
+                    headPart()
+                    bodyPart(this)
+                }
+            }
+        }
+        return
+    }
+    Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding()) {
+        // The same head as every sub view: arrow and logo lead back, the menu stands at the right (A36).
+        HeadRow(onBack, Modifier.padding(start = 16.dp, end = 8.dp, bottom = 10.dp)) {
+            Box(Modifier.weight(1f))
+            // What the mail is (NEU, ANTWORT DA …) beside the menu, not on a line of its own.
+            if (item.kind == Kind.NEW || item.kind == Kind.TASK || item.kind == Kind.WAIT) Box(Modifier.heightIn(min = LOGO_BOX).padding(end = 4.dp), contentAlignment = Alignment.Center) { Tag(item) }
+            Box(Modifier.heightIn(min = LOGO_BOX), contentAlignment = Alignment.Center) { MailMenu(model, item, kept, keep, { filing.value = true }, onCompose, onBack) }
+        }
+        headPart()
+        bodyPart(this)
+        if (body != null) ActionBar(model, item, kept, keep, onBack, { onCompose(it) }, Modifier.navigationBarsPadding().padding(bottom = 4.dp), filing = filing)
     }
 }
 
@@ -275,7 +340,7 @@ fun IconTap(icon: String, description: String, onClick: () -> Unit) {
  * the first five and then "n weitere"; a long list scrolls in its own space so the text keeps room.
  */
 @Composable
-private fun Attachments(key: String, list: List<Attachment>, onTap: (Attachment) -> Unit) {
+private fun Attachments(key: String, list: List<Attachment>, busy: Int?, onUse: (Attachment, FileUse) -> Unit) {
     var open by remember(key) { mutableStateOf(false) }
     var all by remember(key) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
@@ -301,13 +366,27 @@ private fun Attachments(key: String, list: List<Attachment>, onTap: (Attachment)
             Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                 shown.forEachIndexed { i, a ->
                     if (i > 0) Box(Modifier.padding(start = 66.dp, end = 20.dp).fillMaxWidth().height(1.dp).background(mq.line))
+                    // A tap opens the file; the menu at the end of the row also saves or shares it. While it is fetched, a small wheel turns.
                     Row(
-                        Modifier.fillMaxWidth().clickable { onTap(a) }.heightIn(min = 50.dp).padding(horizontal = 20.dp, vertical = 6.dp),
+                        Modifier.fillMaxWidth().clickable { onUse(a, FileUse.OPEN) }.heightIn(min = 50.dp).padding(start = 20.dp, end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         TypeBadge(a)
                         Text(a.fileName, fontSize = 14.5.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text(sizeText(a.size), color = mq.muted, fontSize = 12.5.sp)
+                        if (busy == a.partIndex) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = mq.accent, strokeWidth = 2.dp)
+                        else Text(sizeText(a.size), color = mq.muted, fontSize = 12.5.sp)
+                        var menu by remember(key, a.partIndex) { mutableStateOf(false) }
+                        Box {
+                            ActionIcon("more", stringResource(R.string.att_more, a.fileName), mq.muted) { menu = true }
+                            DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(18.dp), containerColor = mq.surface) {
+                                listOf(Triple("eye", R.string.att_open, FileUse.OPEN), Triple("save", R.string.att_save, FileUse.SAVE), Triple("share", R.string.att_share, FileUse.SHARE)).forEach { (icon, text, use) ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(text), fontSize = 16.sp) }, onClick = { menu = false; onUse(a, use) }, leadingIcon = { Ic(icon, mq.ink, 22.dp) },
+                                        modifier = Modifier.heightIn(min = 52.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 if (shown.size < list.size) Text(
@@ -334,39 +413,91 @@ private fun TypeBadge(a: Attachment) {
 
 internal fun sizeText(n: Int) = if (n < 1024) "$n B" else if (n < 1024 * 1024) "${n / 1024} kB" else "%.1f MB".format(n / 1048576.0)
 
-/** Hands an attachment to the app that opens it; the file lives in the cache and is cleared with it. */
-private suspend fun openAttachment(ctx: android.content.Context, model: MailModel, item: Item, a: Attachment) {
-    val bytes = runCatching { model.attachment(item, a.partIndex) }.getOrNull() ?: return
-    val file = withContext(Dispatchers.IO) {
-        File(ctx.cacheDir, "attachments").apply { mkdirs() }.resolve(a.fileName.replace(Regex("[^\\w.\\- ]"), "_")).also { it.writeBytes(bytes) }
-    }
-    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", file)
-    // No app for this kind of file: nothing happens (a notice about it comes with the next etappe).
-    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, a.contentType).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+/** What is done with an attachment. */
+private enum class FileUse { OPEN, SAVE, SHARE }
+
+/**
+ * A name for the file that is safe as one file name: no path, no leading dots (a name like ".." or "../x" stays inside the folder),
+ * never empty.
+ */
+internal fun safeFileName(name: String): String =
+    name.substringAfterLast('/').substringAfterLast('\\').replace(Regex("[^\\w.\\- ]"), "_").trim().trimStart('.').trim().take(120).ifEmpty { "attachment" }
+
+private fun createIntent(a: Attachment) = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+    .setType(a.contentType.takeIf { it.contains('/') } ?: "application/octet-stream").putExtra(Intent.EXTRA_TITLE, safeFileName(a.fileName))
+
+/**
+ * Fetches an attachment and hands it to the app that opens it, or to the one chosen for sharing; the file lives in the cache and
+ * is cleared with it. Returns what to tell the user when that did not work, else null.
+ */
+private suspend fun useAttachment(ctx: android.content.Context, model: MailModel, item: Item, a: Attachment, what: FileUse): String? {
+    val uri = runCatching {
+        val bytes = model.attachment(item, a.partIndex)
+        val file = withContext(Dispatchers.IO) { File(ctx.cacheDir, "attachments").apply { mkdirs() }.resolve(safeFileName(a.fileName)).also { it.writeBytes(bytes) } }
+        FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", file)
+    }.getOrElse { return ctx.getString(R.string.att_failed, a.fileName, Errors.text(ctx, it)) }
+    val type = a.contentType.takeIf { it.contains('/') } ?: "application/octet-stream"
+    val intent = if (what == FileUse.SHARE)
+        Intent.createChooser(Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = android.content.ClipData.newRawUri(a.fileName, uri) }, null)
+    else Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    return runCatching { ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.fold({ null }, { ctx.getString(R.string.att_no_app) })
 }
 
-/** A plain text with its signature and the quoted earlier mails folded away (A58); a tap opens them. */
+/** Fetches an attachment and writes it to the place the user chose. Returns what to tell the user when that did not work, else null. */
+private suspend fun saveAttachment(ctx: android.content.Context, model: MailModel, item: Item, a: Attachment, target: Uri): String? = runCatching {
+    val bytes = model.attachment(item, a.partIndex)
+    withContext(Dispatchers.IO) { (ctx.contentResolver.openOutputStream(target) ?: error("Cannot write to the chosen place")).use { it.write(bytes) } }
+}.fold({ null }, { ctx.getString(R.string.att_failed, a.fileName, Errors.text(ctx, it)) })
+
+/**
+ * A plain text with its signature and the quoted earlier mails folded away (A58); a tap opens them. Links and mail addresses
+ * can be tapped ([onLink] gets `http(s)://…` or `mailto:…`), the text can be marked and copied.
+ */
 @Composable
-private fun PlainBody(key: String, text: String) {
+private fun PlainBody(key: String, text: String, onLink: (String) -> Unit) {
     val parts = remember(key, text) { run.bespex.maillet.core.Folding.text(text) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        Text(parts.main, fontFamily = MailFont, fontSize = 17.sp, lineHeight = 25.sp)
-        parts.signature?.let { FoldedPart(key, stringResource(R.string.fold_signature), it) }
-        parts.quote?.let { FoldedPart(key, stringResource(R.string.fold_quote), it) }
+    androidx.compose.foundation.text.selection.SelectionContainer {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+            Text(linked(parts.main, onLink), fontFamily = MailFont, fontSize = 17.sp, lineHeight = 25.sp)
+            parts.signature?.let { FoldedPart(key, stringResource(R.string.fold_signature), it, onLink) }
+            parts.quote?.let { FoldedPart(key, stringResource(R.string.fold_quote), it, onLink) }
+        }
+    }
+}
+
+/** Web links (`http://`, `https://`), `mailto:` links and bare mail addresses in a text. */
+private val LINK = Regex("(?i)\\bhttps?://[^\\s<>\"]+|\\bmailto:[^\\s<>\"]+|[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+")
+
+/** [text] with its links made tappable, in the accent and underlined; what closes a sentence or a bracket is not part of a link. */
+@Composable
+private fun linked(text: String, onLink: (String) -> Unit): androidx.compose.ui.text.AnnotatedString {
+    val style = androidx.compose.ui.text.TextLinkStyles(androidx.compose.ui.text.SpanStyle(color = mq.accent, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
+    return remember(text, style) {
+        androidx.compose.ui.text.buildAnnotatedString {
+            append(text)
+            for (m in LINK.findAll(text)) {
+                val raw = m.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '\'', '>')
+                if (raw.length < 4) continue
+                val target = if (raw.contains("://") || raw.startsWith("mailto:", true)) raw else "mailto:$raw"
+                addLink(androidx.compose.ui.text.LinkAnnotation.Clickable(target, style) { onLink(target) }, m.range.first, m.range.first + raw.length)
+            }
+        }
     }
 }
 
 @Composable
-private fun FoldedPart(key: String, label: String, text: String) {
+private fun FoldedPart(key: String, label: String, text: String, onLink: (String) -> Unit) {
     var open by remember(key, label) { mutableStateOf(false) }
-    Row(
-        Modifier.padding(top = 14.dp).clip(RoundedCornerShape(12.dp)).clickable { open = !open }.heightIn(min = 40.dp).padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(label, color = mq.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Ic("chev", mq.muted, 16.dp, Modifier.rotate(if (open) 180f else 0f))
+    androidx.compose.foundation.text.selection.DisableSelection {
+        Row(
+            Modifier.padding(top = 14.dp).clip(RoundedCornerShape(12.dp)).clickable { open = !open }.heightIn(min = 40.dp).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(label, color = mq.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Ic("chev", mq.muted, 16.dp, Modifier.rotate(if (open) 180f else 0f))
+        }
     }
-    if (open) Text(text, fontFamily = MailFont, fontSize = 15.sp, lineHeight = 22.sp, color = mq.muted, modifier = Modifier.padding(top = 4.dp))
+    if (open) Text(linked(text, onLink), fontFamily = MailFont, fontSize = 15.sp, lineHeight = 22.sp, color = mq.muted, modifier = Modifier.padding(top = 4.dp))
 }
 
 @Composable

@@ -55,6 +55,21 @@ fn addresses(v: Option<&mail_parser::Address>) -> Vec<String> {
     v.map(|a| a.iter().filter_map(|x| x.address().or(x.name())).map(str::to_string).collect()).unwrap_or_default()
 }
 
+/// Recipients for the reader: `Name <address>`, or the bare address without a name.
+fn people(v: Option<&mail_parser::Address>) -> Vec<String> {
+    v.map(|a| {
+        a.iter()
+            .filter_map(|x| match (x.name().map(str::trim).filter(|n| !n.is_empty()), x.address()) {
+                (Some(n), Some(addr)) if !n.eq_ignore_ascii_case(addr) => Some(format!("{n} <{addr}>")),
+                (_, Some(addr)) => Some(addr.to_string()),
+                (Some(n), None) => Some(n.to_string()),
+                (None, None) => None,
+            })
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
 /// A draft to write on.
 #[derive(Debug, serde::Serialize)]
 pub struct Draft {
@@ -220,6 +235,8 @@ pub fn parse_content(raw: &[u8]) -> MailContent {
         html: safe.map(|s| s.html),
         attachments,
         reply_to: parsed.as_ref().map(|m| addresses(m.reply_to())).unwrap_or_default(),
+        to: parsed.as_ref().map(|m| people(m.to())).unwrap_or_default(),
+        cc: parsed.as_ref().map(|m| people(m.cc())).unwrap_or_default(),
         key: String::new(),
         raw: raw.to_vec(),
     }
@@ -323,6 +340,14 @@ Content-Type: multipart/mixed; boundary=\"x\"\r\n\r\n";
         let text = b"--outer\r\nContent-Type: multipart/alternative; boundary=\"inner\"\r\n\r\n--inner\r\n\
 Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nGr=C3=BC=C3=9Fe aus Ham";
         assert_eq!(summarize(&ORIGIN, header, text).preview, "Grüße aus Ham");
+    }
+
+    #[test]
+    fn test_content_names_recipients() {
+        let raw = b"From: a@x.example\r\nTo: =?UTF-8?Q?J=C3=B6rg?= <j@x.example>, plain@x.example\r\nCc: \"Team, Support\" <team@x.example>\r\n\r\nHi";
+        let c = parse_content(raw);
+        assert_eq!(c.to, vec!["J\u{f6}rg <j@x.example>".to_string(), "plain@x.example".to_string()]);
+        assert_eq!(c.cc, vec!["Team, Support <team@x.example>".to_string()]);
     }
 
     #[test]

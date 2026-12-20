@@ -51,6 +51,8 @@ cargo test                    # unit tests
 cargo clippy --all-targets
 ```
 
+All server tests in one go (starts and removes the containers itself, a fresh server per group): `desktop/tests/run-server-tests.sh`. The workflow `.github/workflows/desktop.yml` runs it, `cargo test` and `cargo clippy -D warnings` on every push and pull request; `tools/check-shared.sh` checks that the files shared with Android are still the same.
+
 **Integration test against a local IMAP server** (Dovecot in Docker, no real mailbox involved):
 
 ```bash

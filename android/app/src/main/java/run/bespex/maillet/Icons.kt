@@ -40,6 +40,8 @@ private val PATHS: Map<String, List<String>> = mapOf(
     "inbox" to listOf("M3 13h5l1.5 3h5L16 13h5", "M5 5h14l2 8v6H3v-6z"),
     "box" to listOf("M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z", "M4 8v12h16V8M10 12h4"),
     "file" to listOf("M6 2h8l5 5v15H6z", "M14 2v5h5"),
+    "save" to listOf("M12 3v12", "M7 10l5 5 5-5", "M5 21h14"),
+    "share" to listOf("M12 15V3", "M7 8l5-5 5 5", "M5 12v8h14v-8"),
     "clip" to listOf("M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"),
     "image" to listOf("M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M7 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0", "M21 17l-5-5-8 8"),
     "user" to listOf("M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0", "M4 21a8 8 0 0 1 16 0"),

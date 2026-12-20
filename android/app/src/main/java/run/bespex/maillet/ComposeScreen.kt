@@ -1,5 +1,12 @@
 package run.bespex.maillet
 
+import run.bespex.maillet.kit.LocalWide
+import run.bespex.maillet.kit.SHEET_WIDTH
+import run.bespex.maillet.kit.readWidth
+
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import kotlinx.coroutines.launch
 import android.text.Html
 import androidx.activity.compose.BackHandler
@@ -78,6 +85,37 @@ data class Prefill(
     val files: List<android.net.Uri> = emptyList(),
 )
 
+/**
+ * What is being written. Held by the layer it is shown in, which the model keeps: so the mail outlives a turn of the screen and
+ * a change of the scheme, and comes back as it was when it could not be sent. The files stay in memory only.
+ */
+class Writing(val id: String = java.util.UUID.randomUUID().toString()) {
+    var account by mutableStateOf<Account?>(null)
+    var to by mutableStateOf("")
+    var cc by mutableStateOf("")
+    var bcc by mutableStateOf("")
+    var subject by mutableStateOf("")
+    var tv by mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(""))
+    /** The others of a mail answered, offered as "+N" behind the recipient (T38); empty once they are in. */
+    var others by mutableStateOf(listOf<run.bespex.maillet.core.Person>())
+    /** Files sent along, added through the paper clip (A51). */
+    var files by mutableStateOf(listOf<run.bespex.maillet.core.Enclosure>())
+    var inReplyTo by mutableStateOf<String?>(null)
+    var references by mutableStateOf(emptyList<String>())
+    var expect by mutableStateOf(false)
+    var finishAfter by mutableStateOf(true)
+    var showCc by mutableStateOf(false)
+    var ready by mutableStateOf(false)
+    /** The start (quote, draft, what another app handed over) is in: it is not fetched again. */
+    var seeded = false
+    /** The draft on the server this mail replaces once it is sent or kept again. */
+    var draft: Pair<String, Long>? = null
+    /** The mail as it started or as the server holds it as a draft; null when it is new here. Leaving saves only a change. */
+    var initial: Outgoing? = null
+    /** Said above the mail: why it is back (the send failed) or where it comes from (left unsent by an earlier run). */
+    var note by mutableStateOf<String?>(null)
+}
+
 /** The sender's name as owner, for "Lenas Mail ist erledigt": the first name when the address shows it is a person, else the whole name. */
 internal fun ownerName(ctx: android.content.Context, p: run.bespex.maillet.core.Person?): String? {
     val name = p?.name?.trim()?.takeIf { it.isNotEmpty() && !it.contains('@') } ?: return null
@@ -104,18 +142,19 @@ private fun prefixed(prefix: String, subject: String) = if (subject.trim().start
 
 /** Writing: a new mail, an answer, a forward or a draft. Answering can finish the mail in one go. */
 @Composable
-fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
+internal fun ComposeScreen(model: MailModel, layer: Layer.Compose, onClose: () -> Unit) {
+    val seed = layer.seed
+    val w = layer.writing
     val ctx = LocalContext.current
     val accounts by model.accounts.collectAsState()
     val item = seed.item
-    var account by remember { mutableStateOf(item?.account ?: accounts.firstOrNull { !it.disabled } ?: accounts.firstOrNull()) }
-    var to by remember { mutableStateOf("") }
-    var cc by remember { mutableStateOf("") }
-    var bcc by remember { mutableStateOf("") }
-    // The others of a mail answered, offered as "+N" behind the recipient (T38); empty once they are in.
-    var others by remember { mutableStateOf(listOf<run.bespex.maillet.core.Person>()) }
-    // Files sent along, added through "Mehr" (A51).
-    var files by remember { mutableStateOf(listOf<run.bespex.maillet.core.Enclosure>()) }
+    // The account chosen, else the one of the mail answered, else the first that is in use.
+    val account = w.account ?: item?.account ?: accounts.firstOrNull { !it.disabled } ?: accounts.firstOrNull()
+    var to by w::to
+    var cc by w::cc
+    var bcc by w::bcc
+    var others by w::others
+    var files by w::files
     var showFiles by remember { mutableStateOf(false) }
     val attachLabel = stringResource(R.string.attach_title)
     val sendLabel = stringResource(R.string.send)
@@ -151,20 +190,28 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
             contactScope.launch { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Contacts.ensure(ctx) }; model.refresh() }
         }
     }
-    var subject by remember { mutableStateOf("") }
-    var tv by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
+    var subject by w::subject
+    var tv by w::tv
     val text = tv.text
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     val toFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    var inReplyTo by remember { mutableStateOf<String?>(null) }
-    var references by remember { mutableStateOf(emptyList<String>()) }
-    var expect by remember { mutableStateOf(false) }
-    var ready by remember { mutableStateOf(seed.mode == Mode.NEW) }
-    var showCc by remember { mutableStateOf(false) }
+    var inReplyTo by w::inReplyTo
+    var references by w::references
+    var expect by w::expect
+    var ready by w::ready
+    var showCc by w::showCc
     var menu by remember { mutableStateOf(false) }
-    val oldDraft = if (seed.mode == Mode.DRAFT && item != null) item.mail.folder to item.mail.uid else null
 
-    LaunchedEffect(seed) {
+    fun outgoing() = Outgoing(addresses(to), addresses(cc), subject, text, inReplyTo, references, files, addresses(bcc))
+
+    LaunchedEffect(layer) {
+        // Back after a turn of the screen, or back from a send that failed: everything is there already.
+        if (w.seeded) {
+            ready = true
+            runCatching { if (to.isBlank()) toFocus.requestFocus() else focus.requestFocus() }
+            return@LaunchedEffect
+        }
+        if (seed.mode == Mode.DRAFT && item != null) w.draft = item.mail.folder to item.mail.uid
         // A mail begun elsewhere (T43): a mailto: link or something shared.
         seed.prefill?.let { p ->
             to = p.to.joinToString(", "); cc = p.cc.joinToString(", "); bcc = p.bcc.joinToString(", "); showCc = p.cc.isNotEmpty() || p.bcc.isNotEmpty()
@@ -177,23 +224,26 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
                 files = fit
                 if (fit.size < read.size) android.widget.Toast.makeText(ctx, ctx.getString(R.string.attach_too_big, MAX_ATTACHMENTS / 1048576), android.widget.Toast.LENGTH_LONG).show()
             }
+            w.seeded = true
             ready = true
             runCatching { if (to.isBlank()) toFocus.requestFocus() else focus.requestFocus() }
             return@LaunchedEffect
         }
         // A new mail starts in the "To" field, with the keyboard up.
-        if (item == null) { runCatching { toFocus.requestFocus() }; return@LaunchedEffect }
+        if (item == null) { w.seeded = true; ready = true; runCatching { toFocus.requestFocus() }; return@LaunchedEffect }
         runCatching {
             when (seed.mode) {
                 Mode.REPLY -> {
                     val body = plain(model.body(item))
                     val m = item.mail
-                    // Answers go where the sender asks (Reply-To), the rest of the people of the mail can be added.
-                    val answer = m.replyTo.ifEmpty { listOfNotNull(m.from) }
-                    to = answer.joinToString(", ") { it.address }
                     val own = setOf(item.account.settings.address.lowercase())
+                    // Answers go where the sender asks (Reply-To), the rest of the people of the mail can be added. An answer to
+                    // a mail of one's own (in "Gesendet") goes to the people it was written to, not to oneself.
+                    val mine = item.sent || m.from?.address?.lowercase() in own
+                    val answer = if (mine && m.to.isNotEmpty()) m.to else m.replyTo.ifEmpty { listOfNotNull(m.from) }
+                    to = answer.joinToString(", ") { it.address }
                     val taken = answer.map { it.address.lowercase() }.toSet()
-                    val rest = (m.to + m.cc).filter { it.address.isNotBlank() && it.address.lowercase() !in own && it.address.lowercase() !in taken }
+                    val rest = (if (mine) m.cc else m.to + m.cc).filter { it.address.isNotBlank() && it.address.lowercase() !in own && it.address.lowercase() !in taken }
                         .distinctBy { it.address.lowercase() }
                     if (seed.all && rest.isNotEmpty()) { cc = rest.joinToString(", ") { it.address }; showCc = true } else others = rest
                     subject = prefixed("Re:", m.subject)
@@ -231,32 +281,44 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
                 }
                 Mode.NEW -> {}
             }
-        }.onFailure { model.problem.value = it.message }
+        }.onFailure { w.note = model.why(it) }
+        // What the mail starts with: leaving it untouched keeps no draft.
+        w.initial = outgoing()
+        w.seeded = true
         ready = true
         runCatching { if (seed.mode == Mode.REPLY || seed.mode == Mode.CHASE || (seed.mode == Mode.FORWARD && to.isNotBlank())) focus.requestFocus() else toFocus.requestFocus() }
     }
 
-    fun outgoing() = Outgoing(addresses(to), addresses(cc), subject, text, inReplyTo, references, files, addresses(bcc))
-    fun isEmpty() = files.isEmpty() && to.isBlank() && cc.isBlank() && bcc.isBlank() && subject.isBlank() && (text.isBlank() || (seed.mode != Mode.NEW && seed.mode != Mode.DRAFT && text.trimStart().startsWith("\n")))
+    fun isEmpty() = files.isEmpty() && to.isBlank() && cc.isBlank() && bcc.isBlank() && subject.isBlank() && text.isBlank()
+    fun changed() = outgoing() != w.initial
     val canSend = ready && account != null && (addresses(to) + addresses(cc) + addresses(bcc)).isNotEmpty()
 
+    // Leaving the app with a mail under way: the text is put down on the phone, in case the app is ended meanwhile.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+        val a = account
+        if (a != null && ready && !isEmpty() && changed()) model.unsent.save(Unsent.of(w.id, a, outgoing(), sending = false))
+    }
+
+    // An untouched answer, forward or draft leaves nothing behind; an emptied draft goes; everything else is kept as a draft.
     fun leave() {
         val a = account
-        if (a != null && ready && !isEmpty()) model.saveDraft(a, outgoing(), oldDraft)
-        if (a != null && ready && isEmpty() && oldDraft != null) model.discardDraft(a, oldDraft)
+        model.unsent.remove(w.id)
+        if (a != null && ready && !isEmpty() && changed()) model.saveDraft(a, outgoing(), w.draft, w.id)
+        if (a != null && ready && isEmpty()) w.draft?.let { model.discardDraft(a, it) }
         onClose()
     }
     BackHandler { leave() }
 
     fun send(finish: Boolean) {
         val a = account ?: return
-        model.send(a, outgoing(), expect, if (finish) item else null, oldDraft, chase = if (seed.mode == Mode.CHASE) item else null)
+        w.note = null
+        model.send(a, outgoing(), expect, if (finish) item else null, w.draft, chase = if (seed.mode == Mode.CHASE) item else null, origin = layer)
         onClose()
     }
 
     // Text before extras (T17): the head holds "Senden", An and Betreff are one line each, the text gets the rest, and one
     // row of choices sits over the keyboard.
-    var finishAfter by remember { mutableStateOf(true) }
+    var finishAfter by w::finishAfter
     val answering = item != null && seed.mode == Mode.REPLY && item.kind != Kind.WAIT
     // With the keyboard up the text gets the room: the bar below goes, "Senden" moves into the head.
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -290,40 +352,73 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
         caret.bringIntoView(androidx.compose.ui.geometry.Rect(r.left, r.top - 8f, r.right, r.bottom + 32f))
     }
     val title = stringResource(when (seed.mode) { Mode.REPLY -> R.string.reply; Mode.FORWARD -> R.string.forward; Mode.DRAFT -> R.string.draft; Mode.CHASE -> R.string.act_chase; Mode.NEW -> R.string.new_mail })
-    Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    val wide = LocalWide.current
+    // Wide (A64), An and Betreff fold into one line while the text is written with the keyboard up; a tap opens them again.
+    var headWanted by remember { mutableStateOf(false) }
+    LaunchedEffect(imeOpen) { if (!imeOpen) headWanted = false }
+    val folded = wide && imeOpen && inText && !headWanted
+    val thenDone = ownerName(ctx, item?.mail?.from)?.let { stringResource(R.string.then_done_named, it) } ?: stringResource(R.string.then_done)
+    val clipButton = @Composable {
+    Row(
+        Modifier.clip(RoundedCornerShape(24.dp)).clickable { if (files.isEmpty()) pickFiles.launch(arrayOf("*/*")) else showFiles = true }
+            .semantics { contentDescription = attachLabel }.padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Ic("clip", if (files.isEmpty()) mq.ink else mq.accent, 24.dp)
+        if (files.isNotEmpty()) Text("${files.size}", color = mq.accent, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.padding(start = 3.dp))
+    }
+    }
+    val sendIcon = @Composable {
+    Box(
+        Modifier.clip(RoundedCornerShape(24.dp)).clickable(enabled = canSend) { send(answering && finishAfter) }
+            .semantics { contentDescription = sendLabel }.padding(12.dp),
+    ) { Ic("send", if (canSend) mq.accent else mq.muted, 24.dp) }
+    }
+    val moreButton = @Composable {
+    // "Mehr": what is done to the mail as a whole; for now only throwing it away, more comes later.
+    var more by remember { mutableStateOf(false) }
+    Box {
+        IconTap("more", stringResource(R.string.act_more)) { more = true }
+        DropdownMenu(more, { more = false }, shape = RoundedCornerShape(18.dp), containerColor = mq.surface) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.act_delete), fontSize = 16.sp) }, leadingIcon = { Ic("trash", mq.ink, 22.dp) },
+                onClick = { more = false; model.unsent.remove(w.id); account?.let { a -> w.draft?.let { model.discardDraft(a, it) } }; onClose() },
+                modifier = Modifier.heightIn(min = 52.dp),
+            )
+        }
+    }
+    }
+    Row(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().imePadding()) {
+    // Wide: the way back, the title, the paper clip and "Mehr" in a rail at the left (A64).
+    if (wide) SubRail(if (imeOpen) null else title, { leave() }) {
+        clipButton()
+        Box(Modifier.weight(1f))
+        moreButton()
+    }
+    // Wide, the text is no wider than a line can be read comfortably (rule 12), centred in the room between the rails.
+    val textWidth = if (wide) Modifier.readWidth() else Modifier
+    Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (!wide) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconTap("back", stringResource(R.string.back)) { leave() }
             Text(title, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f).padding(start = 6.dp))
-            // The paper clip (A51): without files it opens the file picker at once, with files the sheet to see, remove and add.
-            Row(
-                Modifier.clip(RoundedCornerShape(24.dp)).clickable { if (files.isEmpty()) pickFiles.launch(arrayOf("*/*")) else showFiles = true }
-                    .semantics { contentDescription = attachLabel }.padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Ic("clip", if (files.isEmpty()) mq.ink else mq.accent, 24.dp)
-                if (files.isNotEmpty()) Text("${files.size}", color = mq.accent, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.padding(start = 3.dp))
-            }
-            if (imeOpen) Box(
-                Modifier.clip(RoundedCornerShape(24.dp)).clickable(enabled = canSend) { send(answering && finishAfter) }
-                    .semantics { contentDescription = sendLabel }.padding(12.dp),
-            ) { Ic("send", if (canSend) mq.accent else mq.muted, 24.dp) }
-            // "Mehr": what is done to the mail as a whole; for now only throwing it away, more comes later.
-            var more by remember { mutableStateOf(false) }
-            Box {
-                IconTap("more", stringResource(R.string.act_more)) { more = true }
-                DropdownMenu(more, { more = false }, shape = RoundedCornerShape(18.dp), containerColor = mq.surface) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.act_delete), fontSize = 16.sp) }, leadingIcon = { Ic("trash", mq.ink, 22.dp) },
-                        onClick = { more = false; account?.let { a -> oldDraft?.let { model.discardDraft(a, it) } }; onClose() },
-                        modifier = Modifier.heightIn(min = 52.dp),
-                    )
-                }
-            }
+            clipButton()
+            if (imeOpen) sendIcon()
+            moreButton()
+        }
+        // The folded head stays put above the text, so the options are at hand however far the text is scrolled.
+        if (folded) Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            FoldedHead(
+                stringResource(R.string.f_to), addresses(to).take(2).joinToString(", ") { shortName(it, names) }, subject,
+                expect, { expect = it }, if (answering) thenDone else null, finishAfter, { finishAfter = it },
+            ) { headWanted = true }
         }
         // Head and text scroll as one: a long text pushes the head away, the cursor stays in view.
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).then(textWidth).fillMaxWidth()) {
         val room = maxHeight
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = if (wide) 20.dp else 16.dp)) {
+            if (!folded) {
+            // Why the mail is here again: it did not go out, or it was left unsent by an earlier run.
+            w.note?.let { Notice(it) }
             // The account sends: a line of its own, only when there is a choice.
             if (accounts.count { !it.disabled } > 1) Box {
                 Row(Modifier.fillMaxWidth().height(HEAD_LINE).clickable { menu = true }, verticalAlignment = Alignment.CenterVertically) {
@@ -332,7 +427,7 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
                     Ic("chev", mq.muted, 20.dp)
                 }
                 DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(18.dp), containerColor = mq.surface) {
-                    accounts.filter { !it.disabled }.forEach { a -> DropdownMenuItem({ Text("${a.label} · ${a.settings.address}") }, { account = a; menu = false }) }
+                    accounts.filter { !it.disabled }.forEach { a -> DropdownMenuItem({ Text("${a.label} · ${a.settings.address}") }, { w.account = a; menu = false }) }
                 }
             }
             if (accounts.count { !it.disabled } > 1) Box(Modifier.fillMaxWidth().height(1.dp).background(mq.line))
@@ -372,6 +467,7 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
             if (showCc && writingIn == "bcc" && contacts.isNotEmpty()) Suggestions(bcc) { bcc = it }
             // The subject may take two lines; it stays one line of text (no line breaks).
             Line(stringResource(R.string.f_subject), subject, { subject = it.replace('\n', ' ') }, KeyboardType.Text, Modifier.onFocusChanged { if (it.isFocused) elsewhere++ }, lines = 2)
+            }
             androidx.compose.foundation.text.BasicTextField(
                 tv, { tv = it },
                 Modifier.fillMaxWidth().heightIn(min = room * 0.6f).padding(top = 14.dp, bottom = 16.dp).focusRequester(focus)
@@ -387,12 +483,11 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
         }
         if (showFiles) Enclosures(files, { gone -> files = files.filter { it !== gone }; if (files.isEmpty()) showFiles = false }, { pickFiles.launch(arrayOf("*/*")) }) { showFiles = false }
         // The toolbar below: the options as check boxes on the left, "Senden" at the right; gone while the keyboard is up.
-        if (!imeOpen) Box(Modifier.fillMaxWidth().height(1.dp).background(mq.line))
-        if (!imeOpen) Row(
+        if (!wide && !imeOpen) Box(Modifier.fillMaxWidth().height(1.dp).background(mq.line))
+        if (!wide && !imeOpen) Row(
             Modifier.fillMaxWidth().background(mq.surface).navigationBarsPadding().padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // The two options touch two mails (T44): one's own waits for an answer, the one answered is done. One above the other.
             Column(Modifier.weight(1f)) {
                 Option(stringResource(R.string.expect_answer), expect) { expect = it }
                 if (answering) Option(ownerName(ctx, item?.mail?.from)?.let { stringResource(R.string.then_done_named, it) } ?: stringResource(R.string.then_done), finishAfter) { finishAfter = it }
@@ -404,19 +499,80 @@ fun ComposeScreen(model: MailModel, seed: Seed, onClose: () -> Unit) {
             )
         }
     }
+    // Wide: the options and "Senden" in a column at the right, under the thumb; with the keyboard up only the round "Senden" (A64).
+    if (wide) {
+        Box(Modifier.width(1.dp).fillMaxHeight().background(mq.line))
+        if (imeOpen) Column(Modifier.width(72.dp).fillMaxHeight().navigationBarsPadding().padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (canSend) mq.accent else mq.surface3)
+                    .clickable(enabled = canSend) { send(answering && finishAfter) }.semantics { contentDescription = sendLabel },
+                contentAlignment = Alignment.Center,
+            ) { Ic("send", if (canSend) mq.onAccent else mq.muted, 24.dp) }
+        }
+        else Column(Modifier.width(212.dp).fillMaxHeight().background(mq.surface).navigationBarsPadding().padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)) {
+            Option(stringResource(R.string.expect_answer), expect, lines = 2) { expect = it }
+            if (answering) Option(thenDone, finishAfter, lines = 2) { finishAfter = it }
+            Box(Modifier.weight(1f))
+            Text(
+                stringResource(R.string.send), color = if (canSend) mq.onAccent else mq.muted, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 16.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(start = 8.dp).clip(RoundedCornerShape(24.dp)).background(if (canSend) mq.accent else mq.surface3)
+                    .clickable(enabled = canSend) { send(answering && finishAfter) }.padding(vertical = 14.dp),
+            )
+        }
+    }
+    }
 }
 
 /** An option of the mail as a check box with its name; the whole is the target. */
 @Composable
-private fun Option(label: String, value: Boolean, set: (Boolean) -> Unit) {
+private fun Option(label: String, value: Boolean, lines: Int = 1, set: (Boolean) -> Unit) {
     Row(
         Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp))
             .toggleable(value, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = set).padding(end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.material3.Checkbox(value, null, Modifier.padding(horizontal = 10.dp), colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = mq.accent, checkmarkColor = mq.onAccent, uncheckedColor = mq.muted))
-        Text(label, fontSize = 15.sp, color = mq.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(label, fontSize = 15.sp, lineHeight = 19.sp, color = mq.ink, maxLines = lines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
+}
+
+/**
+ * The head folded into one line (A64), while the text is written in a wide window with the keyboard up: to whom and the subject,
+ * and the two options as small switches, so they stay at hand. A tap on the names opens the head again.
+ */
+@Composable
+private fun FoldedHead(
+    toLabel: String, who: String, subject: String, expect: Boolean, setExpect: (Boolean) -> Unit,
+    thenDone: String?, finish: Boolean, setFinish: (Boolean) -> Unit, open: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            androidx.compose.ui.text.buildAnnotatedString {
+                withStyle(androidx.compose.ui.text.SpanStyle(color = mq.muted)) { append("$toLabel ") }
+                withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) { append(who) }
+                if (subject.isNotBlank()) withStyle(androidx.compose.ui.text.SpanStyle(color = mq.muted, fontFamily = MailFont)) { append(" · $subject") }
+            },
+            fontSize = 14.sp, color = mq.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(onClick = open).padding(vertical = 10.dp),
+        )
+        Pill(stringResource(R.string.expect_answer), expect, setExpect)
+        if (thenDone != null) Pill(thenDone, finish, setFinish)
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(mq.line))
+}
+
+/** A small switch with its name: outlined when off, in the accent when on. */
+@Composable
+private fun Pill(label: String, on: Boolean, set: (Boolean) -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Text(
+        if (on) "✓ $label" else label, fontSize = 12.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = if (on) mq.accent else mq.muted,
+        modifier = Modifier.padding(start = 6.dp).widthIn(max = 200.dp).clip(shape).background(if (on) mq.accentSoft else androidx.compose.ui.graphics.Color.Transparent)
+            .border(1.5.dp, if (on) mq.accent else mq.line, shape)
+            .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = set).padding(horizontal = 10.dp, vertical = 5.dp),
+    )
 }
 
 /**
@@ -453,10 +609,13 @@ private const val MAX_ATTACHMENTS = 20 * 1048576
 
 /** A picked file with its name and type, or null when it cannot be read. */
 private fun readFile(ctx: android.content.Context, uri: android.net.Uri): run.bespex.maillet.core.Enclosure? = runCatching {
+    // Only what a content provider hands out: another app may send a file:// address that points into this app's own private files.
+    if (uri.scheme != android.content.ContentResolver.SCHEME_CONTENT) return null
     val cr = ctx.contentResolver
     val name = cr.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
         ?: uri.lastPathSegment ?: "file"
-    val data = cr.openInputStream(uri)?.use { it.readBytes() } ?: return null
+    // One byte more than the limit is enough to know it does not fit; a huge file is never read whole.
+    val data = cr.openInputStream(uri)?.use { it.readNBytes(MAX_ATTACHMENTS + 1) } ?: return null
     run.bespex.maillet.core.Enclosure(name, cr.getType(uri) ?: "application/octet-stream", data)
 }.getOrNull()
 
@@ -464,7 +623,7 @@ private fun readFile(ctx: android.content.Context, uri: android.net.Uri): run.be
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun Enclosures(files: List<run.bespex.maillet.core.Enclosure>, remove: (run.bespex.maillet.core.Enclosure) -> Unit, add: () -> Unit, onClose: () -> Unit) {
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onClose, containerColor = mq.page) {
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onClose, sheetMaxWidth = SHEET_WIDTH, containerColor = mq.page) {
         Column(Modifier.padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
                 Text(stringResource(R.string.attach_title), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.weight(1f))
@@ -551,7 +710,7 @@ private fun Recipients(label: String, list: List<String>, names: Map<String, Str
         if (done.isNotEmpty()) set((list + done).distinctBy { it.lowercase() })
         input = rest
     }
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = { if (input.contains('@')) take("$input,"); onClose() }, containerColor = mq.page) {
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = { if (input.contains('@')) take("$input,"); onClose() }, sheetMaxWidth = SHEET_WIDTH, containerColor = mq.page) {
         Column(Modifier.padding(horizontal = 16.dp).navigationBarsPadding().imePadding().padding(bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
                 Text(label, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.weight(1f))

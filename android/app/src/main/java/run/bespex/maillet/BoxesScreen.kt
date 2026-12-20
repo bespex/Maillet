@@ -1,5 +1,8 @@
 package run.bespex.maillet
 
+import run.bespex.maillet.kit.SideBySide
+
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.selected
@@ -124,6 +127,7 @@ fun BoxesScreen(model: MailModel, covered: Boolean, onFolder: (Place) -> Unit, o
             }
             val ids = shown.map { it.id }.toSet()
             val mails = state.items.filter { it.account.id in ids }
+            val standard = @androidx.compose.runtime.Composable {
             place(FolderRole.INBOX, shown)?.let { InboxCard(it, boxes, mails) { onFolder(it) } }
             // Every other folder of the role list is a plain row; spam and trash too, without tiles (A40).
             val rows = listOf(FolderRole.DRAFTS, FolderRole.SENT, FolderRole.JUNK, FolderRole.TRASH, FolderRole.ARCHIVE).mapNotNull { place(it, shown) }
@@ -141,6 +145,8 @@ fun BoxesScreen(model: MailModel, covered: Boolean, onFolder: (Place) -> Unit, o
                     Hairline(FOLDER_TEXT, 0.dp)
                 }
             }
+            }
+            val ownPart = @androidx.compose.runtime.Composable {
             if (one != null) OwnFolders(model, one, boxes.folders[one.id].orEmpty().filter { it.role == null }, boxes, onFolder)
             else {
                 Label(stringResource(R.string.label_my_folders), top = 22.dp)
@@ -152,6 +158,9 @@ fun BoxesScreen(model: MailModel, covered: Boolean, onFolder: (Place) -> Unit, o
                     }
                 }
             }
+            }
+            // Wide (A64): the folders every account has on the left, the own folders beside them.
+            SideBySide(left = standard, right = ownPart)
         }
     }
 }
@@ -280,7 +289,7 @@ private fun OwnFolders(model: MailModel, account: Account, own: List<FolderInfo>
                     val n = name.trim()
                     asking = false
                     if (n.isNotEmpty()) scope.launch {
-                        runCatching { model.createFolder(account, own, path, n) }.onSuccess { model.loadBoxes() }.onFailure { model.problem.value = it.message }
+                        runCatching { model.createFolder(account, own, path, n) }.onSuccess { model.loadBoxes() }.onFailure { model.problem.value = model.why(it) }
                     }
                 }) { Text(stringResource(R.string.create)) }
             },
@@ -313,8 +322,13 @@ fun FolderScreen(model: MailModel, place: Place, onOpen: (Item) -> Unit, onBack:
     val boxes by model.boxes.collectAsState()
     val state by model.focus.collectAsState()
     // Read again after a refresh: an undo brings a mail back.
+    // How many mails of every folder are asked for: grows with "Ältere laden", so that a refresh keeps what was loaded.
+    var limit by remember(place) { mutableStateOf(PAGE) }
+    var loadingOlder by remember(place) { mutableStateOf(false) }
+    // Nothing older came: the end of the folder is reached.
+    var atEnd by remember(place) { mutableStateOf(false) }
     LaunchedEffect(place, state.checked) {
-        val (list, failed) = model.mailsOf(place)
+        val (list, failed) = model.mailsOf(place, limit)
         mails = list
         errors = failed
         place.targets.forEach { (a, f) -> model.countFolders(a, listOf(f.name)) }
@@ -344,6 +358,7 @@ fun FolderScreen(model: MailModel, place: Place, onOpen: (Item) -> Unit, onBack:
             dismissButton = { androidx.compose.material3.TextButton({ emptying = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    SubFrame(placeName(ctx, place), onBack) {
     Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
         val where = if (place.targets.size > 1) stringResource(R.string.all_accounts) else place.targets.first().first.label
         Header(placeName(ctx, place), listOfNotNull(where, total?.let { pluralStringResource(R.plurals.n_mails, it, num(it)) }).joinToString(" · "), onBack)
@@ -364,9 +379,24 @@ fun FolderScreen(model: MailModel, place: Place, onOpen: (Item) -> Unit, onBack:
                 else -> MailList(model, part, onOpen, byDay = true) { folderSwipes(model, place.role, it, drop) }
             }
         }
-        if (total != null && total > list.size && list.size >= 100) Text(
-            stringResource(R.string.newest_of, num(list.size), num(total)), color = mq.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
-        )
+        // "Ältere laden": the next page of every folder of the place; gone once the folder has no older mail.
+        if (list.size >= PAGE && !atEnd && total != null && total > list.size) {
+            Text(stringResource(R.string.newest_of, num(list.size), num(total)), color = mq.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 10.dp))
+            SecondaryButton(stringResource(if (loadingOlder) R.string.loading else R.string.load_older), {
+                if (loadingOlder) return@SecondaryButton
+                loadingOlder = true
+                scope.launch {
+                    runCatching { model.olderOf(place, mails.orEmpty()) }
+                        .onSuccess { more ->
+                            if (more.isEmpty()) atEnd = true
+                            else { limit += PAGE; mails = (mails.orEmpty() + more).distinctBy { it.key }.sortedByDescending { it.mail.date } }
+                        }
+                        .onFailure { model.problem.value = model.why(it) }
+                    loadingOlder = false
+                }
+            })
+        }
+    }
     }
 }
 

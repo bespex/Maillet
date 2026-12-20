@@ -3,6 +3,7 @@
 //! it. Installed as a .deb, APT keeps the app current, so nothing is checked.
 
 use tauri::AppHandle;
+use crate::base::i18n::t;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_updater::UpdaterExt;
 
@@ -23,16 +24,14 @@ async fn offer(app: AppHandle) -> tauri_plugin_updater::Result<()> {
         return Ok(());
     };
     let name = app.config().product_name.clone().unwrap_or_default();
-    let text = format!(
-        "{name} {} is available (installed: {}).\n\nInstall it now? {name} restarts afterwards.",
-        update.version, update.current_version
-    );
+    let current = update.current_version.to_string();
+    let text = t("update.available", &[("name", &name), ("version", &update.version), ("current", &current)]);
     let handle = app.clone();
     app.dialog()
         .message(text)
-        .title("Update available")
+        .title(t("update.title", &[]))
         .kind(MessageDialogKind::Info)
-        .buttons(MessageDialogButtons::OkCancelCustom("Install and Restart".into(), "Later".into()))
+        .buttons(MessageDialogButtons::OkCancelCustom(t("update.install", &[]), t("update.later", &[])))
         .show(move |install| {
             if !install {
                 return;

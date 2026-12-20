@@ -6,10 +6,16 @@ on:
     branches: [main]
     paths:
       - "android/**"
+      - "desktop/src-tauri/data/**"
+      - "desktop/src-tauri/src/base/settings-merge-cases.json"
+      - "tools/check-shared.sh"
       - ".github/workflows/android.yml"
   pull_request:
     paths:
       - "android/**"
+      - "desktop/src-tauri/data/**"
+      - "desktop/src-tauri/src/base/settings-merge-cases.json"
+      - "tools/check-shared.sh"
       - ".github/workflows/android.yml"
 
 jobs:
@@ -31,8 +37,11 @@ jobs:
           yes | "$sdkmanager" --licenses > /dev/null
           "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
       - uses: gradle/actions/setup-gradle@v4
+      - name: Shared files are the same on both apps
+        working-directory: .
+        run: tools/check-shared.sh
       - name: Mail core tests and app
-        run: ./gradlew :mailcore:test assembleDebug --console=plain
+        run: ./gradlew :mailcore:test lintDebug assembleDebug --console=plain
       - uses: actions/upload-artifact@v7
         with:
           name: maillet-debug-apk

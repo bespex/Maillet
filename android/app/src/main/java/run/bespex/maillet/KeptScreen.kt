@@ -1,5 +1,10 @@
 package run.bespex.maillet
 
+import run.bespex.maillet.kit.SideBySide
+
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -71,13 +76,19 @@ fun KeptScreen(model: MailModel, onOpen: (Item) -> Unit, onAddAccount: () -> Uni
                     Text(stringResource(R.string.kept_empty), color = mq.muted, fontSize = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
                 }
             }
-            if (v.toDo.isNotEmpty()) {
+            val toDo = @androidx.compose.runtime.Composable {
                 Label(stringResource(R.string.label_to_do), v.toDo.size) { DensitySwitch(model) }
                 MailList(model, v.toDo, onOpen, age = true) { Swipes(right = doneAction(model, it)) }
             }
-            if (v.waiting.isNotEmpty()) {
+            val waiting = @androidx.compose.runtime.Composable {
                 Label(stringResource(R.string.label_waiting), v.waiting.size, extra = if (v.toDo.isEmpty()) ({ DensitySwitch(model) }) else null)
                 MailList(model, v.waiting, onOpen, most = Density.NORMAL) { Swipes(right = endWaitAction(model, it)) }
+            }
+            // Wide (A64), both lists stand side by side; alone, a list uses the whole width (in two columns of its own).
+            if (v.toDo.isNotEmpty() && v.waiting.isNotEmpty()) SideBySide(left = toDo, right = waiting)
+            else {
+                if (v.toDo.isNotEmpty()) toDo()
+                if (v.waiting.isNotEmpty()) waiting()
             }
         }
         }

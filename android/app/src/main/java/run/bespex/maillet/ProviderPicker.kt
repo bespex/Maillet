@@ -1,5 +1,7 @@
 package run.bespex.maillet
 
+import run.bespex.maillet.kit.formWidth
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,7 +29,8 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun ProviderPicker(providers: List<MailProvider>, onBack: () -> Unit, onPick: (MailProvider?) -> Unit) {
     BackHandler(onBack = onBack)
-    Column(Modifier.fillMaxSize().background(mq.page).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
+    SubFrame(stringResource(R.string.add_account), onBack) {
+    Column(Modifier.formWidth().fillMaxSize().background(mq.page).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
         Header(stringResource(R.string.add_account), null, onBack, below = { HeadHint(stringResource(R.string.pick_hint)) })
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             providers.sortedBy { it.name.lowercase() }.forEach { p ->
@@ -46,5 +49,6 @@ fun ProviderPicker(providers: List<MailProvider>, onBack: () -> Unit, onPick: (M
                 Text(stringResource(R.string.pick_other), color = mq.accent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             }
         }
+    }
     }
 }

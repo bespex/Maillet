@@ -16,6 +16,8 @@ object Notifier {
     const val CHANNEL_SERVICE = "service2"
     /** "Nebenbei", when the user wants it announced (A44): shown, but without sound or vibration. */
     const val CHANNEL_ASIDE = "aside"
+    /** A tap on the notification of a mail: `MainActivity` opens that mail. */
+    const val ACTION_OPEN = "run.bespex.maillet.OPEN"
     private const val CHANNEL_SERVICE_OLD = "service"
     private const val GROUP = "new-mail"
     private const val GROUP_ASIDE = "aside-mail"
@@ -63,7 +65,13 @@ object Notifier {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             ),
         ).build()
-        val open = PendingIntent.getActivity(c, nid, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
+        // A tap opens this mail: the intent names it (account id, folder, UID; nothing secret).
+        val open = PendingIntent.getActivity(
+            c, nid,
+            Intent(c, MainActivity::class.java).setAction(ACTION_OPEN).putExtra("account", a.id).putExtra("folder", m.folder).putExtra("uid", m.uid)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val n = NotificationCompat.Builder(c, if (Contacts.aside(m)) CHANNEL_ASIDE else CHANNEL_MAIL)
             .setSmallIcon(R.drawable.ic_stat_mail)
             .setContentTitle(m.from?.display ?: "")
@@ -73,12 +81,18 @@ object Notifier {
             .addAction(action(MailActionReceiver.DONE, R.string.act_done))
             .addAction(action(MailActionReceiver.KEEP, R.string.act_keep))
             .build()
-        runCatching { NotificationManagerCompat.from(c).notify(nid, n) }
+        post(c, nid, n)
+    }
+
+    /** The permission may have been refused: then nothing is shown, which is no error (the settings page says so). */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun post(c: Context, id: Int, n: android.app.Notification) {
+        runCatching { NotificationManagerCompat.from(c).notify(id, n) }
     }
 
     private fun summary(c: Context, channel: String, group: String, id: Int) {
         val n = NotificationCompat.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_mail).setGroup(group).setGroupSummary(true).setAutoCancel(true).build()
-        runCatching { NotificationManagerCompat.from(c).notify(id, n) }
+        post(c, id, n)
     }
 
     fun cancel(c: Context, account: String, uid: Long) = NotificationManagerCompat.from(c).cancel(id(account, uid))
