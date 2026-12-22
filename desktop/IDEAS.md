@@ -2,7 +2,7 @@
 
 <!-- Entwürfe. Nicht ohne ausdrückliche Freigabe umsetzen. -->
 
-Die Bedienregeln, denen jede Idee folgen muss, stehen in `docs/Bedienkonzept.md`. Verworfen (2026-12-02): Termin aus Mail, Wisch-Gesten, Themen, Wissen, Zustandskarten, KI-Assistenz, Anbindungen, lokale Ablage, Triage-Modus, Fokus-Modus und Briefings, Smart-Karten, Spickzettel, Konversationen, Newsletter-Zentrale, verfallende Anzeigen, Aufgabenausbau (Fristen, Teilaufgaben), „Später“, Windows- und macOS-Builds. Entfallen (2026-12-13, Merken ersetzt Aufgabe und Anpinnen): Pin mit Ablauf (B9).
+Die Bedienregeln, denen jede Idee folgen muss, stehen in `docs/Bedienkonzept.md`. Verworfen (2026-12-02): Termin aus Mail, Wisch-Gesten, Themen, Wissen, Zustandskarten, eine eigene KI (die Brille fragt seit 2026-12-22 das Programm Spex), Anbindungen, lokale Ablage, Triage-Modus, Fokus-Modus und Briefings, Smart-Karten, Spickzettel, Konversationen, Newsletter-Zentrale, verfallende Anzeigen, Aufgabenausbau (Fristen, Teilaufgaben), „Später“, Windows- und macOS-Builds. Entfallen (2026-12-13, Merken ersetzt Aufgabe und Anpinnen): Pin mit Ablauf (B9).
 
 ## Suche (F1)
 Eine Suchseite für alles (`Strg+F`, Esc zurück), erst über die geladenen Mails (P3 der Roadmap), danach als Suche auf dem Server (IMAP `SEARCH`, Microsoft Graph).

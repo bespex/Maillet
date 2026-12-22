@@ -352,6 +352,23 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .rd-att-list{padding:8px;display:flex;flex-wrap:wrap;gap:7px}
 .rd-att-list[hidden]{display:none}
 .rd-inner{max-width:780px;margin:0 auto}
+/* Spex, die KI der Spexlets: ein Zeichen, eine Farbe; nichts davon ohne eingerichteten Zugang. */
+.ib.spx{color:var(--sx-ai)}
+.spx-win{width:340px;padding:12px}
+.spx-win p{margin:0 0 8px;font-size:12.5px;color:var(--sx-ink-2);overflow-wrap:anywhere}
+.spx-win form{display:flex;gap:6px}
+.spx-win input{flex:1;min-width:0;padding:7px 10px;border:1px solid var(--sx-line);border-radius:var(--sx-radius-m);background:var(--sx-field);color:var(--sx-ink);font:inherit;font-size:13px}
+.spx-acts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.spx-win .err{color:var(--sx-danger)}
+.spx-win .to{margin:0;font-size:11.5px}
+.spx-box{margin:0 0 14px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--sx-ai) 40%,var(--sx-line));border-radius:var(--sx-radius-l);font-size:13.5px;line-height:1.5}
+.spx-box header{display:flex;align-items:center;gap:8px;color:var(--sx-ai);font-size:12px;font-weight:600}
+.spx-box header .grow{flex:1}
+.spx-box p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.spx-box ul{margin:6px 0 0;padding-left:18px}
+.spx-box q{display:block;color:var(--sx-ink-2);font-size:12px}
+.spx-bar{display:flex;align-items:center;gap:8px;padding:6px 16px;font-size:12px;color:var(--sx-ai);border-top:1px solid var(--sx-line)}
+.spx-bar[hidden]{display:none}
 .rd-head{display:flex;gap:12px;align-items:center}
 .rd-head .grow{flex:1;min-width:0}
 .rd-head small{color:var(--sx-ink-2);overflow-wrap:anywhere}
@@ -603,6 +620,7 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
     <symbol id="i-dens2" viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 15h16M4 19h10"/></symbol>
     <symbol id="i-dens3" viewBox="0 0 24 24"><rect x="4" y="5" width="5" height="5" rx="1"/><path d="M13 6h7M13 10h7M4 15h16M4 19h11"/></symbol>
     <symbol id="i-view" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/></symbol>
+    <symbol id="i-spex" viewBox="0 0 24 24"><circle cx="6.5" cy="13" r="3.8"/><circle cx="17.5" cy="13" r="3.8"/><path d="M10.3 12.4q1.7-1.5 3.4 0"/></symbol>
     <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
     <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 17 4 12l5-5"/><path d="M4 12h10a6 6 0 0 1 6 6v1"/></symbol>
     <symbol id="i-forward" viewBox="0 0 24 24"><path d="m15 17 5-5-5-5"/><path d="M20 12H10a6 6 0 0 0-6 6v1"/></symbol>
@@ -1523,7 +1541,7 @@ function renderReader() {
   const oldWrap = frameKey && r.dataset.frameKey === frameKey ? r.querySelector('.html-wrap') : null;
   r.dataset.frameKey = frameKey;
   r.innerHTML = `<div class="rd-top"><button class="ib" data-act="close" title="${t('app.back')}">${ic('back')}</button>
-      <span class="muted" style="font-size:12.5px">${esc(m.account)}</span><span class="grow"></span><button class="ib" data-act="readerMore" title="${t('card.more')}">${ic('more')}</button></div>
+      <span class="muted" style="font-size:12.5px">${esc(m.account)}</span><span class="grow"></span>${spexFor(m) ? spexButton('spexMail', 'spex.at_mail') : ''}<button class="ib" data-act="readerMore" title="${t('card.more')}">${ic('more')}</button></div>
     <div class="rd-scroll"><div class="rd-inner">
       <div class="rd-head">${m.task ? avatar(m, 'lg') : statusAvatar(m, 'lg')}<div class="grow"><b>${esc(sender(m))}</b><br><small>${esc(m.from_addr || '')}${m.folder && m.folder === outOf(m.account_id).sent ? ' → ' + esc((m.to || []).join(', ')) : ''}${m.date ? ' · ' + esc(when(m.date, true)) : ''}</small></div></div>
       ${c && !c.error ? recipients(c) : ''}
@@ -1531,7 +1549,7 @@ function renderReader() {
       ${answered ? `<div class="rd-answer">${ic('reply', 'sm')}<span class="grow">${t('reader.answer_to', { s: esc(answered.subject || t('mail.no_subject')) })}</span><button class="link" data-act="openOut" data-key="${esc(outKey(answered))}">${t('reader.show')}</button></div>` : ''}
       ${!c ? `<div class="loading"><div class="skel" style="width:90%"></div><div class="skel" style="width:75%"></div><div class="skel" style="width:82%"></div></div>`
         : c.error ? `<div class="loading" style="color:var(--sx-danger)">${t('reader.load_error', { e: esc(c.error) })}</div>`
-        : `${c.attachments.length ? `<section class="rd-att"><button class="rd-att-toggle" data-act="attToggle" aria-expanded="${S.attOpen}">${ic('clip', 'sm')}<b>${t(c.attachments.length === 1 ? 'att.count_one' : 'att.count', { n: c.attachments.length })} · ${fileSize(c.attachments.reduce((n, a) => n + (a.size || 0), 0))}</b><span class="muted">${t(S.attOpen ? 'att.hide' : 'att.show')}</span>${ic(S.attOpen ? 'up' : 'down', 'sm')}</button><div class="rd-att-list" ${S.attOpen ? '' : 'hidden'}>${c.attachments.map(attChip).join('')}</div></section>` : ''}
+        : `${spexBox(m)}${c.attachments.length ? `<section class="rd-att"><button class="rd-att-toggle" data-act="attToggle" aria-expanded="${S.attOpen}">${ic('clip', 'sm')}<b>${t(c.attachments.length === 1 ? 'att.count_one' : 'att.count', { n: c.attachments.length })} · ${fileSize(c.attachments.reduce((n, a) => n + (a.size || 0), 0))}</b><span class="muted">${t(S.attOpen ? 'att.hide' : 'att.show')}</span>${ic(S.attOpen ? 'up' : 'down', 'sm')}</button><div class="rd-att-list" ${S.attOpen ? '' : 'hidden'}>${c.attachments.map(attChip).join('')}</div></section>` : ''}
            ${c.html ? `<div class="view-bar"><div class="seg2"><button class="${S.htmlMode ? 'on' : ''}" data-act="htmlMode" data-v="1">${t('reader.html')}</button><button class="${S.htmlMode ? '' : 'on'}" data-act="htmlMode" data-v="0">${t('reader.text')}</button></div>
               ${S.htmlMode && c.remote_images && !S.loadImages ? `<span class="img-note">${ic('image', 'sm')}${c.remote_images > 1 ? t('reader.images_blocked', { n: c.remote_images }) : t('reader.images_blocked_one')} · <button class="link" data-act="loadImages">${t('reader.load_images')}</button></span>` : ''}</div>` : ''}
            ${c.html && S.htmlMode ? '<div class="html-wrap"><iframe id="mailframe" sandbox="allow-same-origin" referrerpolicy="no-referrer" title="Mail"></iframe></div>' : `<div class="rd-body">${c.text.trim() ? linkText(c.text.trim()) : esc(t('mail.no_text'))}</div>`}`}
@@ -1762,7 +1780,7 @@ async function fileMail(id, catId) {
 /* ---- Ablage-Wähler: tippen filtert, Ziffer wählt, Enter nimmt den markierten ---- */
 const PALETTE = ['#3b82f6', '#f59e0b', '#10b981', '#ec4899', '#8b5cf6', '#ef4444', '#14b8a6', '#64748b'];
 let picker = null; // { id, el, q, sel }
-function closeFloat() { document.querySelectorAll('.float').forEach(el => el.remove()); picker = null; }
+function closeFloat() { spexStop(); document.querySelectorAll('.float').forEach(el => el.remove()); picker = null; }
 function placeFloat(el, anchor) {
   document.body.appendChild(el);
   const r = anchor ? anchor.getBoundingClientRect() : { left: innerWidth / 2 - 120, right: innerWidth / 2 + 120, bottom: innerHeight / 3, top: innerHeight / 3 };
@@ -2430,7 +2448,8 @@ function mailFor(id, key) {
   return id ? mailById(id) : S.open;
 }
 let starting = false;
-async function answer(m, forward, chase) {
+// `draft`: ein Vorschlag von Spex, der über dem Zitat steht.
+async function answer(m, forward, chase, draft) {
   if (!m || C || starting) return;
   if (!canWrite(m.account_id)) { toast(t('send.graph'), true); return; }
   if (!sendable().some(a => a.id === m.account_id)) { offerSetup(m.account_id); return; }
@@ -2443,7 +2462,7 @@ async function answer(m, forward, chase) {
     const to = forward ? [] : own ? m.to || [] : c.reply_to && c.reply_to.length ? c.reply_to : [m.from_addr].filter(Boolean);
     // Weitergeleitet wird mit den Anhängen; sie lassen sich wie eigene wieder herausnehmen.
     const files = forward && (c.attachments || []).length && c.key ? await invoke('forward_attachments', { key: c.key }).catch(() => []) : [];
-    openCompose({ mode: forward ? 'forward' : 'reply', acc: m.account_id, to, subject: start.subject, body: start.body, expects: !!chase, chase: chase ? m : null,
+    openCompose({ mode: forward ? 'forward' : 'reply', acc: m.account_id, to, subject: start.subject, body: (draft || '') + start.body, quote: start.body, ai: !!draft, dirty: !!draft, expects: !!chase, chase: chase ? m : null,
       in_reply_to: forward ? null : m.message_id, references: forward ? [] : [...(m.references || [])],
       from: m, files, note: forward && (c.attachments || []).length && !files.length ? t('compose.no_attachments') : '' });
   } catch (e) { toast(String(e), true); }
@@ -2462,6 +2481,142 @@ async function writeOn(d) {
   } catch (e) { toast(String(e), true); }
   starting = false;
 }
+/* ---- Spex, die KI der Spexlets (src-tauri/src/app/spex.rs) ----
+   Die Brille steht an der geöffneten Mail und im Schreibfenster und meint immer das, woran sie steht.
+   Sie öffnet ein kleines Fenster: worum es geht, eine Zeile für eigene Worte, fertige Vorschläge.
+   Spex liefert nur Text; gesendet wird wie immer von Hand. */
+let SPEX = null, spexRun = 0, spexBusy = false;
+const spexButton = (act, tip) => `<button class="ib spx" data-act="${act}" title="${t(tip)}">${ic('spex')}</button>`;
+const spexFor = m => SPEX && S.content && !S.content.error && (S.content.text || '').trim() && readerRole(m) !== 'drafts';
+const spexKey = m => m.id || m.key || m.message_id;
+async function refreshSpex() {
+  const now = await invoke('spex_status').catch(() => null) || null;
+  if (JSON.stringify(now) === JSON.stringify(SPEX)) return;
+  SPEX = now;
+  if (S.open && !document.querySelector('.float')) renderReader();
+}
+function spexStop() {
+  spexRun++;
+  if (spexBusy) { spexBusy = false; invoke('spex_cancel').catch(() => {}); }
+}
+const spexAbout = async m => { const c = await loadContent(m); return { from: `${sender(m)} <${m.from_addr || ''}>`, subject: m.subject || '', date: when(m.date, true), text: c.text || '' }; };
+/* Das Fenster. `acts`: [Beschriftung, Aufgabe]; `own`: Aufgabe aus den eigenen Worten; eine Aufgabe liefert,
+   was an Spex geht, und `use` bekommt die Antwort. */
+function openSpex(anchor, { about, hint, acts, own, use }) {
+  closeFloat();
+  const el = document.createElement('div');
+  el.className = 'float spx-win';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Spex');
+  const to = SPEX.device ? t('spex.stays') : t('spex.goes_to', { to: SPEX.to });
+  el.innerHTML = `<p>${esc(about)}</p><form><input aria-label="${esc(hint)}" placeholder="${esc(hint)}" maxlength="2000" autocomplete="off"><button class="ab sm">${t('spex.go')}</button></form>
+    <div class="spx-acts">${acts.map((a, i) => `<button class="ab sm" data-i="${i}">${esc(t(a[0]))}</button>`).join('')}</div>
+    <p class="err" role="alert" hidden></p><p class="to">${esc(to)}</p>`;
+  const input = el.querySelector('input'), err = el.querySelector('.err'), foot = el.querySelector('.to');
+  const run = async make => {
+    if (spexBusy) return;
+    const mine = ++spexRun;
+    spexBusy = true;
+    const buttons = el.querySelectorAll('button');
+    buttons.forEach(b => { b.disabled = true; }); input.readOnly = true; err.hidden = true;
+    foot.innerHTML = `${t('spex.reading')} <button class="link" type="button" data-stop>${t('spex.cancel')}</button>`;
+    try {
+      const task = await make(), result = await invoke('spex_ask', { task });
+      if (mine !== spexRun) return;
+      spexBusy = false;
+      closeFloat();
+      await use(result, task);
+    } catch (e) {
+      if (mine !== spexRun) return;
+      spexBusy = false;
+      const code = String(e), known = 'spex.err.' + code;
+      err.textContent = t(known) === known ? code : t(known); err.hidden = false;
+      buttons.forEach(b => { b.disabled = false; }); input.readOnly = false; foot.textContent = to;
+      input.focus();
+    }
+  };
+  el.querySelector('form').addEventListener('submit', e => { e.preventDefault(); const wish = input.value.trim(); if (wish) run(() => own(wish)); });
+  // Nichts davon erreicht die Tasten und Klicks des Fensters darunter, außer Esc.
+  el.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') { e.stopPropagation(); return; }
+    e.preventDefault(); e.stopPropagation(); closeFloat(); if (anchor.isConnected) anchor.focus();
+  });
+  el.addEventListener('click', e => {
+    e.stopPropagation();
+    if (e.target.closest('[data-stop]')) { closeFloat(); return; }
+    const b = e.target.closest('[data-i]');
+    if (b) run(acts[+b.dataset.i][1]);
+  });
+  placeFloat(el, anchor);
+  input.focus();
+}
+function spexMail(anchor) {
+  const m = S.open;
+  if (!m || !SPEX) return;
+  const canReply = canWrite(m.account_id) && sendable().some(a => a.id === m.account_id);
+  const mail = () => spexAbout(m), still = () => S.open && spexKey(S.open) === spexKey(m);
+  const show = box => { S.spex = { key: spexKey(m), ...box }; if (still()) { renderReader(); $('#reader .rd-scroll').scrollTop = 0; } };
+  // Gibt es schon einen Entwurf, wird er geöffnet und nicht überschrieben.
+  const reply = text => { if (canReply && !draftFor(m)) return answer(m, false, false, text.trim()); show({ text }); };
+  openSpex(anchor, {
+    about: t('spex.about_mail', { from: sender(m) }), hint: t('spex.hint_mail'),
+    acts: [['spex.summarize', async () => ({ do: 'summarize', mail: await mail() })],
+      ...(canReply && !draftFor(m) ? [['spex.reply', async () => ({ do: 'reply', mail: await mail(), wish: '' })]] : [])],
+    own: async wish => ({ do: 'own', mail: await mail(), wish }),
+    use: (r, task) => task.do === 'reply' ? reply(r.body) : task.do === 'own' ? (r.kind === 'reply' ? reply(r.text) : show({ text: r.text })) : show({ text: r.summary, asks: r.asks }),
+  });
+}
+function spexBox(m) {
+  const b = S.spex;
+  if (!b || b.key !== spexKey(m)) return '';
+  return `<section class="spx-box" aria-label="Spex"><header>${ic('spex', 'sm')}<span class="grow">Spex</span><button class="ib sm" data-act="spexClose" title="${t('spex.close')}">${ic('x', 'sm')}</button></header>
+    <p>${esc(b.text)}</p>${(b.asks || []).length ? `<b>${t('spex.asks')}</b><ul>${b.asks.map(a => `<li>${esc(a.text)}${a.quote ? `<q>${esc(a.quote)}</q>` : ''}</li>`).join('')}</ul>` : ''}</section>`;
+}
+/* Wo das Eigene aufhört: vor dem Zitat, das Maillet angelegt hat, sonst vor der ersten zitierten Zeile
+   samt ihrer Einleitung. */
+function ownEnd(body) {
+  if (C && C.quote && body.endsWith(C.quote)) return body.length - C.quote.length;
+  const at = body.search(/^>/m);
+  if (at < 0) return body.length;
+  const before = body.slice(0, at).trimEnd(), line = before.lastIndexOf('\n') + 1;
+  return before.slice(line).endsWith(':') ? line : at;
+}
+const ownText = body => body.slice(0, ownEnd(body));
+function spexText(anchor) {
+  const c = C, el = $('#cpBody');
+  if (!c || c.busy || !SPEX) return;
+  // Die Auswahl, wenn sie ganz im Eigenen liegt, sonst alles Eigene.
+  const body = el.value, end = ownEnd(body), a = el.selectionStart, b = el.selectionEnd;
+  const picked = a < b && b <= end && body.slice(a, b).trim();
+  const from = picked ? a : 0, to = picked ? b : end, text = body.slice(from, to), empty = !text.trim();
+  const mail = async () => c.from && c.mode === 'reply' ? spexAbout(c.from) : null;
+  const edit = how => async () => ({ do: 'edit', text: text.trim(), how });
+  const use = r => {
+    // Inzwischen geschlossen oder weitergeschrieben: Der eigene Text geht vor.
+    if (C !== c || el.value !== body) { toast(t('spex.moved_on'), true); return; }
+    const fresh = (r.body ?? r.text).trim(), tail = body.slice(to);
+    const lead = text.match(/^\s*/)[0], gap = text.match(/\s*$/)[0];
+    c.before = { body, subject: $('#cpSubject').value };
+    el.value = body.slice(0, from) + (empty ? fresh + (tail && !tail.startsWith('\n') ? '\n\n' : '') : lead + fresh + gap) + tail;
+    if (r.subject && !$('#cpSubject').value.trim()) $('#cpSubject').value = r.subject.replace(/\s+/g, ' ').trim();
+    c.ai = true; c.holesOk = false; c.dirty = true;
+    $('#spxBar').hidden = false;
+    el.focus(); el.setSelectionRange(from, from); el.scrollTop = 0;
+  };
+  openSpex(anchor, {
+    about: t(empty ? 'spex.about_empty' : picked ? 'spex.about_selection' : 'spex.about_text'), hint: t(empty ? 'spex.hint_write' : 'spex.hint_edit'),
+    acts: !empty ? [['spex.shorter', edit('shorter')], ['spex.friendlier', edit('friendlier')], ['spex.fix', edit('fix')]]
+      : c.from && c.mode === 'reply' ? [['spex.reply', async () => ({ do: 'reply', mail: await mail(), wish: '' })]] : [],
+    own: async wish => empty ? { do: 'write', mail: await mail(), to: $('#cpTo').value, wish } : { do: 'edit', text: text.trim(), how: wish },
+    use,
+  });
+}
+function spexBack() {
+  if (!C || !C.before) return;
+  $('#cpBody').value = C.before.body; $('#cpSubject').value = C.before.subject;
+  C.before = null; C.dirty = true;
+  $('#spxBar').hidden = true; $('#cpBody').focus();
+}
+window.addEventListener('focus', refreshSpex);
 function openCompose(c) {
   closeFloat();
   C = { to: [], cc: [], subject: '', body: '', in_reply_to: null, references: [], expects: false, draft: null, dirty: false, files: [], ...c };
@@ -2470,7 +2625,7 @@ function openCompose(c) {
   const finish = C.mode === 'reply' && C.from && !C.from.folder;
   el.innerHTML = `<div class="rd-top"><button class="ib" data-act="cpBack" title="${t('compose.back')}">${ic('back')}</button>
       <span class="cp-title">${t('compose.title_' + C.mode)}</span>
-      <button class="ib" data-act="cpAttach" title="${t('compose.attach')} (${t('key.ctrl')}+Shift+A)">${ic('clip')}</button>
+      ${SPEX ? spexButton('spexText', 'spex.at_text') : ''}<button class="ib" data-act="cpAttach" title="${t('compose.attach')} (${t('key.ctrl')}+Shift+A)">${ic('clip')}</button>
       <button class="ab sm" data-act="cpDiscard" title="${t('compose.discard_tip')}">${ic('trash', 'sm')}${t('compose.discard')}</button>
       <button class="ab sm" data-act="cpKeep" title="${t('compose.keep_tip')}">${ic('file', 'sm')}${t('compose.keep')}</button></div>
     <div class="cp-line"><label for="cpTo">${t('compose.to')}</label><input id="cpTo" spellcheck="false" autocomplete="off"><button class="link" id="cpCcBtn" data-act="cpCc">${t('compose.cc')}</button></div>
@@ -2479,6 +2634,7 @@ function openCompose(c) {
     <div class="cp-files" id="cpFiles"></div>
     <div class="cp-drop" id="cpDrop" hidden>${ic('clip')}${t('compose.drop_here')}</div>
     <textarea id="cpBody" placeholder="${t('compose.body')}"></textarea>
+    <div class="spx-bar" id="spxBar" hidden>${ic('spex', 'sm')}<span>${t('spex.changed')}</span><button class="link" data-act="spexBack">${t('spex.mine_back')}</button></div>
     <div class="cp-note">${esc(C.note || '')}</div>
     <div class="cp-foot">
       <button class="chip" id="cpFrom" data-act="cpFrom" title="${t('compose.from')}"></button>
@@ -2665,6 +2821,9 @@ async function sendCompose(finish) {
   if (!c.to.length || bad) { toast(bad ? t('compose.bad_address', { a: bad }) : t('compose.no_recipient'), true); $(bad && !c.to.includes(bad) ? '#cpCc' : '#cpTo').focus(); return; }
   // Ohne Betreff nur nach Rückfrage; die Mail geht dann mit dem nächsten Senden hinaus.
   if (!c.subject.trim() && !c.noSubjectOk) { toast(t('compose.no_subject'), true, { label: t('compose.send_anyway'), run: () => { c.noSubjectOk = true; sendCompose(finish); } }, 10000); $('#cpSubject').focus(); return; }
+  // Was Spex offen gelassen hat („[Uhrzeit?]“), geht nicht unbemerkt hinaus.
+  const hole = c.ai && !c.holesOk && ownText(c.body).match(/\[[^\]\n]{1,60}\]/);
+  if (hole) { toast(t('spex.hole', { s: hole[0] }), true, { label: t('compose.send_anyway'), run: () => { c.holesOk = true; sendCompose(finish); } }, 10000); $('#cpBody').focus(); return; }
   c.busy = true; $('#compose').classList.add('busy');
   const job = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2);
   const done = finish && c.finish ? c.from : null;
@@ -2747,6 +2906,10 @@ document.addEventListener('click', e => {
     case 'cpAttach': pickFiles(); break;
     case 'cpUnattach': if (C) { const id = el.dataset.id; C.files = C.files.filter(f => f.id !== id); C.dirty = true; invoke('forget_attachments', { ids: [id] }); renderFiles(); } break;
     case 'cpKeep': keepCompose(); break;
+    case 'spexMail': spexMail(el); break;
+    case 'spexText': spexText(el); break;
+    case 'spexBack': spexBack(); break;
+    case 'spexClose': S.spex = null; renderReader(); break;
     case 'cpSend': sendCompose(false); break;
     case 'cpSendDone': sendCompose(true); break;
     case 'open': openMail(id); break;
@@ -2954,6 +3117,7 @@ listen('auth-code', ev => addCode(ev.payload));
 listen('tidy-old', async ev => { if (TD) return; await refresh(); closeSearch(); openTidy(ev.payload); });
 listen('accounts-changed', () => soon('mails'));
 listen('main-shown', ev => {
+  refreshSpex();
   S.pinned = false; S.form = ev.payload; renderStatic();
   if (pending.mails || pending.status) soon('status');
   if (Date.now() - (S.tasksAt || 0) > 60000) refreshTasks();
@@ -2961,7 +3125,7 @@ listen('main-shown', ev => {
 });
 invoke('get_last_code').then(p => { if (p) { const c = JSON.parse(p); if (Date.now() / 1000 - c.timestamp < CODE_TTL / 1000) addCode(c); } }).catch(() => {});
 listen('settings-changed', async () => { await loadI18n(); await loadFocus(); renderStatic(); S.inboxBase = null; render(); renderReader(); refreshStatus(); if (S.view === 'inbox') refreshInbox(); });
-Promise.all([loadI18n(), loadFocus()]).then(() => { renderStatic(); render(); refresh(); refreshStatus(); refreshTasks(); refreshOut(); });
+Promise.all([loadI18n(), loadFocus(), refreshSpex()]).then(() => { renderStatic(); render(); refresh(); refreshStatus(); refreshTasks(); refreshOut(); });
 </script>
 </body>
 </html>
