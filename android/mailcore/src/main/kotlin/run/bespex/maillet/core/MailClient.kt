@@ -28,21 +28,34 @@ import java.util.Properties
  * One account's mail access over IMAP and SMTP. Blocking, one connection that is opened on first use and
  * again after it dropped; call from a background thread. The state lives on the server (folders, flags).
  */
-class MailClient(private val account: AccountSettings) : AutoCloseable {
+class MailClient(private val account: AccountSettings, private val trace: java.io.PrintStream? = null) : AutoCloseable {
     private var store: Store? = null
 
     // ---------------------------------------------------------------- connection
 
+    /** How long to wait between two looks for a copy the service files itself; tests have nothing to wait for. */
+    internal var copyWaitMs = 1200L
+
+    /** When the connection was last known to work ([System.nanoTime]). */
+    private var alive = 0L
+
+    /** The open connection. Asking whether it still stands costs a round trip to the server: not again within [ALIVE_NANOS]. */
     @Synchronized
     private fun store(): Store {
-        store?.takeIf { it.isConnected }?.let { return it }
-        return openStore(idle = false).also { store = it }
+        store?.takeIf { System.nanoTime() - alive < ALIVE_NANOS || it.isConnected }?.let { alive = System.nanoTime(); return it }
+        store?.runCatching { close() }
+        forget()
+        return openStore(idle = false).also { store = it; alive = System.nanoTime() }
     }
+
+    /** What was remembered of the server for the next reading. */
+    private fun forget() { folders = null; known.clear(); knownValidity = -1 }
 
     /** A fresh connection; the IDLE watcher uses its own, without a read timeout. */
     internal fun openStore(idle: Boolean): Store {
         val protocol = imapProtocol()
         val session = Session.getInstance(imapProps(protocol, idle))
+        trace?.let { session.setDebugOut(it); session.debug = true }
         return session.getStore(protocol).also { it.connect(account.imap.host, account.imap.port, account.user, account.password) }
     }
 
@@ -61,6 +74,10 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
         // Mail is never fetched whole when only its head is wanted.
         put("mail.$p.peek", "true")
     }
+
+    /** Connects now if there is no open connection. */
+    @Synchronized
+    fun connect() { store() }
 
     /** Opens and closes a connection: tells whether host, port, security and login are right. */
     fun testConnection(): String {
@@ -92,6 +109,7 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
     override fun close() {
         store?.runCatching { close() }
         store = null
+        forget()
     }
 
     // ---------------------------------------------------------------- folders
@@ -110,6 +128,7 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
 
     @Synchronized
     fun ensureFolder(name: String) {
+        folders = null
         val f = store().getFolder(name)
         if (!f.exists() && !f.create(Folder.HOLDS_MESSAGES)) error("Cannot create folder '$name'")
         runCatching { f.isSubscribed = true }
@@ -170,6 +189,97 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
         f.fetch(messages, summaryProfile())
         messages.reversed().map { summarize(f, it) }
     }
+
+    // ---------------------------------------------------------------- the main page
+
+    /** The inbox as "Im Blick" shows it: the newest [mails], the starred ones, the old inbox, and how many of either are not among them. */
+    class Inbox(val mails: List<MailSummary>, val kept: List<MailSummary>, val older: List<MailSummary>, val hidden: Int, val unloaded: Int)
+
+    /** What waits elsewhere: [waiting] for an answer (in [sent] and the old wait folder), [tasks] of the old task folder, UIDs of the [nudges]. */
+    class FollowUps(val sent: String?, val waiting: List<MailSummary>, val tasks: List<MailSummary>, val nudges: Set<Long>)
+
+    /** Mails of the inbox by UID, valid for [knownValidity]: what a mail says does not change, only its flags are asked for again. */
+    private val known = HashMap<Long, MailSummary>()
+    private var knownValidity = -1L
+
+    /** The folders by full name with their role, and when they were read; gone with the connection. */
+    private var folders: Pair<Long, List<FolderInfo>>? = null
+
+    /**
+     * Reads the inbox for the main page, opening it once. Without [cut] the newest [limit] mails, with it the ones since then
+     * (the older ones are only counted, and listed on request: [withOlder]). The same answers as [list], [listFrom], [count],
+     * [countOld], [listBefore] and [listFlagged] one after the other, with far fewer round trips.
+     */
+    @Synchronized
+    fun inbox(cut: Date? = null, withOlder: Boolean = false, limit: Int = 200): Inbox = withFolder("INBOX", Folder.READ_ONLY) { f ->
+        if (f.uidValidity != knownValidity) { known.clear(); knownValidity = f.uidValidity }
+        val total = f.messageCount
+        if (total == 0) { known.clear(); return@withFolder Inbox(emptyList(), emptyList(), emptyList(), 0, 0) }
+        val star = jakarta.mail.search.FlagTerm(Flags(Flags.Flag.FLAGGED), true)
+        fun newest(found: Array<Message>, n: Int) = found.sortedBy { it.messageNumber }.takeLast(n)
+        val messages = if (cut == null) f.getMessages(maxOf(1, total - limit + 1), total).toList()
+        else newest(f.search(jakarta.mail.search.ReceivedDateTerm(jakarta.mail.search.ComparisonTerm.GE, cut)), limit)
+        val old = if (cut == null) emptyList() else newest(f.search(oldTerm(cut)), Int.MAX_VALUE)
+        // With the whole inbox at hand its stars are known without a search.
+        val starred = if (messages.size == total) null else newest(f.search(star), 100)
+        val older = if (withOlder) old.takeLast(100) else emptyList()
+        val byNumber = summaries(f, (messages + starred.orEmpty() + older).distinctBy { it.messageNumber })
+        fun of(list: List<Message>) = list.reversed().mapNotNull { byNumber[it.messageNumber] }
+        val mails = of(messages)
+        Inbox(mails, if (starred == null) mails.filter { it.flagged }.take(100) else of(starred), of(older), old.size, if (cut == null) total - messages.size else 0)
+    }
+
+    /** The mails of the open inbox by message number: whole for those not seen before, only the flags for the others. */
+    private fun summaries(f: IMAPFolder, messages: List<Message>): Map<Int, MailSummary> {
+        if (messages.isEmpty()) return emptyMap()
+        val fresh = if (known.isEmpty()) messages else {
+            f.fetch(messages.toTypedArray(), FetchProfile().apply { add(FetchProfile.Item.FLAGS); add(UIDFolder.FetchProfileItem.UID) })
+            messages.filter { f.getUID(it) !in known }
+        }
+        if (fresh.isNotEmpty()) f.fetch(fresh.toTypedArray(), summaryProfile())
+        val isFresh = fresh.mapTo(HashSet()) { it.messageNumber }
+        val out = messages.associate { m ->
+            m.messageNumber to if (m.messageNumber in isFresh) summarize(f, m)
+            else known.getValue(f.getUID(m)).copy(seen = m.isSet(Flags.Flag.SEEN), flagged = m.isSet(Flags.Flag.FLAGGED))
+        }
+        known.clear()
+        out.values.associateByTo(known) { it.uid }
+        return out
+    }
+
+    /**
+     * Reads what waits outside the inbox: the starred mails of the sent folder and the old folders [waitFolder] and [taskFolder],
+     * where there are any. The list of folders is read once and kept for [FOLDERS_NANOS].
+     */
+    @Synchronized
+    fun followUps(waitFolder: String, taskFolder: String): FollowUps {
+        val all = (folders?.takeIf { System.nanoTime() - it.first < FOLDERS_NANOS }?.second ?: listFolders().also { folders = System.nanoTime() to it }).filter { it.selectable }
+        fun named(name: String) = all.firstOrNull { it.name.equals(name, ignoreCase = true) }
+            ?: all.firstOrNull { it.name.substringAfterLast(it.separator).equals(name, ignoreCase = true) }
+        val sent = all.firstOrNull { it.role == FolderRole.SENT }?.name
+        val nudges = HashSet<Long>()
+        val starred = if (sent == null) emptyList() else withFolder(sent, Folder.READ_ONLY) { f ->
+            val found = f.search(jakarta.mail.search.FlagTerm(Flags(Flags.Flag.FLAGGED), true)).sortedBy { it.messageNumber }.takeLast(50).toTypedArray()
+            if (found.isEmpty()) return@withFolder emptyList()
+            f.fetch(found, summaryProfile())
+            found.reversed().map { summarize(f, it) }.onEach { w ->
+                // It answers a mail of one's own in the same folder: a nudge.
+                val id = w.inReplyTo?.trim()?.trim('<', '>') ?: return@onEach
+                if (runCatching { f.search(jakarta.mail.search.HeaderTerm("Message-ID", id)).isNotEmpty() }.getOrDefault(false)) nudges += w.uid
+            }
+        }
+        val waiting = starred + (named(waitFolder)?.let { list(it.name, 50) } ?: emptyList())
+        return FollowUps(sent, waiting, named(taskFolder)?.let { list(it.name, 100) } ?: emptyList(), nudges)
+    }
+
+    /** Before [before], without a star, not deleted: the old inbox. */
+    private fun oldTerm(before: Date) = jakarta.mail.search.AndTerm(
+        arrayOf(
+            jakarta.mail.search.ReceivedDateTerm(jakarta.mail.search.ComparisonTerm.LT, before),
+            jakarta.mail.search.FlagTerm(Flags(Flags.Flag.FLAGGED), false),
+            jakarta.mail.search.FlagTerm(Flags(Flags.Flag.DELETED), false),
+        ),
+    )
 
     /** The starred mails of [folder] (`\\Flagged`), newest first (at most [limit]): "Gemerkt". */
     @Synchronized
@@ -301,14 +411,7 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
     /** The UIDs of the mails of [folder] that came before [before] and carry no star, not deleted: the old inbox. Oldest first. */
     @Synchronized
     fun oldUids(folder: String, before: Date): List<Long> = withFolder(folder, Folder.READ_ONLY) { f ->
-        val term = jakarta.mail.search.AndTerm(
-            arrayOf(
-                jakarta.mail.search.ReceivedDateTerm(jakarta.mail.search.ComparisonTerm.LT, before),
-                jakarta.mail.search.FlagTerm(Flags(Flags.Flag.FLAGGED), false),
-                jakarta.mail.search.FlagTerm(Flags(Flags.Flag.DELETED), false),
-            ),
-        )
-        val found = f.search(term).sortedBy { it.messageNumber }.toTypedArray()
+        val found = f.search(oldTerm(before)).sortedBy { it.messageNumber }.toTypedArray()
         if (found.isEmpty()) return@withFolder emptyList()
         f.fetch(found, FetchProfile().apply { add(UIDFolder.FetchProfileItem.UID) })
         found.map { f.getUID(it) }
@@ -571,7 +674,7 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
      * Looks a short while for a copy the service filed by itself (by `Message-ID`, as the desktop does) and only stars it if
      * asked to; else the copy is written. A search that fails counts as "not there": better two copies than none.
      */
-    internal fun fileSentCopy(msg: MimeMessage, flagged: Boolean, tries: Int = 3, waitMs: Long = 1200) {
+    internal fun fileSentCopy(msg: MimeMessage, flagged: Boolean, tries: Int = 3, waitMs: Long = copyWaitMs) {
         val sent = folderFor(FolderRole.SENT) ?: "Sent".also(::ensureFolder)
         repeat(tries) { attempt ->
             if (attempt > 0) Thread.sleep(waitMs)
@@ -680,13 +783,24 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
     // ---------------------------------------------------------------- helpers
 
     private fun <T> withFolder(name: String, mode: Int, block: (IMAPFolder) -> T): T {
-        val f = store().getFolder(name) as IMAPFolder
-        f.open(mode)
+        val f = openFolder(name, mode)
         try {
             return block(f)
         } finally {
             runCatching { f.close(false) }
+            alive = System.nanoTime()
         }
+    }
+
+    /** Opens a folder; a connection that broke unnoticed is replaced once. Nothing has been done by then, so trying again is safe. */
+    private fun openFolder(name: String, mode: Int): IMAPFolder {
+        try {
+            return (store().getFolder(name) as IMAPFolder).also { it.open(mode) }
+        } catch (e: Exception) {
+            if (e is jakarta.mail.FolderNotFoundException || e is jakarta.mail.AuthenticationFailedException || store?.isConnected == true) throw e
+            alive = 0
+        }
+        return (store().getFolder(name) as IMAPFolder).also { it.open(mode) }
     }
 
     internal fun summaryProfile() = FetchProfile().apply {
@@ -754,6 +868,8 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
     private fun bracket(id: String) = "<${id.trim().trim('<', '>')}>"
 
     internal companion object {
+        const val ALIVE_NANOS = 5_000_000_000L
+        const val FOLDERS_NANOS = 600_000_000_000L
         val NOREPLY = Regex("(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|bounce.*)")
 
         /** The role of a folder: see [FolderRoles]. */

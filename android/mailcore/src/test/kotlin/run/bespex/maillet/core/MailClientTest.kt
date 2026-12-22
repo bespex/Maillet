@@ -52,7 +52,7 @@ class MailClientTest {
             smtp = ServerSettings("127.0.0.1", smtp, Security.NONE),
             user = "me", password = "pw", address = "me@test.example", displayName = "Me",
         )
-        client = MailClient(account)
+        client = MailClient(account).apply { copyWaitMs = 1 }
     }
 
     @AfterTest
@@ -561,5 +561,78 @@ class MailClientTest {
         assertEquals("just this one", client.summary("INBOX", listed.uid)?.subject)
         client.move("INBOX", listed.uid, "Archive")
         assertEquals(null, client.summary("INBOX", listed.uid), "a mail that left the folder is gone")
+    }
+
+    /** What [block] sends to the server, by the name of the command. */
+    private fun commands(c: MailClient, out: java.io.ByteArrayOutputStream, block: (MailClient) -> Unit): List<String> {
+        out.reset()
+        block(c)
+        return Regex("(?m)^[A-Z]+\\d+ (?:UID )?([A-Z]+)").findAll(out.toString()).map { it.groupValues[1] }.filter { it !in setOf("OK", "NO", "BAD") }.toList()
+    }
+
+    @Test
+    fun theMainPageAnswersLikeTheSingleReadingsWithFewCommands() {
+        repeat(5) { deliver("Ann <ann@example.com>", "mail $it", "hello") }
+        client.ensureFolder("Sent")
+        client.setFlagged("INBOX", client.list("INBOX")[1].uid, true)
+        val out = java.io.ByteArrayOutputStream()
+        MailClient(account, java.io.PrintStream(out, true)).use { c ->
+            c.connect()
+            var inbox: MailClient.Inbox? = null
+            val first = commands(c, out) { inbox = it.inbox() }
+            assertEquals(client.list("INBOX", 200), inbox!!.mails)
+            assertEquals(client.listFlagged("INBOX"), inbox!!.kept)
+            assertEquals(0, inbox!!.unloaded)
+            assertTrue("FETCH" in first && first.size <= 3, "open, fetch, close: $first")
+            // Few enough to be cut: the rest is counted, a star outside the cut is still found.
+            val cut = c.inbox(limit = 2)
+            assertEquals(client.list("INBOX", 2), cut.mails)
+            assertEquals(3, cut.unloaded)
+            val follow = commands(c, out) { it.followUps("Wartet", "Tasks") }
+            assertTrue("LIST" in follow && follow.size <= 4, "folders, open, search, close: $follow")
+            val again = commands(c, out) { it.followUps("Wartet", "Tasks") }
+            assertTrue("SEARCH" in again && "LIST" !in again, "the folders are known: $again")
+        }
+    }
+
+    @Test
+    fun aSecondReadingSeesChangesMadeElsewhere() {
+        repeat(3) { deliver("Ann <ann@example.com>", "mail $it", "hello") }
+        MailClient(account).use { c ->
+            val before = c.inbox().mails
+            client.setSeen("INBOX", before[0].uid, true)
+            client.setFlagged("INBOX", before[1].uid, true)
+            client.move("INBOX", before[2].uid, "Archive")
+            deliver("Bob <bob@example.com>", "new one", "hello")
+            val after = c.inbox()
+            assertEquals(client.list("INBOX", 200), after.mails)
+            assertEquals(listOf(before[1].uid), after.kept.map { it.uid })
+            assertTrue(after.mails.single { it.uid == before[0].uid }.seen)
+            assertEquals("new one", after.mails.first().subject)
+        }
+    }
+
+    @Test
+    fun theOldInboxIsCountedAndListedOnRequest() {
+        repeat(3) { deliver("Ann <ann@example.com>", "mail $it", "hello") }
+        val tomorrow = java.util.Date(System.currentTimeMillis() + 2 * 86_400_000L)
+        val hidden = client.inbox(tomorrow)
+        assertEquals(client.listFrom("INBOX", tomorrow), hidden.mails)
+        assertEquals(client.countOld("INBOX", tomorrow), hidden.hidden)
+        assertEquals(emptyList(), hidden.older)
+        assertEquals(client.listBefore("INBOX", tomorrow), client.inbox(tomorrow, withOlder = true).older)
+    }
+
+    @Test
+    fun followUpsFindWaitingMailsNudgesAndTasks() {
+        val id = client.send(Outgoing(to = listOf("you@test.example"), subject = "question", text = "x"), flagCopy = true)
+        client.send(Outgoing(to = listOf("you@test.example"), subject = "nudge", text = "x", inReplyTo = id), flagCopy = true)
+        client.ensureFolder("Tasks")
+        deliver("Ann <ann@example.com>", "task", "hello")
+        client.move("INBOX", client.list("INBOX").first { it.subject == "task" }.uid, "Tasks")
+        val f = client.followUps("Wartet", "Tasks")
+        assertEquals(setOf("question", "nudge"), f.waiting.map { it.subject }.toSet())
+        assertEquals(setOf(f.waiting.single { it.subject == "nudge" }.uid), f.nudges)
+        assertEquals(listOf("task"), f.tasks.map { it.subject })
     }
 }

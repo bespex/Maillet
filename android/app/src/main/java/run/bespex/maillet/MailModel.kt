@@ -20,6 +20,7 @@ import run.bespex.maillet.core.Outgoing
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.cancelAndJoin
 
@@ -155,7 +156,6 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
-        syncSettings()
         // New mail found in the background: read again once a reading under way is done.
         viewModelScope.launch {
             MailEvents.arrived.collect {
@@ -267,7 +267,8 @@ class MailModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Exchanges the shared settings with the server (A61), one exchange at a time; a change of the settings or the senders
-     * shows at once. Called at the start, after every change of a shared setting and with every refresh ([onlyIfChanged]: only when a folder "Maillet" changed).
+     * shows at once. Called after every change of a shared setting and after every reading
+     * of the main page ([onlyIfChanged]: only when a folder "Maillet" changed); not before, it would hold up the page.
      */
     fun syncSettings(chosen: Boolean = false, onlyIfChanged: Boolean = false) {
         if (sharedJob?.isActive == true && (!chosen || onlyIfChanged)) return
@@ -290,53 +291,59 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     /**
      * Reads the inbox (the newest mails, or, with an old inbox left lying, the ones since its cutoff), the starred mails (inbox and
      * sent) and the old task and wait folders of every account. "Im Blick" shows every undecided mail (A32): no days that count.
+     * The inbox of an account shows as soon as it is read; what waits elsewhere and the other accounts follow.
      */
     fun refresh() {
-        // Every refresh, by hand or not, asks whether the settings changed elsewhere: one short command per account.
-        syncSettings(onlyIfChanged = true)
-        if (focus.value.loading) return
-        focus.update { it.copy(loading = true) }
+        // Called from several threads: only one of them starts the reading.
+        if (focus.getAndUpdate { it.copy(loading = true) }.loading) return
         decided.value = prefs.decidedToday()
         viewModelScope.launch(Dispatchers.IO) {
             Contacts.ensure(getApplication())
             val showOld = oldOpen.value
-            val results = active().map { a ->
+            val begun = Timing.now()
+            val results = active().mapIndexed { n, a ->
                 async {
                     runCatching {
                         val c = client(a)
-                        val cut = prefs.oldBefore(a.id)
-                        val inbox = if (cut != null) c.listFrom("INBOX", dayStart(cut), 200) else c.list("INBOX", 200)
-                        val hidden = if (cut != null) c.countOld("INBOX", dayStart(cut)) else 0
-                        val unloaded = if (cut == null) (c.count("INBOX") - inbox.size).coerceAtLeast(0) else 0
-                        val older = if (cut != null && showOld) c.listBefore("INBOX", dayStart(cut), 100) else emptyList()
-                        val kept = c.listFlagged("INBOX", 100)
-                        val sent = c.folderFor(FolderRole.SENT)
-                        val waiting = (sent?.let { c.listFlagged(it, 50) } ?: emptyList()) +
-                            (c.resolveFolder(WAIT_FOLDER, false)?.let { c.list(it, 50) } ?: emptyList())
-                        val tasks = c.resolveFolder(TASK_FOLDER, false)?.let { c.list(it, 100) } ?: emptyList()
-                        val byId = waiting.mapNotNull { m -> m.messageId?.let { it.trim('<', '>') to m } }.toMap()
-                        // A waiting mail that answers a mail of one's own in "Gesendet" is a nudge.
-                        val nudges = waiting.filter { w -> w.folder == sent && w.inReplyTo != null && runCatching { c.findByMessageId(sent!!, w.inReplyTo!!) }.getOrNull() != null }.map { it.uid }.toSet()
-                        val items = buildList {
-                            inbox.filter { !it.flagged }.forEach { m ->
-                                add(Item(a, m, if (Contacts.aside(m)) Kind.NOISE else Kind.NEW, m.inReplyTo?.trim('<', '>')?.let(byId::get)))
+                        Timing.step(n, "connect") { c.connect() }
+                        val inbox = Timing.step(n, "inbox") { c.inbox(prefs.oldBefore(a.id)?.let(::dayStart), showOld) }
+                        fun items(waiting: Map<String, MailSummary>) = buildList {
+                            inbox.mails.filter { !it.flagged }.forEach { m ->
+                                add(Item(a, m, if (Contacts.aside(m)) Kind.NOISE else Kind.NEW, m.inReplyTo?.trim('<', '>')?.let(waiting::get)))
                             }
-                            kept.forEach { add(Item(a, it, Kind.KEPT)) }
-                            tasks.forEach { add(Item(a, it, Kind.TASK)) }
-                            waiting.forEach { add(Item(a, it, Kind.WAIT, followed = it.uid in nudges && it.folder == sent)) }
-                            older.forEach { add(Item(a, it, Kind.OLD)) }
+                            inbox.kept.forEach { add(Item(a, it, Kind.KEPT)) }
+                            inbox.older.forEach { add(Item(a, it, Kind.OLD)) }
                         }
-                        Triple(items, hidden, unloaded)
+                        focus.update { st ->
+                            val (rest, own) = st.items.partition { it.account.id != a.id || it.kind == Kind.WAIT || it.kind == Kind.TASK }
+                            val answered = own.mapNotNull { it.answerTo } + rest.filter { it.account.id == a.id && it.kind == Kind.WAIT }.map { it.mail }
+                            st.copy(items = rest + items(byId(answered)).filter { it.key !in leaving })
+                        }
+                        Timing.log("account $n inbox shown", begun)
+                        val more = Timing.step(n, "follow-ups") { c.followUps(WAIT_FOLDER, TASK_FOLDER) }
+                        val items = items(byId(more.waiting)) + more.tasks.map { Item(a, it, Kind.TASK) } +
+                            more.waiting.map { Item(a, it, Kind.WAIT, followed = it.uid in more.nudges && it.folder == more.sent) }
+                        Triple(items, inbox.hidden, inbox.unloaded)
                     }.let { a.id to it }
                 }
             }.awaitAll()
             val ok = results.mapNotNull { (_, r) -> r.getOrNull() }
             val errors = results.mapNotNull { (id, r) -> r.exceptionOrNull()?.let { id to (why(it)) } }.toMap()
             focus.value = FocusState(loading = false, loaded = true, items = ok.flatMap { it.first }.filter { it.key !in leaving }, errors = errors, old = ok.sumOf { it.second }, more = ok.sumOf { it.third }, checked = java.time.Instant.now())
+            Timing.log("all shown", begun)
             if (errors.isEmpty()) Notifier.sync(getApplication(), ok.flatMap { it.first })
+            // Every reading asks whether the settings changed elsewhere (one short command per account), the first one exchanges
+            // them. After the mails: both use the same connection.
+            syncSettings(onlyIfChanged = settingsRead)
+            if (ok.isNotEmpty()) settingsRead = true
             maybeTidy()
         }
     }
+
+    /** The settings were exchanged once in this run. */
+    @Volatile private var settingsRead = false
+
+    private fun byId(mails: List<MailSummary>) = mails.mapNotNull { m -> m.messageId?.let { it.trim('<', '>') to m } }.toMap()
 
     /** What the user wrote down for a decision: the thing, not the place (M8); the subject is cut at about 40 characters. */
     private fun said(act: Act, m: MailSummary, id: Int, plain: Int): String {

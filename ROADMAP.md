@@ -45,6 +45,7 @@ Ziel: Gmail läuft im Alltag sauber, und eine Meldung öffnet die richtige Mail 
 - [ ] T83 Gmail: endgültig Gelöschtes bleibt nicht in „Alle Nachrichten“
 - [ ] T84 Gmail: durch die Einrichtung führen
 - [x] T78 Antippen der Meldung zeigt immer die Mail
+- [x] T80 Abruf beschleunigen (Kaltstart Pixel 6, ein Konto: Lesen im Mittel 2,8 s → 0,9 s)
 - [ ] T79 Meldungen auch im Hintergrund wieder entfernen
 - [ ] T81 Gmail: Alltag mit einem echten Konto
 
