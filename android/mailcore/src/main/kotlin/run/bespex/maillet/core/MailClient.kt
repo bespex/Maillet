@@ -348,7 +348,7 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
      * one command, and leaves them unread. A mail without text is missing in the answer.
      */
     @Synchronized
-    fun previews(folder: String, uids: List<Long>): Map<Long, String> = withFolder(folder, Folder.READ_ONLY) { f ->
+    fun previews(folder: String, uids: List<Long>, validity: Long? = null): Map<Long, String> = withFolder(folder, Folder.READ_ONLY, validity) { f ->
         val messages = f.getMessagesByUID(uids.toLongArray()).filterNotNull().toTypedArray()
         if (messages.isEmpty()) return@withFolder emptyMap()
         f.fetch(messages, FetchProfile().apply { add(FetchProfile.Item.CONTENT_INFO); add(UIDFolder.FetchProfileItem.UID) })
@@ -449,10 +449,10 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
      * of what was moved (a mail without one cannot be brought back), so that the step can be undone.
      */
     @Synchronized
-    fun moveMany(folder: String, uids: List<Long>, target: String): List<String> {
+    fun moveMany(folder: String, uids: List<Long>, target: String, validity: Long? = null): List<String> {
         if (uids.isEmpty()) return emptyList()
         ensureFolder(target)
-        return withFolder(folder, Folder.READ_WRITE) { f ->
+        return withFolder(folder, Folder.READ_WRITE, validity) { f ->
             val messages = f.getMessagesByUID(uids.toLongArray()).filterNotNull().toTypedArray()
             if (messages.isEmpty()) return@withFolder emptyList()
             val profile = FetchProfile().apply { add("Message-ID") }
@@ -515,8 +515,8 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
     }
 
     @Synchronized
-    fun read(folder: String, uid: Long): MailBody = withFolder(folder, Folder.READ_ONLY) { f ->
-        val m = f.getMessageByUID(uid) ?: error("No mail with UID $uid in $folder")
+    fun read(folder: String, uid: Long, validity: Long? = null): MailBody = withFolder(folder, Folder.READ_ONLY, validity) { f ->
+        val m = f.getMessageByUID(uid) ?: throw MailGone(folder, uid)
         val parts = collect(m)
         MailBody(
             text = parts.text,
@@ -528,21 +528,21 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
     }
 
     @Synchronized
-    fun readAttachment(folder: String, uid: Long, partIndex: Int): ByteArray = withFolder(folder, Folder.READ_ONLY) { f ->
-        val m = f.getMessageByUID(uid) ?: error("No mail with UID $uid in $folder")
+    fun readAttachment(folder: String, uid: Long, partIndex: Int, validity: Long? = null): ByteArray = withFolder(folder, Folder.READ_ONLY, validity) { f ->
+        val m = f.getMessageByUID(uid) ?: throw MailGone(folder, uid)
         collect(m).attachments[partIndex].inputStream.use { it.readBytes() }
     }
 
     // ---------------------------------------------------------------- actions
 
     @Synchronized
-    fun setSeen(folder: String, uid: Long, seen: Boolean) = withFolder(folder, Folder.READ_WRITE) { f ->
+    fun setSeen(folder: String, uid: Long, seen: Boolean, validity: Long? = null) = withFolder(folder, Folder.READ_WRITE, validity) { f ->
         f.getMessageByUID(uid)?.setFlag(Flags.Flag.SEEN, seen)
     }
 
     /** Stars a mail ("Gemerkt") or takes the star away. */
     @Synchronized
-    fun setFlagged(folder: String, uid: Long, flagged: Boolean) = withFolder(folder, Folder.READ_WRITE) { f ->
+    fun setFlagged(folder: String, uid: Long, flagged: Boolean, validity: Long? = null) = withFolder(folder, Folder.READ_WRITE, validity) { f ->
         f.getMessageByUID(uid)?.setFlag(Flags.Flag.FLAGGED, flagged)
     }
 
@@ -551,10 +551,10 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
      * With [flagged] the star is set or taken away on the way (a mail that is done loses its star).
      */
     @Synchronized
-    fun move(folder: String, uid: Long, target: String, markSeen: Boolean = true, flagged: Boolean? = null) {
+    fun move(folder: String, uid: Long, target: String, markSeen: Boolean = true, flagged: Boolean? = null, validity: Long? = null) {
         ensureFolder(target)
-        withFolder(folder, Folder.READ_WRITE) { f ->
-            val m = f.getMessageByUID(uid) ?: error("No mail with UID $uid in $folder")
+        withFolder(folder, Folder.READ_WRITE, validity) { f ->
+            val m = f.getMessageByUID(uid) ?: throw MailGone(folder, uid)
             if (markSeen) m.setFlag(Flags.Flag.SEEN, true)
             if (flagged != null) m.setFlag(Flags.Flag.FLAGGED, flagged)
             val dest = store().getFolder(target)
@@ -642,7 +642,7 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
 
     /** Reads a draft back into something that can be edited. */
     @Synchronized
-    fun readDraft(folder: String, uid: Long): Outgoing = withFolder(folder, Folder.READ_ONLY) { f ->
+    fun readDraft(folder: String, uid: Long, validity: Long? = null): Outgoing = withFolder(folder, Folder.READ_ONLY, validity) { f ->
         val m = f.getMessageByUID(uid) as MimeMessage
         fun list(t: Message.RecipientType) = (m.getRecipients(t) ?: emptyArray()).map { (it as InternetAddress).address }
         Outgoing(
@@ -655,7 +655,7 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
 
     /** The files of a mail with their content, to send them along when it is forwarded. */
     @Synchronized
-    fun attachmentsOf(folder: String, uid: Long): List<Enclosure> = withFolder(folder, Folder.READ_ONLY) { f ->
+    fun attachmentsOf(folder: String, uid: Long, validity: Long? = null): List<Enclosure> = withFolder(folder, Folder.READ_ONLY, validity) { f ->
         (f.getMessageByUID(uid) as? MimeMessage)?.let(::enclosures) ?: emptyList()
     }
 
@@ -666,6 +666,12 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
             listOf(Enclosure(decodeName(p.fileName) ?: "file", runCatching { ContentType(p.contentType).baseType }.getOrDefault("application/octet-stream"), p.inputStream.use { it.readBytes() }))
         else -> emptyList()
     }
+
+    /** The mail is not in the folder (any more). */
+    class MailGone(folder: String, uid: Long) : IllegalStateException("No mail with UID $uid in $folder")
+
+    /** The server gave the mails of the folder new numbers: the ones at hand mean other mails now, so nothing was done. */
+    class Renumbered(folder: String) : IllegalStateException("The mails of $folder have new numbers")
 
     /** The mail went out, but its copy in the sent folder could not be written. */
     class CopyFailed(val messageId: String, cause: Throwable) : Exception("Sent, but the copy in the sent folder failed: ${cause.message}", cause)
@@ -782,9 +788,11 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
 
     // ---------------------------------------------------------------- helpers
 
-    private fun <T> withFolder(name: String, mode: Int, block: (IMAPFolder) -> T): T {
+    /** [validity]: the UIDVALIDITY under which the caller was given the UIDs it names ([MailSummary.validity]); under another one they mean other mails. */
+    private fun <T> withFolder(name: String, mode: Int, validity: Long? = null, block: (IMAPFolder) -> T): T {
         val f = openFolder(name, mode)
         try {
+            if (validity != null && validity != f.uidValidity) throw Renumbered(name)
             return block(f)
         } finally {
             runCatching { f.close(false) }
@@ -836,6 +844,7 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
             cc = (mm.getRecipients(Message.RecipientType.CC) ?: emptyArray()).filterIsInstance<InternetAddress>().map { Person(it.personal, it.address ?: "") },
             replyTo = runCatching { mm.getHeader("Reply-To")?.let { mm.replyTo.toList() } }.getOrNull().orEmpty()
                 .filterIsInstance<InternetAddress>().map { Person(it.personal, it.address ?: "") },
+            validity = f.uidValidity,
         )
     }
 

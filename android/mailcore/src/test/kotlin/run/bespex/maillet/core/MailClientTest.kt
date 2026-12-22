@@ -596,6 +596,25 @@ class MailClientTest {
     }
 
     @Test
+    fun aNumberFromBeforeTheMailboxWasRenumberedTouchesNoOtherMail() {
+        deliver("Ann <ann@example.com>", "one", "hello")
+        val m = client.inbox().mails.single()
+        val old = m.validity!! - 1
+        fun refused(what: () -> Unit) { kotlin.test.assertFailsWith<MailClient.Renumbered> { what() } }
+        // Also right after a new reading: what counts is when the number was handed out.
+        refused { client.move("INBOX", m.uid, "Archive", validity = old) }
+        refused { client.moveMany("INBOX", listOf(m.uid), "Archive", old) }
+        refused { client.setFlagged("INBOX", m.uid, true, old) }
+        refused { client.setSeen("INBOX", m.uid, true, old) }
+        refused { client.read("INBOX", m.uid, old) }
+        refused { client.previews("INBOX", listOf(m.uid), old) }
+        assertEquals(m, client.list("INBOX").single())
+        client.move("INBOX", m.uid, "Archive", validity = m.validity)
+        assertEquals(0, client.list("INBOX").size)
+        kotlin.test.assertFailsWith<MailClient.MailGone> { client.move("INBOX", m.uid, "Archive", validity = m.validity) }
+    }
+
+    @Test
     fun aSecondReadingSeesChangesMadeElsewhere() {
         repeat(3) { deliver("Ann <ann@example.com>", "mail $it", "hello") }
         MailClient(account).use { c ->

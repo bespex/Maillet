@@ -124,7 +124,9 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
                     fun dot() { if (!first) Text(" · ", color = mq.muted, fontSize = 13.sp); first = false }
                     if (news.isNotEmpty()) { dot(); Rolling(news.size) { n -> Text(pluralStringResource(R.plurals.n_open, n, n), color = mq.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1) } }
                     if (v.noise.isNotEmpty()) { dot(); Text(pluralStringResource(R.plurals.n_aside, v.noise.size, v.noise.size), color = mq.muted, fontSize = 13.sp, maxLines = 1) }
-                    if (decided > 0) { dot(); Text(stringResource(R.string.decided_today, decided), color = mq.muted, fontSize = 13.sp, maxLines = 1) }
+                    // While the server has not answered, or cannot be reached: how old this is.
+                    state.asOf?.let { t -> dot(); Text(asOf(t), color = mq.muted, fontSize = 13.sp, maxLines = 1) }
+                    if (decided > 0 && state.asOf == null) { dot(); Text(stringResource(R.string.decided_today, decided), color = mq.muted, fontSize = 13.sp, maxLines = 1) }
                 }
             })
             }

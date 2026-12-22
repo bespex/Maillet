@@ -202,6 +202,7 @@
     <string name="all_accounts">Alle Konten</string>
     <string name="oldest">älteste: %1$s</string>
     <string name="checked_at">geprüft %1$s</string>
+    <string name="as_of">Stand von %1$s</string>
     <string name="no_own_folders">Noch keine eigenen Ordner</string>
     <string name="folder_empty">leer</string>
     <plurals name="n_mails">
@@ -339,6 +340,7 @@
     <string name="err_timeout">Der Server antwortet nicht (Zeitüberschreitung). Gleich noch einmal versuchen.</string>
     <string name="err_tls">Die gesicherte Verbindung ist fehlgeschlagen: Sicherheitseinstellung und Zertifikat des Servers prüfen.</string>
     <string name="err_no_folder">Diesen Ordner gibt es auf dem Server nicht.</string>
+    <string name="err_renumbered">Das Postfach hat sich auf dem Server geändert. Die Liste wird neu gelesen, es ist nichts passiert.</string>
     <string name="err_no_trash">Der Server hat keinen Papierkorb, die Mail lässt sich nicht löschen.</string>
     <string name="check_ok_both">✓ IMAP · SMTP</string>
     <string name="unit_seconds">%1$d s</string>

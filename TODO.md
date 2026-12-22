@@ -147,9 +147,6 @@
 - [ ] T70 Diensttyp für „Sofort“ klären
   - Warum: Der Dienst läuft als `dataSync`; ab Android 15 dürfen solche Dienste zusammen höchstens sechs Stunden je Tag laufen, danach beendet sie das System (Wissen über die Plattform, nicht gemessen).
   - Fertig, wenn: ein passender Typ gewählt ist (`specialUse` oder `remoteMessaging`), `onTimeout` sauber auf Abfragen zurückfällt und T11 auf einem Handy mit Android 15 oder neuer über mehr als sechs Stunden läuft; Ergebnis in `android/docs/ENTSCHEIDUNGEN.md`.
-- [ ] T71 Letzter Stand ohne Netz
-  - Warum: Jeder Start liest alles neu; ohne Netz ist die Liste leer, bei einem Kontofehler verschwinden die Mails des Kontos.
-  - Fertig, wenn: die App beim Start sofort den letzten Stand zeigt (als „Stand von …“ gekennzeichnet) und ein Kontofehler die Mails des Kontos stehen lässt. Kein eigener Abgleich: Der Stand ist ein Zwischenspeicher, der sich jederzeit neu aufbaut.
 - [ ] T72 Hinweis auf eine neue Version
   - Warum: Die App wird als APK verteilt und erfährt von Updates nichts, auch nicht von Sicherheitskorrekturen.
   - Fertig, wenn: die Einstellungen eine neuere Version (`android-v*`) nennen und zum Download führen; ohne Nutzerdaten in der Anfrage.

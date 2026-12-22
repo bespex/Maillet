@@ -19,6 +19,7 @@ import run.bespex.maillet.core.MailSummary
 import run.bespex.maillet.core.Outgoing
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.stateIn
@@ -53,12 +54,19 @@ data class FocusState(
     val items: List<Item> = emptyList(),
     /** Per account id: what went wrong when reading it. */
     val errors: Map<String, String> = emptyMap(),
-    /** Mails of the old inbox that are left lying and hidden (A32), and older ones of the inbox that are not loaded. */
-    val old: Int = 0,
-    val more: Int = 0,
+    /** By account id: also how many mails of the old inbox are left lying and hidden (A32), and how many older ones of the inbox are not loaded. */
+    val reads: Map<String, Read> = emptyMap(),
     /** When the accounts were last read. */
     val checked: java.time.Instant? = null,
-)
+) {
+    val old: Int get() = reads.values.sumOf { it.hidden }
+    val more: Int get() = reads.values.sumOf { it.unloaded }
+    /** What is shown comes, at least for one account, from an earlier reading: the time of the oldest one. Null when all is fresh. */
+    val asOf: java.time.Instant? get() = reads.values.filter { !it.fresh }.minOfOrNull { it.at }
+}
+
+/** The reading of one account that is shown: when it was, how much it left out, and whether it is the latest one asked for. */
+data class Read(val at: java.time.Instant, val hidden: Int, val unloaded: Int, val fresh: Boolean)
 
 /** A folder of one account, or the folders with the same [role] of several accounts together (A35). */
 data class Place(val targets: List<Pair<Account, FolderInfo>>, val role: FolderRole? = targets.first().second.role)
@@ -98,7 +106,9 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     val store = AccountStore(app)
     val prefs = Prefs(app)
     val accounts = MutableStateFlow(store.load())
-    val focus = MutableStateFlow(FocusState())
+    /** The last reading of each account, shown at the start until the server has answered (A65). */
+    private val snapshots = SnapshotStore(app)
+    val focus = MutableStateFlow(lastState())
     val undo = MutableStateFlow<Undo?>(null)
     val problem = MutableStateFlow<String?>(null)
     /** How many mails were decided today (A33); only on this phone. */
@@ -155,7 +165,42 @@ class MailModel(app: Application) : AndroidViewModel(app) {
         ready = true; seeded = true
     }
 
+    /** What the last run saw. An account without a snapshot leaves the page "not loaded": nothing may look empty that is only unknown. */
+    private fun lastState(): FocusState {
+        val from = Timing.now()
+        val found = active().associateWith { snapshots.load(it.id) }
+        val known = found.mapNotNull { (a, s) -> s?.let { a to it } }
+        val items = known.flatMap { (a, s) ->
+            s.entries.mapNotNull { e -> Kind.entries.firstOrNull { it.name == e.kind }?.let { Item(a, e.mail, it, e.answerTo, followed = e.followed) } }
+        }
+        Timing.log("last state", from)
+        return FocusState(loaded = found.isNotEmpty() && known.size == found.size, items = items, reads = known.associate { (a, s) -> a.id to Read(s.read, s.hidden, s.unloaded, fresh = false) })
+    }
+
+    /** Keeps what is shown for the next start, without the unfolded old inbox. */
+    private fun keepState(st: FocusState) {
+        val byAccount = st.items.filter { it.kind != Kind.OLD }.groupBy { it.account.id }
+        active().forEach { a ->
+            val r = st.reads[a.id] ?: return@forEach
+            snapshots.save(a.id, run.bespex.maillet.core.Snapshot(java.time.Instant.ofEpochMilli(r.at.toEpochMilli()), r.hidden, r.unloaded,
+                byAccount[a.id].orEmpty().map { run.bespex.maillet.core.Snapshot.Entry(it.mail, it.kind.name, it.answerTo, it.followed) }))
+        }
+    }
+
+    /** The mail as it is on the page now: what [putBack] needs when the server does not follow. */
+    private fun onPage(item: Item) = focus.value.items.firstOrNull { it.key == item.key }
+
+    /** The server did not follow a decision: the mail stands where it stood, also when it cannot be read again (no connection). */
+    private fun putBack(was: Item?, e: Throwable) {
+        // Gone or renumbered: the list was out of date, only a new reading knows better.
+        if (was == null || e is MailClient.MailGone || e is MailClient.Renumbered) return
+        focus.update { st -> st.copy(items = st.items.filter { it.key != was.key } + was) }
+    }
+
     init {
+        // Decisions are kept too, or a mail already dealt with would show up again at the next start.
+        @OptIn(kotlinx.coroutines.FlowPreview::class)
+        viewModelScope.launch(Dispatchers.IO) { focus.debounce(500).collect { if (!it.loading) keepState(it) } }
         // New mail found in the background: read again once a reading under way is done.
         viewModelScope.launch {
             MailEvents.arrived.collect {
@@ -222,12 +267,20 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     fun saveAccount(a: Account) {
         // The first account: the app announces nothing by itself, so the question is put once (A9).
         if (accounts.value.isEmpty() && prefs.notifyMode == "off" && !prefs.notifyAsked) { prefs.notifyAsked = true; askNotify.value = true }
+        val before = accounts.value.firstOrNull { it.id == a.id }?.settings
+        if (before != null && (before.imap.host != a.settings.imap.host || before.user != a.settings.user)) dropState(a.id)
         store.upsert(a)
         synchronized(this) { clients.remove(a.id)?.close() }
         accounts.value = store.load()
         Background.apply(getApplication(), prefs, reload = true)
         refresh()
         syncSettings()
+    }
+
+    /** Another mailbox, or none: nothing of the old one is shown or kept. */
+    private fun dropState(id: String) {
+        focus.update { st -> st.copy(items = st.items.filter { it.account.id != id }, reads = st.reads - id) }
+        snapshots.remove(id)
     }
 
     /** The account that takes over the shared settings when [a] goes: the next one with a known mailbox, not the same mailbox. */
@@ -252,6 +305,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
             store.remove(id)
             synchronized(this@MailModel) { clients.remove(id)?.close() }
             accounts.value = store.load()
+            dropState(id)
             Background.apply(getApplication(), prefs, reload = true)
             refresh()
         }
@@ -323,15 +377,24 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                         val more = Timing.step(n, "follow-ups") { c.followUps(WAIT_FOLDER, TASK_FOLDER) }
                         val items = items(byId(more.waiting)) + more.tasks.map { Item(a, it, Kind.TASK) } +
                             more.waiting.map { Item(a, it, Kind.WAIT, followed = it.uid in more.nudges && it.folder == more.sent) }
-                        Triple(items, inbox.hidden, inbox.unloaded)
+                        items to Read(java.time.Instant.now(), inbox.hidden, inbox.unloaded, fresh = true)
                     }.let { a.id to it }
                 }
             }.awaitAll()
-            val ok = results.mapNotNull { (_, r) -> r.getOrNull() }
+            val ok = results.mapNotNull { (id, r) -> r.getOrNull()?.let { id to it } }.toMap()
+            val found = ok.values.flatMap { it.first }
             val errors = results.mapNotNull { (id, r) -> r.exceptionOrNull()?.let { id to (why(it)) } }.toMap()
-            focus.value = FocusState(loading = false, loaded = true, items = ok.flatMap { it.first }.filter { it.key !in leaving }, errors = errors, old = ok.sumOf { it.second }, more = ok.sumOf { it.third }, checked = java.time.Instant.now())
+            // An account that could not be read keeps what an earlier reading found.
+            val failed = active().filter { it.id in errors }.associateBy { it.id }
+            focus.update { st ->
+                val left = st.items.mapNotNull { i -> failed[i.account.id]?.let { i.copy(account = it) } }
+                FocusState(
+                    loading = false, loaded = true, items = (found + left).filter { it.key !in leaving }, errors = errors,
+                    reads = ok.mapValues { it.value.second } + st.reads.filterKeys { it in failed }.mapValues { it.value.copy(fresh = false) }, checked = java.time.Instant.now(),
+                )
+            }
             Timing.log("all shown", begun)
-            if (errors.isEmpty()) Notifier.sync(getApplication(), ok.flatMap { it.first })
+            if (errors.isEmpty()) Notifier.sync(getApplication(), found)
             // Every reading asks whether the settings changed elsewhere (one short command per account), the first one exchanges
             // them. After the mails: both use the same connection.
             syncSettings(onlyIfChanged = settingsRead)
@@ -397,7 +460,10 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     fun decide(item: Item, act: Act, target: String? = null) {
         if (act == Act.KEEP) { keep(item, true); return }
         if (item.kind == Kind.WAIT && act == Act.DONE) { endWaiting(item); return }
-        focus.update { st -> st.copy(items = st.items.filter { it.key != item.key }, old = if (item.kind == Kind.OLD) st.old - 1 else st.old) }
+        val was = onPage(item)
+        fun hidden(by: Int) = focus.update { st -> if (item.kind != Kind.OLD) st else st.copy(reads = st.reads.mapValues { (id, r) -> if (id == item.account.id) r.copy(hidden = r.hidden + by) else r }) }
+        focus.update { st -> st.copy(items = st.items.filter { it.key != item.key }) }
+        hidden(-1)
         leaving += item.key
         if (act != Act.SEND) countDecided(item, 1)
         viewModelScope.launch(Dispatchers.IO) {
@@ -412,10 +478,10 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                 }
                 val origin = item.mail.folder
                 // Back into the inbox it comes as it was: read or not.
-                c.move(origin, item.mail.uid, dest, markSeen = act != Act.RESTORE, flagged = false)
+                c.move(origin, item.mail.uid, dest, markSeen = act != Act.RESTORE, flagged = false, validity = item.mail.validity)
                 Notifier.cancel(getApplication(), item.account.id, item.mail.folder, item.mail.uid)
                 // The answer to a mail that was waited for has been dealt with: the star on the sent mail ends.
-                item.answerTo?.let { w -> runCatching { c.setFlagged(w.folder, w.uid, false) } }
+                item.answerTo?.let { w -> runCatching { c.setFlagged(w.folder, w.uid, false, w.validity) } }
                 if (item.isWish(focusKey.value)) setFocus(null)
                 item.mail.messageId?.let { id ->
                     val text = when (act) {
@@ -434,17 +500,24 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                 }
-            }.onFailure { leaving -= item.key; problem.value = why(it); refresh() }
+            }.onFailure {
+                leaving -= item.key
+                putBack(was, it); hidden(1)
+                if (act != Act.SEND) countDecided(item, -1)
+                problem.value = why(it)
+                refresh()
+            }
         }
     }
 
     /** "Merken" sets the star, "Merken aufheben" takes it away; the mail stays in its folder. */
     fun keep(item: Item, on: Boolean) {
         if (item.kind == Kind.TASK || item.kind == Kind.WAIT) return
+        val was = onPage(item)
         setKind(item, if (on) Kind.KEPT else if (Contacts.aside(item.mail)) Kind.NOISE else Kind.NEW, on)
         if (on && item.isWish(focusKey.value)) setFocus(null)
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { client(item.account).setFlagged(item.mail.folder, item.mail.uid, on) }.onFailure { problem.value = why(it); refresh() }
+            runCatching { client(item.account).setFlagged(item.mail.folder, item.mail.uid, on, item.mail.validity) }.onFailure { putBack(was, it); problem.value = why(it); refresh() }
         }
         if (on) undo.value = Undo(Act.KEEP, 6, said(Act.KEEP, item.mail, R.string.msg_kept_x, R.string.msg_kept)) { keep(item.copy(kind = Kind.KEPT, mail = item.mail.copy(flagged = true)), false) }
     }
@@ -452,15 +525,16 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     /** "Nicht mehr erwarten": the star of a mail that waits for an answer ends; a mail of the old wait folder is done (A8). */
     fun endWaiting(item: Item) {
         if (item.kind != Kind.WAIT) return
-        if (!item.mail.flagged) { focus.update { st -> st.copy(items = st.items.filter { it.key != item.key }) }; decideLegacyWait(item); return }
+        if (!item.mail.flagged) { decideLegacyWait(item); return }
+        val was = onPage(item)
         focus.update { st -> st.copy(items = st.items.filter { it.key != item.key }) }
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { client(item.account).setFlagged(item.mail.folder, item.mail.uid, false) }.onFailure { problem.value = why(it); refresh() }
+            runCatching { client(item.account).setFlagged(item.mail.folder, item.mail.uid, false, item.mail.validity) }.onFailure { putBack(was, it); problem.value = why(it); refresh() }
         }
         val who = item.mail.to.firstOrNull()?.display ?: ""
         undo.value = Undo(Act.DONE, 6, getApplication<Application>().getString(R.string.msg_not_expected, who)) {
             viewModelScope.launch(Dispatchers.IO) {
-                runCatching { client(item.account).setFlagged(item.mail.folder, item.mail.uid, true) }.onFailure { problem.value = why(it) }
+                runCatching { client(item.account).setFlagged(item.mail.folder, item.mail.uid, true, item.mail.validity) }.onFailure { problem.value = why(it) }
                 refresh()
             }
         }
@@ -488,15 +562,16 @@ class MailModel(app: Application) : AndroidViewModel(app) {
         setFocus(item)
         when (item.kind) {
             Kind.KEPT -> {
+                val was = onPage(item)
                 setKind(item, Kind.NEW, false)
                 viewModelScope.launch(Dispatchers.IO) {
-                    runCatching { client(item.account).setFlagged(item.mail.folder, item.mail.uid, false) }.onFailure { problem.value = why(it); refresh() }
+                    runCatching { client(item.account).setFlagged(item.mail.folder, item.mail.uid, false, item.mail.validity) }.onFailure { putBack(was, it); problem.value = why(it); refresh() }
                 }
             }
             Kind.TASK -> viewModelScope.launch(Dispatchers.IO) {
                 runCatching {
                     val c = client(item.account)
-                    c.move(item.mail.folder, item.mail.uid, "INBOX", markSeen = false, flagged = false)
+                    c.move(item.mail.folder, item.mail.uid, "INBOX", markSeen = false, flagged = false, validity = item.mail.validity)
                     val uid = item.mail.messageId?.let { c.findByMessageId("INBOX", it) }
                     if (uid != null && item.mailId == null) setFocus("${item.account.id}/INBOX/$uid")
                 }.onFailure { problem.value = why(it) }
@@ -605,10 +680,10 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                 runCatching {
                     val c = client(a)
                     val dest = c.archiveFolder(a.archiveFolder)
-                    val ids = mails.map { it.mail.uid }.chunked(100).flatMap { c.moveMany("INBOX", it, dest) }
+                    val ids = mails.groupBy { it.mail.validity }.flatMap { (v, l) -> l.map { it.mail.uid }.chunked(100).flatMap { c.moveMany("INBOX", it, dest, v) } }
                     moved += a to ids
                     mails.forEach { Notifier.cancel(getApplication(), a.id, it.mail.folder, it.mail.uid) }
-                }.onFailure { failed = it }
+                }.onFailure { e -> failed = e; mails.forEach { putBack(it, e) } }
             }
             failed?.let { problem.value = why(it) }
             val app = getApplication<Application>()
@@ -669,6 +744,8 @@ class MailModel(app: Application) : AndroidViewModel(app) {
 
     internal fun send(account: Account, out: Outgoing, expectAnswer: Boolean, finish: Item?, draft: Pair<String, Long>?, chase: Item? = null, origin: Layer.Compose? = null) {
         val seconds = prefs.undoSendSeconds
+        val answered = finish?.let(::onPage)
+        fun notSent() { answered?.let { a -> focus.update { st -> if (st.items.any { it.key == a.key }) st else st.copy(items = st.items + a) } } }
         finish?.let { f -> focus.update { st -> st.copy(items = st.items.filter { it.key != f.key }) } }
         pending.update { it + 1 }
         val id = origin?.writing?.id ?: java.util.UUID.randomUUID().toString()
@@ -698,6 +775,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
             // "Antwort erwartet": the copy in "Gesendet" gets the star, and shows under "Gemerkt" as "Wartet auf Antwort".
             val failure = runCatching { c.send(out, flagCopy = expectAnswer) }.exceptionOrNull()
             if (failure != null && failure !is MailClient.CopyFailed) {
+                notSent()
                 back(why(failure))
                 refresh()
                 return@launch
@@ -707,7 +785,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
             if (failure != null) problem.value = failure.message
             kept.get()?.let { d -> runCatching { c.delete(d.first, d.second) } }
             // A nudge: the star moves from the old mail to the new one.
-            chase?.let { w -> runCatching { c.setFlagged(w.mail.folder, w.mail.uid, false) } }
+            chase?.let { w -> runCatching { c.setFlagged(w.mail.folder, w.mail.uid, false, w.mail.validity) } }
             finish?.let { decide(it, Act.DONE) }
             refresh()
         } finally { pending.update { it - 1 } } }
@@ -718,7 +796,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                 try {
                     job.cancelAndJoin()
                     problem.value = null
-                    if (sent.get()) problem.value = getApplication<Application>().getString(R.string.msg_sent_already) else back(null)
+                    if (sent.get()) problem.value = getApplication<Application>().getString(R.string.msg_sent_already) else { notSent(); back(null) }
                     refresh()
                 } finally { pending.update { it - 1 } }
             }
@@ -750,12 +828,12 @@ class MailModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) { runCatching { client(account).delete(old.first, old.second) } }
     }
 
-    suspend fun readDraft(item: Item): Outgoing = withContext(Dispatchers.IO) { client(item.account).readDraft(item.mail.folder, item.mail.uid) }
+    suspend fun readDraft(item: Item): Outgoing = withContext(Dispatchers.IO) { client(item.account).readDraft(item.mail.folder, item.mail.uid, item.mail.validity) }
 
     /** The files of a mail, to forward them along. */
-    suspend fun attachments(item: Item): List<run.bespex.maillet.core.Enclosure> = withContext(Dispatchers.IO) { client(item.account).attachmentsOf(item.mail.folder, item.mail.uid) }
+    suspend fun attachments(item: Item): List<run.bespex.maillet.core.Enclosure> = withContext(Dispatchers.IO) { client(item.account).attachmentsOf(item.mail.folder, item.mail.uid, item.mail.validity) }
 
-    suspend fun body(item: Item): MailBody = withContext(Dispatchers.IO) { client(item.account).read(item.mail.folder, item.mail.uid) }
+    suspend fun body(item: Item): MailBody = withContext(Dispatchers.IO) { client(item.account).read(item.mail.folder, item.mail.uid, item.mail.validity) }
 
     /** Mails marked as read in this run, so that the lists show it before the next look at the server. */
     val seenNow = MutableStateFlow<Set<String>>(emptySet())
@@ -765,13 +843,13 @@ class MailModel(app: Application) : AndroidViewModel(app) {
         if (item.mail.seen || item.outgoing || item.key in seenNow.value) return
         seenNow.value = seenNow.value + item.key
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { client(item.account).setSeen(item.mail.folder, item.mail.uid, true) }
+            runCatching { client(item.account).setSeen(item.mail.folder, item.mail.uid, true, item.mail.validity) }
                 .onFailure { seenNow.value = seenNow.value - item.key; problem.value = why(it) }
         }
     }
 
     suspend fun attachment(item: Item, index: Int): ByteArray = withContext(Dispatchers.IO) {
-        client(item.account).readAttachment(item.mail.folder, item.mail.uid, index)
+        client(item.account).readAttachment(item.mail.folder, item.mail.uid, index, item.mail.validity)
     }
 
     /** Creates the folder [name] below [path] (the parts of the parent) among the folders [own] the user has; the server's prefix is kept. */
@@ -819,8 +897,8 @@ class MailModel(app: Application) : AndroidViewModel(app) {
         val missing = synchronized(previewsAsked) { items.filter { previewsAsked.add(it.key) } }
         if (missing.isEmpty()) return
         viewModelScope.launch(Dispatchers.IO) {
-            for (group in missing.groupBy { it.account to it.mail.folder }.values) for (part in group.chunked(40)) {
-                runCatching { client(part.first().account).previews(part.first().mail.folder, part.map { it.mail.uid }) }
+            for (group in missing.groupBy { Triple(it.account, it.mail.folder, it.mail.validity) }.values) for (part in group.chunked(40)) {
+                runCatching { client(part.first().account).previews(part.first().mail.folder, part.map { it.mail.uid }, part.first().mail.validity) }
                     .onSuccess { texts -> previews.update { all -> all + part.associate { it.key to texts[it.mail.uid].orEmpty() } } }
                     // Without the texts the list is still complete; the next look asks again.
                     .onFailure { synchronized(previewsAsked) { part.forEach { previewsAsked.remove(it.key) } } }

@@ -159,7 +159,7 @@ private fun AccountsPart(model: MailModel, onEditAccount: (Account?) -> Unit) {
     accounts.forEach { a ->
         val err = errors[a.id]
         Row(Modifier.fillMaxWidth().ruled(mq.line).clickable { onEditAccount(a) }.padding(horizontal = 6.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(12.dp).clip(CircleShape).background(when { a.disabled -> mq.muted; err != null -> mq.amber; focus.loaded -> mq.ok; else -> mq.muted }))
+            Box(Modifier.size(12.dp).clip(CircleShape).background(when { a.disabled -> mq.muted; err != null -> mq.amber; focus.reads[a.id]?.fresh == true -> mq.ok; else -> mq.muted }))
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
                 Text(a.label, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text(err ?: if (a.disabled) stringResource(R.string.disabled) else a.settings.address, color = if (err != null) mq.amber else mq.muted, fontSize = 13.sp)

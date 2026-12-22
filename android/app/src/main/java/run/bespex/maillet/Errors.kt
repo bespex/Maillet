@@ -26,6 +26,8 @@ object Errors {
             when (t) {
                 is AuthenticationFailedException -> return c.getString(R.string.err_auth)
                 is NoTrashFolder -> return c.getString(R.string.err_no_trash)
+                is run.bespex.maillet.core.MailClient.MailGone -> return c.getString(R.string.mail_gone)
+                is run.bespex.maillet.core.MailClient.Renumbered -> return c.getString(R.string.err_renumbered)
                 is FolderNotFoundException -> return c.getString(R.string.err_no_folder)
                 is UnknownHostException, is ConnectException, is NoRouteToHostException -> return c.getString(R.string.err_no_network)
                 is SocketTimeoutException -> return c.getString(R.string.err_timeout)

@@ -177,3 +177,12 @@ fun Rolling(value: Int, content: @Composable (Int) -> Unit) {
         label = "roll",
     ) { content(it) }
 }
+
+/** "Stand 14:03" for a list that comes from an earlier reading; with the day when that was not today. */
+@Composable
+fun asOf(t: java.time.Instant): String {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val time = android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date.from(t))
+    val today = android.text.format.DateUtils.isToday(t.toEpochMilli())
+    return androidx.compose.ui.res.stringResource(R.string.as_of, if (today) time else android.text.format.DateFormat.getDateFormat(ctx).format(java.util.Date.from(t)) + " " + time)
+}

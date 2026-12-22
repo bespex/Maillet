@@ -160,7 +160,7 @@ Ziel: „Sofort“ läuft dauerhaft, die App zeigt auch ohne Netz etwas, und der
 Voraussetzung: keine (T70 zusammen mit T11)
 
 - [ ] T70 Diensttyp für „Sofort“ klären
-- [ ] T71 Letzter Stand ohne Netz
+- [x] T71 Letzter Stand ohne Netz
 - [ ] T72 Hinweis auf eine neue Version
 - [ ] T73 Gemeinsame Prüfung mit dem Desktop
 - [ ] T74 Fremde Dateien und große Anhänge

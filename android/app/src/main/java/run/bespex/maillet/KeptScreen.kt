@@ -54,13 +54,14 @@ fun KeptScreen(model: MailModel, onOpen: (Item) -> Unit, onAddAccount: () -> Uni
     val accounts by model.accounts.collectAsState()
     val v = keptView(state.items)
     val detail = if (v.toDo.isNotEmpty()) pluralStringResource(R.plurals.n_kept, v.toDo.size, v.toDo.size) else null
+    val old = state.asOf?.let { asOf(it) }
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = model::refresh, modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
         val screen = maxHeight
         var headHeight by remember { mutableStateOf(0.dp) }
         val density = androidx.compose.ui.platform.LocalDensity.current
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-            Box(Modifier.onSizeChanged { headHeight = with(density) { it.height.toDp() } }) { Header(stringResource(R.string.nav_kept), detail) }
+            Box(Modifier.onSizeChanged { headHeight = with(density) { it.height.toDp() } }) { Header(stringResource(R.string.nav_kept), listOfNotNull(detail, old).joinToString(" · ").ifEmpty { null }) }
             if (accounts.isEmpty()) {
                 Text(stringResource(R.string.no_account), color = mq.muted, fontSize = 17.sp)
                 PrimaryButton(stringResource(R.string.add_account), onAddAccount, Modifier.padding(top = 16.dp))

@@ -57,6 +57,8 @@ data class MailSummary(
     val cc: List<Person> = emptyList(),
     /** Where answers should go when the sender asks for another address (`Reply-To`). */
     val replyTo: List<Person> = emptyList(),
+    /** The UIDVALIDITY of the folder [uid] belongs to: under another one the number means another mail. */
+    val validity: Long? = null,
 )
 
 data class Attachment(val fileName: String, val contentType: String, val size: Int, val partIndex: Int)

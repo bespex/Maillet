@@ -202,6 +202,7 @@
     <string name="all_accounts">All accounts</string>
     <string name="oldest">oldest: %1$s</string>
     <string name="checked_at">checked %1$s</string>
+    <string name="as_of">as of %1$s</string>
     <string name="no_own_folders">No folders of your own yet</string>
     <string name="folder_empty">empty</string>
     <plurals name="n_mails">
@@ -337,6 +338,7 @@
     <string name="err_timeout">The server does not answer (timeout). Try again in a moment.</string>
     <string name="err_tls">The secured connection failed: check the security setting and the server\'s certificate.</string>
     <string name="err_no_folder">The server has no such folder.</string>
+    <string name="err_renumbered">The mailbox has changed on the server. The list is read again; nothing was done.</string>
     <string name="err_no_trash">The server has no trash folder, so the mail cannot be deleted.</string>
     <string name="check_ok_both">✓ IMAP · SMTP</string>
     <string name="unit_seconds">%1$d s</string>
