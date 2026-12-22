@@ -7,7 +7,7 @@ is no server of ours in between.
 
 Status: first release 0.1.0 in preparation. Mail reading, deciding, writing, replying, forwarding and
 notifications work; search, contacts and attachments are still to come. The concept, the decisions and the
-open points (in German) are in [`docs/`](docs/) and `TODO.md`.
+open points (in German) are in [`docs/`](docs/) and [`../TODO.md`](../TODO.md).
 
 ## Install
 

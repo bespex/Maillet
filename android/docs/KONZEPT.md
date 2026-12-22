@@ -1,6 +1,6 @@
 # Konzept: Maillet auf Android
 
-Stand: 2026-12-12. Entscheidungen in `ENTSCHEIDUNGEN.md`, Offenes in `../TODO.md`. Vorlage ist der Desktop
+Stand: 2026-12-12. Entscheidungen in `ENTSCHEIDUNGEN.md`, Offenes in `../../TODO.md`. Vorlage ist der Desktop
 (`../../desktop`), Werkzeugkette und Arbeitsweise kommen von `../../../Tasqlet/android`.
 
 ## 1. Ziel
@@ -61,7 +61,7 @@ Das Auseinanderlaufen lässt sich bei B klein halten: Die Einstufung besteht aus
 denselben Beispielmails wie am Desktop geprüft, die als Testdateien in beiden Repositories liegen. Die Entscheidung
 steht in A5: **Weg B**, mit Machbarkeitstest, bevor mehr gebaut wird.
 
-## 4. Etappen (bestätigt, A9; Stand in `../ROADMAP.md`)
+## 4. Etappen (bestätigt, A9; Stand in `../../ROADMAP.md`)
 
 1. **Oberfläche zuerst:** Click-Dummy (`docs/click-dummy/`, wie bei `Tasqlet-Android`) für Bearbeiten, Lesen,
    Schreiben, Postfächer und Suche; Beschreibung in `UI-KONZEPT.md`; Abnahme durch den Nutzer.

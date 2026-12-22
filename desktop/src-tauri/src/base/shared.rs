@@ -1,4 +1,4 @@
-//! Settings that every device of the user shares, kept as a mail in the folder "Maillet" of the accounts (T33, A61 of the
+//! Settings that every device of the user shares, kept as a mail in the folder "Maillet" of the accounts (T133, A61 of the
 //! Android app; its `docs/EINSTELLUNGEN-AUF-DEM-SERVER.md` is the description). The Android app has the same rules in
 //! `mailcore/.../SharedSettings.kt`; both are checked against `settings-merge-cases.json`.
 //!

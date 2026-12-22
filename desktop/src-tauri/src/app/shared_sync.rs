@@ -1,4 +1,4 @@
-//! The desktop's side of the shared settings (T33, A61): what this computer knows of them lives in `shared.json` in the
+//! The desktop's side of the shared settings (T133, A61): what this computer knows of them lives in `shared.json` in the
 //! config folder; [`sync_now`] exchanges them with the accounts and applies the result to the config.
 //!
 //! The values are derived from the config at each exchange, so no setter needs to know about sharing; a change only

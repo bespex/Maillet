@@ -2,7 +2,7 @@
 
 > **Stand 2026-12-13:** entspricht dem gemeinsamen Bedienkonzept mit Tasqlet und den Apps für Android (`../../../kit/docs/bedienkonzept/KONZEPT.md`): Merken ersetzt Aufgabe und Anpinnen, die Reiter heißen Im Blick, Gemerkt und Postfächer. Tasten und Reiter entsprechen der App. Offene Vorschläge stehen in [Review.md](Review.md).
 
-Dieses Dokument beschreibt, **wie** Maillet bedient wird: die Grundhaltung, das mentale Modell und die Regeln, nach denen jede Funktion gestaltet wird. Welche Funktionen es gibt oder geben könnte, steht in [ROADMAP.md](../ROADMAP.md) und [IDEAS.md](../IDEAS.md).
+Dieses Dokument beschreibt, **wie** Maillet bedient wird: die Grundhaltung, das mentale Modell und die Regeln, nach denen jede Funktion gestaltet wird. Welche Funktionen es gibt oder geben könnte, steht in [ROADMAP.md](../../ROADMAP.md) und [IDEAS.md](../IDEAS.md).
 
 ---
 
@@ -137,7 +137,7 @@ Listen gibt es nur, wo gesucht wird. Überall sonst zeigt Maillet Karten, weil K
 
 ### 4.3 Fensterform
 
-Maillet öffnet als **Popup am Tray-Icon** oder als **Seitenleiste** (Einstellungen → General → Open as). Das Fenster passt seine Höhe an und liest breit; die Etappen stehen in [ROADMAP.md](../ROADMAP.md) (P2).
+Maillet öffnet als **Popup am Tray-Icon** oder als **Seitenleiste** (Einstellungen → General → Open as). Das Fenster passt seine Höhe an und liest breit; die Etappen stehen in [ROADMAP.md](../../ROADMAP.md) (P2).
 
 Jedes Bedienelement richtet sich nach der **Fensterbreite**, nicht nach der Bildschirmbreite. Auch als kleines Popup bleibt Maillet voll nutzbar: Es scrollt mehr, verliert aber keine Funktion.
 

@@ -11,7 +11,7 @@ Stand (2026-12-15): Das gemeinsame Bedienkonzept ist umgesetzt (A30, A31; Im Bli
 - `docs/KONZEPT.md`: Umfang, Prüfung der Machbarkeit, Aufbau. Nur lesen, was die Aufgabe nennt.
 - `docs/UI-KONZEPT.md` und `docs/click-dummy/index.html`: Oberfläche (Zielbild, kein Bauplan; Abweichungen nur nach Rückfrage).
 - `docs/ENTSCHEIDUNGEN.md`: was schon entschieden ist (`A1 …`). Neue Entscheidungen dort eintragen.
-- `TODO.md`: offene Punkte; `ROADMAP.md`: die erste offene Etappe suchen und nur deren Aufgaben bearbeiten.
+- `../TODO.md`: offene Punkte; `../ROADMAP.md`: die erste offene Android-Etappe (E…) suchen und nur deren Aufgaben bearbeiten.
 - `../desktop/CLAUDE.md`, `../desktop/docs/Bedienkonzept.md`, `../desktop/docs/Aktionen.md`: Bedienregeln und
   Aktionen des Desktops gelten sinngemäß auch hier.
 - `../../Tasqlet/android/CLAUDE.md`: Werkzeugkette (Gradle, SDK, CI) und Arbeitsweise; der Rust-Teil gilt hier nicht (A5).
@@ -70,7 +70,7 @@ java -Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users=m
 
 ## Aufgaben, Ideen, Roadmap
 
-Offene Punkte in `TODO.md`, Ideen in `IDEAS.md`, eine geplante Roadmap in `ROADMAP.md`
-(in `android/`; Aufbau und Regeln in `~/.codex/AGENTS.md`). Alle landen im Repository: keine
+Offene Punkte und Ideen in `../TODO.md`, die Roadmap in `../ROADMAP.md`, beide fürs gesamte Projekt;
+in `android/` gibt es keine (Aufbau und Regeln in `~/.codex/AGENTS.md`). Beide landen im Repository: keine
 Zugangsdaten, privaten Daten, internen URLs, Hostnamen oder IPs. Ideen nur nach ausdrücklicher Freigabe
 umsetzen; eine neue Roadmap erst nach Vorlage beim Nutzer.

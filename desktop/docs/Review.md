@@ -10,7 +10,8 @@ Die Empfehlungen sind am 2026-12-13 **angenommen**: Wo unten Varianten stehen, g
 bleiben als Begründung stehen. Was beide Apps betrifft, steht im gemeinsamen Bedienkonzept (dort 0.1 und 9).
 
 **Nichts davon ist gebaut**, außer wo „gibt es schon“ steht. Dieses Dokument ist die Vorlage für die Umsetzung.
-Die Aufgaben stehen in `TODO.md` (T24 bis T31), die Etappen in `ROADMAP.md` (P10 bis P12), für Android dort in E8;
+Seit 2026-12-22 liegen `TODO.md` und `ROADMAP.md` im Hauptordner, und die Desktop-Kennungen
+zählen dort 100 höher (T24 ist T124). Die Aufgaben stehen in `TODO.md` (T24 bis T31), die Etappen in `ROADMAP.md` (P10 bis P12), für Android dort in E8;
 neue Entscheidungen für Android kommen in `../android/docs/ENTSCHEIDUNGEN.md`.
 
 ## Die Ziele

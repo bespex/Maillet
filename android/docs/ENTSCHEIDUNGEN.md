@@ -1,6 +1,6 @@
 # Entscheidungen
 
-Getroffene Entscheidungen mit Grund, neueste unten. Offene Fragen stehen in `TODO.md`. Die Kennungen
+Getroffene Entscheidungen mit Grund, neueste unten. Offene Fragen stehen in `../../TODO.md`. Die Kennungen
 `A1 …` gehören diesem Repository.
 
 | # | Datum | Entscheidung | Grund |
