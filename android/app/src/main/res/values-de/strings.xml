@@ -333,6 +333,7 @@
     <string name="notify_ask_text">Von sich aus meldet Maillet nichts. Du kannst das jederzeit in den Einstellungen ändern.</string>
     <string name="notify_ask_done">Fertig</string>
     <string name="push_failed">Sofort-Meldungen: keine Verbindung (%1$s)</string>
+    <string name="mail_gone">Diese Mail liegt nicht mehr im Eingang.</string>
     <string name="err_auth">Der Server hat die Anmeldung abgelehnt: Passwort oder App-Passwort stimmt nicht.</string>
     <string name="err_no_network">Keine Verbindung zum Server: Netz prüfen, ebenso Servername und Port.</string>
     <string name="err_timeout">Der Server antwortet nicht (Zeitüberschreitung). Gleich noch einmal versuchen.</string>

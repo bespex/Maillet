@@ -15,7 +15,7 @@ class MailActionReceiver : BroadcastReceiver() {
         val folder = intent.getStringExtra("folder") ?: "INBOX"
         val uid = intent.getLongExtra("uid", -1)
         val act = intent.action
-        androidx.core.app.NotificationManagerCompat.from(app).cancel(intent.getIntExtra("nid", 0))
+        androidx.core.app.NotificationManagerCompat.from(app).cancel(intent.getStringExtra("tag"), Notifier.MAIL_ID)
         thread(name = "maillet-action") {
             runCatching {
                 val a = AccountStore(app).load().first { it.id == id }

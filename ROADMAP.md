@@ -36,15 +36,15 @@ Prüfung: Abnahme durch den Nutzer im Alltag.
 
 ## E17: Gmail und Meldungen
 
-Status: offen
+Status: in Arbeit
 
 Ziel: Gmail läuft im Alltag sauber, und eine Meldung öffnet die richtige Mail und verschwindet, wenn die Mail erledigt ist.
 
-- [ ] T27 Gesendete Mails bei Gmail nicht doppelt ablegen
+- [~] T27 Gesendete Mails bei Gmail nicht doppelt ablegen
 - [ ] T82 Gmail: Suchtreffer nur einmal
 - [ ] T83 Gmail: endgültig Gelöschtes bleibt nicht in „Alle Nachrichten“
 - [ ] T84 Gmail: durch die Einrichtung führen
-- [ ] T78 Antippen der Meldung zeigt immer die Mail
+- [x] T78 Antippen der Meldung zeigt immer die Mail
 - [ ] T79 Meldungen auch im Hintergrund wieder entfernen
 - [ ] T81 Gmail: Alltag mit einem echten Konto
 

@@ -1,6 +1,6 @@
 # TODO
 
-<!-- Nächste Kennungen: T176, I7. -->
+<!-- Nächste Kennungen: T177, I7. -->
 
 ## Offene Punkte
 <!-- Fragestellungen, offene Entscheidungen, notwendige Abklärungen -->
@@ -15,6 +15,8 @@
 - [ ] T86 OAuth2 für Outlook.com und Hotmail (ändert A4)?
   - Warum: Ohne OAuth2 lässt sich am Handy kein Microsoft-Konto nutzen. Vor dem Bau mit einem Testkonto prüfen, ob IMAP und SMTP gehen.
   - Siehe: docs/BEWERTUNG-2026-12-22.md#weitere-anbieter
+- [ ] T176 „Sofort“ meldete eine neue Mail zweimal nicht von selbst
+  - Warum: Auf dem Emulator gegen GreenMail blieb die Meldung aus, nachdem zuvor eine Mail von außen gelöscht wurde (einmal 9 s, einmal über 40 s); mit der nächsten Mail kam sie nach. Klären, ob das am Testserver liegt oder am `IdleWatcher` (mit T79).
 
 ### Desktop
 
@@ -41,14 +43,6 @@
 - [ ] T84 Gmail: durch die Einrichtung führen
   - Warum: Ohne 2-Stufen-Bestätigung gibt es kein App-Passwort, und nach einer Passwortänderung bei Google ist es ungültig.
   - Fertig, wenn: die Kontoseite beides nennt, zum App-Passwort verlinkt und eine abgelehnte Anmeldung verständlich erklärt.
-  - Siehe: docs/BEWERTUNG-2026-12-22.md
-- [ ] T78 Antippen der Meldung zeigt immer die Mail
-  - Warum: Die Sammelmeldung hat kein Ziel, und die Mail öffnet sich erst, wenn alle Konten neu gelesen sind (höchstens 20 s).
-  - Fertig, wenn: Antippen bei beendeter App, bei offener App und während eines Abrufs die Mail zeigt.
-  - [ ] Sammelmeldung öffnet „Im Blick“.
-  - [ ] Die eine Mail über Konto, Ordner und UID holen, ohne auf den ganzen Abruf zu warten.
-  - [ ] Ist sie nicht mehr da: sagen und die Meldung entfernen.
-  - [ ] Meldungen eindeutig unterscheiden: `Notifier.id` kann zwei Mails dieselbe Nummer geben (`or 0x100`).
   - Siehe: docs/BEWERTUNG-2026-12-22.md
 - [ ] T79 Meldungen auch im Hintergrund wieder entfernen
   - Warum: `Notifier.sync` läuft nur, wenn die offene App alle Konten fehlerfrei liest.
@@ -119,10 +113,11 @@
   - Warum: Die Kopie bei Diensten, die Gesendetes selbst ablegen (Gmail), wird über die Message-ID gefunden und gesternt; getestet ist nur der Weg mit der eigenen Kopie der App (GreenMail), dort auch ohne Absendersuche (GreenMail kann sie nicht).
   - Fertig, wenn: mit einem Gmail- und einem Fastmail-/IONOS-Konto geprüft ist: Merken, Erledigt nimmt den Stern, „Antwort erwartet“ sternt die gesendete Kopie, die Suche nach Absender findet Mails.
 
-- [ ] T27 Gesendete Mails bei Gmail nicht doppelt ablegen
+- [~] T27 Gesendete Mails bei Gmail nicht doppelt ablegen
   - Warum: Die App legt nach dem Senden immer selbst eine Kopie in „Gesendet“ ab (`MailModel.send` ruft `MailClient.send` ohne `saveCopy = false` auf). Dienste wie Gmail legen sie auch selbst ab, dort kann die Mail doppelt liegen. Am Quelltext gefunden, noch nicht mit einem echten Konto bestätigt.
   - Fertig, wenn: nach dem Senden über Gmail genau eine Kopie in „Gesendet“ liegt, mit Stern bei „Antwort erwartet“, und andere Dienste ihre Kopie weiter bekommen. Zusammen mit T25 prüfen.
   - Stand 2026-12-22: Teil des Gmail-Vorrangs (T81); der Desktop sucht schon erst nach der Kopie des Dienstes (`desktop/src-tauri/src/mail/send.rs`).
+  - Stand 2026-12-22, gebaut: Die App sucht nach dem Senden kurz nach der Kopie des Dienstes und legt nur ohne Treffer selbst eine ab. Getestet gegen GreenMail; offen ist die Probe mit einem echten Gmail-Konto (T81).
 - [ ] T16 Release-Schlüssel sichern
   - Warum: Mit einem anderen Schlüssel lässt sich eine installierte App nicht aktualisieren (A29).
   - Fertig, wenn: die Schlüsseldatei und ihre Kennwörter (Ort siehe `android/CLAUDE.md`) an einem zweiten Ort außerhalb des Rechners liegen, etwa im Passwortmanager.

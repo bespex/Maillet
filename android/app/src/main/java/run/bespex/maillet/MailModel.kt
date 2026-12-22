@@ -167,23 +167,52 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Opens the mail a notification was tapped for, over "Im Blick". Not known yet (the app just started, or the mail is newer
-     * than the last reading): the accounts are read first. No longer there: "Im Blick" alone. A mail being written stays below.
+     * Opens the mail a notification was tapped for, over "Im Blick". A mail the last reading knows shows at once; then, and
+     * for a mail it does not know yet, this one mail is read on a connection of its own, without waiting for the reading of
+     * all accounts. No longer there: it says so, closes it and the notification goes. A mail being written stays below.
      */
     fun open(account: String, folder: String, uid: Long) {
-        viewModelScope.launch {
+        opening?.cancel()
+        opening = viewModelScope.launch {
             fun find() = focus.value.items.firstOrNull { it.account.id == account && it.mail.folder == folder && it.mail.uid == uid }
-            var item = find()
-            if (item == null) {
-                val before = focus.value.checked
-                refresh()
-                kotlinx.coroutines.withTimeoutOrNull(20_000) { focus.first { it.loaded && !it.loading && it.checked != before } }
-                item = find()
+            fun show(item: Item) = layers.update { open -> open.filter { it is Layer.Compose } + Layer.Reader(item) }
+            showFocus()
+            val known = find()?.also(::show)
+            val a = active().firstOrNull { it.id == account }
+            val read = withContext(Dispatchers.IO) {
+                runCatching {
+                    Contacts.ensure(getApplication())
+                    a?.let { MailClient(it.settings).use { c -> c.summary(folder, uid) } }
+                }
             }
-            toFocus.tryEmit(Unit)
-            layers.update { open -> open.filter { it is Layer.Compose } + listOfNotNull(item?.let { Layer.Reader(it) }) }
+            // Not to be asked: what is shown stays.
+            read.onFailure { if (known == null) problem.value = why(it); return@launch }
+            val mail = read.getOrNull()
+            if (a == null || mail == null) {
+                val key = "$account/$folder/$uid"
+                layers.update { open -> open.filterNot { it is Layer.Reader && it.item.key == key } }
+                focus.update { st -> st.copy(items = st.items.filter { it.key != key }) }
+                Notifier.cancel(getApplication(), account, folder, uid)
+                problem.value = getApplication<Application>().getString(R.string.mail_gone)
+                return@launch
+            }
+            if (known != null) return@launch
+            val item = Item(a, mail, if (mail.flagged) Kind.KEPT else if (Contacts.aside(mail)) Kind.NOISE else Kind.NEW)
+            show(item)
+            // The reading of all accounts knows more (does this answer a waiting mail?): the open mail takes that over.
+            refresh()
+            val full = kotlinx.coroutines.withTimeoutOrNull(60_000) { focus.first { find() != null } }?.let { find() } ?: return@launch
+            layers.update { open -> open.map { if (it is Layer.Reader && it.item.key == full.key) Layer.Reader(full) else it } }
         }
     }
+
+    /** "Im Blick", with nothing but a mail being written over it: the tap on the note that gathers several mails. */
+    fun showFocus() {
+        toFocus.tryEmit(Unit)
+        layers.update { open -> open.filter { it is Layer.Compose } }
+    }
+
+    private var opening: Job? = null
 
     @Synchronized
     fun client(a: Account): MailClient = clients.getOrPut(a.id) { MailClient(a.settings) }
@@ -377,7 +406,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                 val origin = item.mail.folder
                 // Back into the inbox it comes as it was: read or not.
                 c.move(origin, item.mail.uid, dest, markSeen = act != Act.RESTORE, flagged = false)
-                Notifier.cancel(getApplication(), item.account.id, item.mail.uid)
+                Notifier.cancel(getApplication(), item.account.id, item.mail.folder, item.mail.uid)
                 // The answer to a mail that was waited for has been dealt with: the star on the sent mail ends.
                 item.answerTo?.let { w -> runCatching { c.setFlagged(w.folder, w.uid, false) } }
                 if (item.isWish(focusKey.value)) setFocus(null)
@@ -571,7 +600,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                     val dest = c.archiveFolder(a.archiveFolder)
                     val ids = mails.map { it.mail.uid }.chunked(100).flatMap { c.moveMany("INBOX", it, dest) }
                     moved += a to ids
-                    mails.forEach { Notifier.cancel(getApplication(), a.id, it.mail.uid) }
+                    mails.forEach { Notifier.cancel(getApplication(), a.id, it.mail.folder, it.mail.uid) }
                 }.onFailure { failed = it }
             }
             failed?.let { problem.value = why(it) }

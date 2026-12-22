@@ -95,6 +95,10 @@ class MainActivity : ComponentActivity() {
      */
     private fun take(intent: android.content.Intent?, first: Boolean) {
         intent ?: return
+        if (intent.action == Notifier.ACTION_FOCUS) {
+            model.showFocus()
+            return
+        }
         if (intent.action == Notifier.ACTION_OPEN) {
             val account = intent.getStringExtra("account") ?: return
             model.open(account, intent.getStringExtra("folder") ?: "INBOX", intent.getLongExtra("uid", -1))

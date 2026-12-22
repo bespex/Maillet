@@ -18,6 +18,10 @@ object Notifier {
     const val CHANNEL_ASIDE = "aside"
     /** A tap on the notification of a mail: `MainActivity` opens that mail. */
     const val ACTION_OPEN = "run.bespex.maillet.OPEN"
+    /** A tap on the note that gathers several mails: "Im Blick". */
+    const val ACTION_FOCUS = "run.bespex.maillet.FOCUS"
+    /** The number all mail notifications share; which mail one is for says its [tag]. */
+    const val MAIL_ID = 3
     private const val CHANNEL_SERVICE_OLD = "service"
     private const val GROUP = "new-mail"
     private const val GROUP_ASIDE = "aside-mail"
@@ -33,7 +37,11 @@ object Notifier {
         nm.createNotificationChannel(NotificationChannel(CHANNEL_ASIDE, c.getString(R.string.ch_aside), NotificationManager.IMPORTANCE_LOW))
     }
 
-    fun id(account: String, uid: Long) = (account.hashCode() * 31 + uid.toInt()) and 0x7fffffff or 0x100
+    /** Tells one mail's notification from every other (a number made of account and UID would not). */
+    fun tag(account: String, folder: String, uid: Long) = "$account/$folder/$uid"
+
+    /** Keeps apart the intents of different notifications: extras alone do not. */
+    private fun dataOf(tag: String) = android.net.Uri.Builder().scheme("maillet").authority("mail").appendPath(tag).build()
 
     /** Announces mails above the highest UID seen so far; the first look only remembers where the inbox stands. */
     @Synchronized
@@ -56,19 +64,20 @@ object Notifier {
     }
 
     private fun post(c: Context, a: Account, m: MailSummary) {
-        val nid = id(a.id, m.uid)
+        val tag = tag(a.id, m.folder, m.uid)
         fun action(act: String, label: Int) = NotificationCompat.Action.Builder(
             0, c.getString(label),
             PendingIntent.getBroadcast(
-                c, nid * 4 + act.hashCode().and(3),
-                Intent(c, MailActionReceiver::class.java).setAction(act).putExtra("account", a.id).putExtra("folder", m.folder).putExtra("uid", m.uid).putExtra("nid", nid),
+                c, 0,
+                Intent(c, MailActionReceiver::class.java).setAction(act).setData(dataOf(tag))
+                    .putExtra("account", a.id).putExtra("folder", m.folder).putExtra("uid", m.uid).putExtra("tag", tag),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             ),
         ).build()
         // A tap opens this mail: the intent names it (account id, folder, UID; nothing secret).
         val open = PendingIntent.getActivity(
-            c, nid,
-            Intent(c, MainActivity::class.java).setAction(ACTION_OPEN).putExtra("account", a.id).putExtra("folder", m.folder).putExtra("uid", m.uid)
+            c, 0,
+            Intent(c, MainActivity::class.java).setAction(ACTION_OPEN).setData(dataOf(tag)).putExtra("account", a.id).putExtra("folder", m.folder).putExtra("uid", m.uid)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -81,21 +90,28 @@ object Notifier {
             .addAction(action(MailActionReceiver.DONE, R.string.act_done))
             .addAction(action(MailActionReceiver.KEEP, R.string.act_keep))
             .build()
-        post(c, nid, n)
+        post(c, MAIL_ID, n, tag)
     }
 
     /** The permission may have been refused: then nothing is shown, which is no error (the settings page says so). */
     @android.annotation.SuppressLint("MissingPermission")
-    private fun post(c: Context, id: Int, n: android.app.Notification) {
-        runCatching { NotificationManagerCompat.from(c).notify(id, n) }
+    private fun post(c: Context, id: Int, n: android.app.Notification, tag: String? = null) {
+        runCatching { NotificationManagerCompat.from(c).notify(tag, id, n) }
     }
 
     private fun summary(c: Context, channel: String, group: String, id: Int) {
-        val n = NotificationCompat.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_mail).setGroup(group).setGroupSummary(true).setAutoCancel(true).build()
+        val open = PendingIntent.getActivity(
+            c, 0,
+            Intent(c, MainActivity::class.java).setAction(ACTION_FOCUS).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        val n = NotificationCompat.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_mail).setGroup(group).setGroupSummary(true)
+            // Not auto-cancel: that would take every mail's notification along.
+            .setContentIntent(open).build()
         post(c, id, n)
     }
 
-    fun cancel(c: Context, account: String, uid: Long) = NotificationManagerCompat.from(c).cancel(id(account, uid))
+    fun cancel(c: Context, account: String, folder: String, uid: Long) = NotificationManagerCompat.from(c).cancel(tag(account, folder, uid), MAIL_ID)
 
     /**
      * Removes the notifications of mails that are no longer waiting for a decision (decided or read on another device), and the group
@@ -104,13 +120,13 @@ object Notifier {
     fun sync(c: Context, items: List<Item>) {
         val nm = c.getSystemService(NotificationManager::class.java)
         val waiting = items.filter { (it.kind == Kind.NEW || it.kind == Kind.NOISE || it.kind == Kind.OLD) && !it.mail.seen }
-            .map { id(it.account.id, it.mail.uid) }.toSet()
+            .map { tag(it.account.id, it.mail.folder, it.mail.uid) }.toSet()
         val left = mutableMapOf(CHANNEL_MAIL to 0, CHANNEL_ASIDE to 0)
         for (n in nm.activeNotifications) {
             val ch = n.notification.channelId
-            if (n.id == 1 || n.id == SUMMARY_ASIDE || ch !in left) continue
-            if (n.id in waiting) { left[ch] = left.getValue(ch) + 1; continue }
-            nm.cancel(n.id)
+            if ((n.tag == null && (n.id == 1 || n.id == SUMMARY_ASIDE)) || ch !in left) continue
+            if (n.tag in waiting) { left[ch] = left.getValue(ch) + 1; continue }
+            nm.cancel(n.tag, n.id)
         }
         if (left[CHANNEL_MAIL] == 0) nm.cancel(1)
         if (left[CHANNEL_ASIDE] == 0) nm.cancel(SUMMARY_ASIDE)

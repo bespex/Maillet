@@ -536,4 +536,30 @@ class MailClientTest {
         assertTrue(store.read(SharedSettings.Scope.GLOBAL).isEmpty())
         assertEquals(1, store.read(SharedSettings.Scope.ACCOUNT).size)
     }
+
+    @Test
+    fun aCopyTheServiceFiledItselfIsNotWrittenAgain() {
+        val msg = jakarta.mail.internet.MimeMessage(jakarta.mail.Session.getInstance(java.util.Properties())).apply {
+            setFrom("me@test.example")
+            setRecipients(jakarta.mail.Message.RecipientType.TO, "you@test.example")
+            subject = "filed once"
+            setText("x")
+            saveChanges()
+        }
+        // The first call writes the copy, as the service would have; the second one finds it.
+        client.fileSentCopy(msg, flagged = false, tries = 1, waitMs = 10)
+        client.fileSentCopy(msg, flagged = true, tries = 2, waitMs = 10)
+        val sent = client.list(client.folderFor(FolderRole.SENT) ?: "Sent")
+        assertEquals(1, sent.count { it.subject == "filed once" })
+        assertTrue(sent.single { it.subject == "filed once" }.flagged, "the copy found gets the star")
+    }
+
+    @Test
+    fun readsTheHeadOfOneMail() {
+        deliver("Ann <ann@example.com>", "just this one", "hello")
+        val listed = client.list("INBOX").first()
+        assertEquals("just this one", client.summary("INBOX", listed.uid)?.subject)
+        client.move("INBOX", listed.uid, "Archive")
+        assertEquals(null, client.summary("INBOX", listed.uid), "a mail that left the folder is gone")
+    }
 }

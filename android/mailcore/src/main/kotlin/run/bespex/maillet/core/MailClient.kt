@@ -403,6 +403,14 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
         messages.reversed().map { summarize(f, it) }
     }
 
+    /** The one mail [uid] of [folder] as lists show it; null when it is not there (any more). */
+    @Synchronized
+    fun summary(folder: String, uid: Long): MailSummary? = withFolder(folder, Folder.READ_ONLY) { f ->
+        val m = f.getMessageByUID(uid) ?: return@withFolder null
+        f.fetch(arrayOf(m), summaryProfile())
+        if (m.isSet(Flags.Flag.DELETED)) null else summarize(f, m)
+    }
+
     @Synchronized
     fun read(folder: String, uid: Long): MailBody = withFolder(folder, Folder.READ_ONLY) { f ->
         val m = f.getMessageByUID(uid) ?: error("No mail with UID $uid in $folder")
@@ -468,7 +476,7 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
     // ---------------------------------------------------------------- sending
 
     /**
-     * Sends through SMTP and, unless the service files sent mail itself, keeps a copy in the sent folder.
+     * Sends through SMTP and keeps a copy in the sent folder; a service that files sent mail itself (Gmail) gets no second one.
      * With [flagCopy] the copy gets the star ("Wartet auf Antwort"): it is flagged on the way in; if the service files it
      * itself ([saveCopy] false), the copy is looked for by its `Message-ID` for a short while and starred when it shows up.
      * Returns the `Message-ID` of the mail sent.
@@ -481,7 +489,7 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
             msg.saveChanges()
             t.sendMessage(msg, msg.allRecipients)
         }
-        if (saveCopy) runCatching { saveToSent(msg, flagCopy) }.onFailure { throw CopyFailed(msg.messageID, it) }
+        if (saveCopy) runCatching { fileSentCopy(msg, flagCopy) }.onFailure { throw CopyFailed(msg.messageID, it) }
         else if (flagCopy) runCatching { flagSentCopy(msg.messageID) }
         if (extraCopy != null) runCatching { appendTo(extraCopy, msg, seen = true) }.onFailure { throw CopyFailed(msg.messageID, it) }
         return msg.messageID
@@ -559,9 +567,22 @@ class MailClient(private val account: AccountSettings) : AutoCloseable {
     /** The mail went out, but its copy in the sent folder could not be written. */
     class CopyFailed(val messageId: String, cause: Throwable) : Exception("Sent, but the copy in the sent folder failed: ${cause.message}", cause)
 
-    @Synchronized
-    private fun saveToSent(msg: MimeMessage, flagged: Boolean = false) =
-        appendTo(folderFor(FolderRole.SENT) ?: "Sent".also(::ensureFolder), msg, seen = true, flagged = flagged)
+    /**
+     * Looks a short while for a copy the service filed by itself (by `Message-ID`, as the desktop does) and only stars it if
+     * asked to; else the copy is written. A search that fails counts as "not there": better two copies than none.
+     */
+    internal fun fileSentCopy(msg: MimeMessage, flagged: Boolean, tries: Int = 3, waitMs: Long = 1200) {
+        val sent = folderFor(FolderRole.SENT) ?: "Sent".also(::ensureFolder)
+        repeat(tries) { attempt ->
+            if (attempt > 0) Thread.sleep(waitMs)
+            val filed = runCatching { findByMessageId(sent, msg.messageID) }.getOrNull()
+            if (filed != null) {
+                if (flagged) setFlagged(sent, filed, true)
+                return
+            }
+        }
+        appendTo(sent, msg, seen = true, flagged = flagged)
+    }
 
     /** Waits a little for a copy that the service files itself and stars it. True when it was found. */
     fun flagSentCopy(messageId: String, tries: Int = 6, waitMs: Long = 2000): Boolean {

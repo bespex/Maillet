@@ -331,6 +331,7 @@
     <string name="notify_ask_text">By itself Maillet announces nothing. You can change this in the settings at any time.</string>
     <string name="notify_ask_done">Done</string>
     <string name="push_failed">Instant notifications: no connection (%1$s)</string>
+    <string name="mail_gone">This mail is no longer in the inbox.</string>
     <string name="err_auth">The server refused the sign-in: the password or app password is wrong.</string>
     <string name="err_no_network">No connection to the server: check the network, or the server name and port.</string>
     <string name="err_timeout">The server does not answer (timeout). Try again in a moment.</string>
