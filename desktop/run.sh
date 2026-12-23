@@ -25,9 +25,12 @@ esac
 
 command -v cargo >/dev/null || { echo "run.sh: cargo not found" >&2; exit 1; }
 
-# A second Maillet watches the same accounts and cannot take the port of the local API
-if pids="$(pgrep -x maillet)"; then
-  echo "run.sh: Maillet is already running (PID ${pids//$'\n'/, }) - quit it first for a clean test." >&2
+# A second start would only show the window of the running one, not this build.
+# SPEX_CONFIG_DIR (tests) has an instance of its own.
+if [[ -z "${SPEX_CONFIG_DIR:-}" ]] && pids="$(pgrep -x maillet)"; then
+  echo "run.sh: Maillet is already running (PID ${pids//$'\n'/, }); this start would only show its window." >&2
+  echo "        Save an open draft, quit Maillet from its tray menu and start again." >&2
+  exit 1
 fi
 
 cd "$repo/src-tauri"
