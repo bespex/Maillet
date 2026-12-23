@@ -117,6 +117,13 @@ Day to day:
 - **No popup for a code?** The *Log* tab shows every checked mail and why each rule did or didn't match.
   See [Why wasn't a code detected?](desktop/docs/rules.md#why-wasnt-a-code-detected)
 
+### AI assistants (MCP)
+
+`maillet mcp` lets an AI assistant list and read your mails over MCP (stdio); it cannot send, move or
+delete anything, and reading does not mark a mail as read. Login codes and link addresses are left
+out. What the assistant reads goes to its provider, so connect it only if you want that.
+Claude Code: `claude mcp add --scope user maillet -- maillet mcp`.
+
 ## Privacy & security
 
 - **Everything stays on your computer.** Maillet talks only to your mail servers. The only other request

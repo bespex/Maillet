@@ -1,9 +1,11 @@
 //! Application layer: state, Tauri commands, watcher tasks, tray and windows.
 
+mod ai;
 mod attachments;
 mod autostart;
 mod compose;
 mod instance;
+mod mcp;
 mod shared_sync;
 mod shortcut;
 mod spex;
@@ -1285,6 +1287,17 @@ fn spawn_store_listener(app: AppHandle, tray: Option<tray::TrayHandle>) {
 // ---------------------------------------------------------------- Start
 
 pub fn run() {
+    match std::env::args().nth(1).as_deref() {
+        Some("mcp") => {
+            if let Err(e) = ai::serve() {
+                eprintln!("maillet: {e}");
+                std::process::exit(1);
+            }
+            return;
+        }
+        Some("--version") => return println!("maillet {}", env!("CARGO_PKG_VERSION")),
+        _ => {}
+    }
     let lock = match instance::claim() {
         instance::Start::First(lock) => lock,
         instance::Start::Running => return,

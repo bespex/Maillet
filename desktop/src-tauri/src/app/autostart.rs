@@ -11,7 +11,7 @@ fn entry_path() -> Option<PathBuf> {
 
 /// What to start: the AppImage itself when running from one (the mounted binary is gone after quitting),
 /// otherwise this binary.
-fn program() -> Option<PathBuf> {
+pub fn program() -> Option<PathBuf> {
     std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|p| p.is_file()).or_else(|| std::env::current_exe().ok())
 }
 

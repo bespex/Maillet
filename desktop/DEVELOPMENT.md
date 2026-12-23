@@ -20,6 +20,7 @@ Maillet is built in layers; dependencies only point downwards:
 - **Microsoft 365:** `mail/graph.rs` offers the same operations through Microsoft Graph (device code sign-in, polling every minute, immutable ids mapped to numeric uids). `Commands` and the watcher pass Graph accounts on to it; the app does not distinguish. User guide: [docs/outlook.md](docs/outlook.md). `cargo test graph` runs it against a fake Graph server.
 - **Tray:** the number of mails under *In view* (inbox without star and without bulk mail, read or not, plus the inbox mails not loaded) is drawn into the icon. The window reports the number per account (`report_blick`), because only it knows exactly what it shows; until it has, the store counts the same rule itself (`MailStore::blick_counts`). It is zero exactly when the window says everything is decided; a left click opens the window at the icon. Built on StatusNotifierItem directly, because libappindicator does not report left clicks. On X11 the window activates itself like a pager would (`_NET_ACTIVE_WINDOW`), otherwise focus-stealing prevention keeps it unfocused. The click delivers the screen coordinates of the icon, so on X11 the window opens at the icon whether the panel is at the top or bottom (tested on Cinnamon/X11, 2026-11-11; KDE and GNOME still to test); under Wayland the compositor places it.
 - **One instance, and Spex:** `app/instance.rs`. The first Maillet holds a lock and listens on `$XDG_RUNTIME_DIR/bespex/maillet.sock` (0600); a second start only brings its window to the front. Over the same socket Spex finds and reads loaded mails (`find_mails`, `read_mails`; they stay unread, one-time codes and link addresses are cut out by `otp/hide.rs`) and opens a new mail with subject and text (`compose`); receiver and sending are up to the user. The format is a contract, described in `docs/TECHNIK.md` of Spex. The other way round, *As a task* / *As an idea* at a summary (`spex_cards` in `app/spex.rs`) hands cards to the window of Spex; only the click there puts them into Tasqlet. `SPEX_CONFIG_DIR` moves the socket to a folder of its own for tests.
+- **AI assistants:** `maillet mcp` (`app/mcp.rs` as in Tasqlet, `app/ai.rs`) serves `list_mails` and `read_mails` over MCP (stdio). Every call goes over the socket to the running Maillet, which is started if there is none; `list_mails` asks the mail servers for a folder of all accounts (at most 500 mails per account; words are looked for in people, subject and the beginning of the text), and `read_mails` also takes the ids of that list. Spex gets the same tools directly over the socket (`tools`). Codes and links are cut out as above, and nothing is marked as read.
 - Bodies are decoded with `mail-parser` (multipart, quoted-printable, base64, charsets); cut-off MIME parts of the preview are closed before parsing.
 
 ## Translations
@@ -122,6 +123,8 @@ src-tauri/src/
 │   ├── windows.rs     — Maillet window, settings, about, code popup
 │   ├── shortcut.rs    — global shortcut (X11)
 │   ├── instance.rs    — single instance and the socket for Spex
+│   ├── ai.rs          — `maillet mcp`: lists and reads mails for an AI assistant
+│   ├── mcp.rs         — MCP server over stdio
 │   ├── attachments.rs — view and save attachments
 │   └── updates.rs     — AppImage updates
 ├── features/          — look at new mails, attach findings

@@ -339,6 +339,12 @@ Ziel: Oberfläche und Kern lassen sich in Teilen ändern und prüfen.
 
 Prüfung: Der Rauchtest läuft mit den Demodaten grün; `desktop/DEVELOPMENT.md` beschreibt den Aufbau, wie er ist.
 
+## P22: Lesezugang für Assistenten
+
+Status: erledigt
+
+Ergebnis: `maillet mcp` listet und liest einem KI-Assistenten Mails aller Konten; senden, verschieben und löschen kann er nicht. Anmeldecodes und Links gehen nicht hinaus.
+
 ## Später
 
 - Formatierter Text beim Schreiben, nur wenn die schlichte Mail nicht reicht; Senden über Outlook (Idee I1), Schnellantworten, Delegieren, Antwortschuld (I2).

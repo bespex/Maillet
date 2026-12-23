@@ -4,7 +4,9 @@
 //! One line of JSON there, one back: `{"result": …}` or `{"error": {"code": …, "message": …}}`.
 //! - `show`: open the window.
 //! - `find_mails {words}`: loaded mails of the inboxes, newest first, at most [`MOST_FOUND`].
-//! - `read_mails {ids}`: their text. Nothing is marked as read.
+//! - `tools`: `list_mails` and `read_mails` as `maillet mcp` lists them ([`super::ai`]).
+//! - `list_mails {folder, from, until, query, …}`: a folder of all accounts as the server has it.
+//! - `read_mails {ids}`: their text, by the ids of either list. Nothing is marked as read.
 //! - `compose {subject, body}`: a new mail with this text, not sent and without a receiver.
 //!
 //! Login codes and links are left out of everything that goes out here. Nothing can send, move or
@@ -22,14 +24,17 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tauri::{async_runtime, AppHandle, Manager};
 
-use super::{compose, locate, windows, AppState};
+use super::{ai, compose, locate, windows, AppState};
 use crate::features::otp::hide;
 use crate::mail::model::MailSummary;
 
 const MOST_FOUND: usize = 50;
 const MOST_READ: usize = 20;
 /// Longest text of a mail, in characters.
-const LONGEST: usize = 20_000;
+pub const LONGEST: usize = 20_000;
+/// How long an answer may take: at once, or with a look at the mail servers.
+const QUICK: Duration = Duration::from_secs(5);
+const PATIENT: Duration = Duration::from_secs(90);
 /// Longest request line.
 const MAX_LINE: u64 = 1024 * 1024;
 
@@ -41,6 +46,8 @@ enum Request {
         #[serde(default)]
         words: Vec<String>,
     },
+    Tools,
+    ListMails(ai::Filter),
     ReadMails {
         ids: Vec<String>,
     },
@@ -48,7 +55,7 @@ enum Request {
 }
 
 /// A code for the asking program and a message for the curious.
-type Failure = (&'static str, String);
+pub type Failure = (&'static str, String);
 
 /// The lock of the running Maillet; let go before an update starts the new version.
 #[derive(Default)]
@@ -80,7 +87,7 @@ pub fn claim() -> Start {
     match lock(&path) {
         Ok(Some(file)) => Start::First(Some(file)),
         Ok(None) => {
-            if let Err(e) = send(&path, &json!({ "cmd": "show" })) {
+            if let Err(e) = send(&path, &json!({ "cmd": "show" }), QUICK) {
                 eprintln!("maillet: already running, but it does not answer: {e}");
             }
             Start::Running
@@ -106,7 +113,7 @@ fn lock(socket: &Path) -> io::Result<Option<File>> {
 }
 
 /// One request to the running Maillet. It may still be starting, so a missing socket is tried again.
-fn send(path: &Path, request: &Value) -> io::Result<String> {
+fn send(path: &Path, request: &Value, patience: Duration) -> io::Result<String> {
     let mut tries = 0;
     let mut stream = loop {
         match UnixStream::connect(path) {
@@ -116,11 +123,31 @@ fn send(path: &Path, request: &Value) -> io::Result<String> {
         }
         std::thread::sleep(Duration::from_millis(100));
     };
-    stream.set_read_timeout(Some(Duration::from_secs(5)))?;
+    stream.set_read_timeout(Some(patience))?;
     stream.write_all(format!("{request}\n").as_bytes())?;
     let mut line = String::new();
     BufReader::new(stream).read_line(&mut line)?;
     Ok(line)
+}
+
+/// Whether a Maillet runs that answers.
+pub fn runs() -> bool {
+    socket().is_some_and(|path| UnixStream::connect(path).is_ok())
+}
+
+/// A question to the running Maillet: its result, or its message.
+pub fn ask(request: &Value) -> Result<Value, String> {
+    let path = socket().ok_or("no place for a socket")?;
+    let reply = send(&path, request, PATIENT).map_err(|e| format!("Maillet does not answer: {e}"))?;
+    let mut reply: Value = serde_json::from_str(&reply).map_err(|e| e.to_string())?;
+    let gone = reply["error"]["code"] == "gone";
+    let unknown = format!("unknown variant `{}`", request["cmd"].as_str().unwrap_or_default());
+    match reply["error"]["message"].as_str() {
+        Some(id) if gone => Err(format!("there is no mail {id} (any more)")),
+        Some(why) if why.starts_with(&unknown) => Err("the running Maillet is an older version; ask the user to restart it".into()),
+        Some(why) => Err(why.to_string()),
+        None => Ok(reply["result"].take()),
+    }
 }
 
 /// Keep the lock and answer from now on.
@@ -178,10 +205,16 @@ async fn handle(app: &AppHandle, request: Request) -> Result<Value, Failure> {
             mails.sort_by_key(|m| std::cmp::Reverse(m.date.unwrap_or(0)));
             Ok(json!({ "loading": snapshot.accounts.len() < watched, "mails": find(&mails, &words) }))
         }
+        Request::Tools => Ok(ai::tools().into()),
+        Request::ListMails(filter) => ai::list(app, filter).await,
         Request::ReadMails { ids } => {
             let state = app.state::<AppState>();
             let mut mails = vec![];
             for id in ids.iter().take(MOST_READ) {
+                if let Some(mail) = ai::read(app, id).await {
+                    mails.push(mail?);
+                    continue;
+                }
                 let summary = state.store.find(id).ok_or(("gone", id.clone()))?;
                 let (account, uid) = locate(&state, id).await.map_err(|e| ("offline", e))?;
                 let content = state.commands.content(&account, uid).await.map_err(|e| ("offline", format!("{e:#}")))?;
@@ -190,7 +223,7 @@ async fn handle(app: &AppHandle, request: Request) -> Result<Value, Failure> {
                 mail["text"] = text.into();
                 mails.push(mail);
             }
-            Ok(json!({ "mails": mails }))
+            Ok(json!({ "items": mails, "mails": mails }))
         }
         Request::Compose(given) => {
             let can_send = app.state::<AppState>().config.lock().await.accounts.iter().any(|a| !a.disabled && !a.is_graph() && a.smtp.is_set());
@@ -209,7 +242,7 @@ fn on_main(app: &AppHandle, work: impl FnOnce(&AppHandle) + Send + 'static) -> R
 }
 
 /// Codes found in a mail when it came in.
-fn secrets(m: &MailSummary) -> Vec<&str> {
+pub fn secrets(m: &MailSummary) -> Vec<&str> {
     m.findings.iter().filter(|f| f.feature == "otp").map(|f| f.value.as_str()).collect()
 }
 
@@ -332,9 +365,9 @@ mod tests {
             (json!({ "cmd": "find_mails", "words": ["a"] }), json!({ "result": ["a"] })),
             (json!({ "cmd": "read_mails", "ids": [] }), json!({ "error": { "code": "gone", "message": "m" } })),
         ] {
-            assert_eq!(serde_json::from_str::<Value>(&send(&path, &request).unwrap()).unwrap(), reply);
+            assert_eq!(serde_json::from_str::<Value>(&send(&path, &request, QUICK).unwrap()).unwrap(), reply);
         }
-        let wrong: Value = serde_json::from_str(&send(&path, &json!({ "cmd": "send_mail" })).unwrap()).unwrap();
+        let wrong: Value = serde_json::from_str(&send(&path, &json!({ "cmd": "send_mail" }), QUICK).unwrap()).unwrap();
         assert_eq!(wrong["error"]["code"], "bad_request");
         // As before an update: the next one takes over.
         drop(first);
