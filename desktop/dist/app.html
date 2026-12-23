@@ -2582,7 +2582,23 @@ function spexBox(m) {
   const b = S.spex;
   if (!b || b.key !== spexKey(m)) return '';
   return `<section class="spx-box" aria-label="Spex"><header>${ic('spex', 'sm')}<span class="grow">Spex</span><button class="ib sm" data-act="spexClose" title="${t('spex.close')}">${ic('x', 'sm')}</button></header>
-    <p>${esc(b.text)}</p>${(b.asks || []).length ? `<b>${t('spex.asks')}</b><ul>${b.asks.map(a => `<li>${esc(a.text)}${a.quote ? `<q>${esc(a.quote)}</q>` : ''}</li>`).join('')}</ul>` : ''}</section>`;
+    <p>${esc(b.text)}</p>${(b.asks || []).length ? `<b>${t('spex.asks')}</b><ul>${b.asks.map(a => `<li>${esc(a.text)}${a.quote ? `<q>${esc(a.quote)}</q>` : ''}</li>`).join('')}</ul>` : ''}
+    ${SPEX && SPEX.tasqlet ? `<div class="spx-acts"><button class="ab sm" data-act="spexTask" title="${t('spex.as_tip')}">${t('spex.as_task')}</button><button class="ab sm" data-act="spexIdea" title="${t('spex.as_tip')}">${t('spex.as_idea')}</button></div>` : ''}</section>`;
+}
+/* Aufgabe oder Idee aus dem, was Spex zur Mail gesagt hat, ohne neue Anfrage: je Bitte eine Aufgabe, sonst eine
+   für alles. Spex zeigt sie in seinem Fenster; erst der Klick dort legt sie in Tasqlet an. */
+async function spexCards(kind) {
+  const m = S.open, b = S.spex;
+  if (!m || !b || b.key !== spexKey(m)) return;
+  const origin = t('spex.origin', { from: sender(m), date: m.date ? new Date(m.date * 1000).toLocaleDateString(LOCALE()) : '?', subject: m.subject || '–' });
+  const asks = kind === 'task' ? (b.asks || []).filter(a => a.text.trim()) : [];
+  const note = [asks.length > 1 ? '' : b.text.trim(), origin].filter(Boolean).join('\n\n');
+  const cards = asks.length ? asks.map(a => ({ kind, title: a.text, note, quote: a.quote || '' }))
+    : [{ kind, title: (m.subject || '').trim() || sender(m), note, quote: '' }];
+  try { await invoke('spex_cards', { cards }); } catch (e) {
+    const code = String(e), known = 'spex.err.' + code;
+    toast(t(known) === known ? code : t(known), true);
+  }
 }
 /* Wo das Eigene aufhört: vor dem Zitat, das Maillet angelegt hat, sonst vor der ersten zitierten Zeile
    samt ihrer Einleitung. */
@@ -2923,6 +2939,8 @@ document.addEventListener('click', e => {
     case 'spexMail': spexMail(el); break;
     case 'spexText': spexText(el); break;
     case 'spexBack': spexBack(); break;
+    case 'spexTask': spexCards('task'); break;
+    case 'spexIdea': spexCards('idea'); break;
     case 'spexClose': S.spex = null; renderReader(); break;
     case 'cpSend': sendCompose(false); break;
     case 'cpSendDone': sendCompose(true); break;

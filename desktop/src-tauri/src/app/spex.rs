@@ -51,6 +51,11 @@ fn socket() -> Option<PathBuf> {
     }
 }
 
+/// Whether there is a Tasqlet for tasks and ideas; Spex looks for it the same way.
+fn has_tasqlet() -> bool {
+    std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).any(|d| d.join("tasqlet").is_file())
+}
+
 /// Where a request would go, if an AI is set up in Spex.
 fn read_ready(text: &str) -> Option<Value> {
     let v: Value = serde_json::from_str(text).ok()?;
@@ -59,7 +64,9 @@ fn read_ready(text: &str) -> Option<Value> {
 
 #[tauri::command]
 pub fn spex_status() -> Option<Value> {
-    read_ready(&std::fs::read_to_string(ready_file()?).ok()?)
+    let mut ready = read_ready(&std::fs::read_to_string(ready_file()?).ok()?)?;
+    ready["tasqlet"] = has_tasqlet().into();
+    Some(ready)
 }
 
 /// The mail a request is about.
@@ -240,6 +247,28 @@ pub async fn spex_ask(running: State<'_, Running>, task: Task) -> Result<Value, 
     };
     check_quotes(&task, &mut answer);
     Ok(answer)
+}
+
+/// Something to note down, for the window of Spex.
+#[derive(Deserialize, serde::Serialize)]
+pub struct Card {
+    /// `task` or `idea`.
+    kind: String,
+    title: String,
+    note: String,
+    /// The words of the mail it rests on; may be empty.
+    quote: String,
+}
+
+/// Show these in the window of Spex. The user looks at them there, and only their click puts them
+/// into Tasqlet. No AI is asked.
+#[tauri::command]
+pub async fn spex_cards(cards: Vec<Card>) -> Result<(), String> {
+    let work = async {
+        let stream = connect().await.map_err(|_| "not_running".to_string())?;
+        exchange(stream, &json!({ "cmd": "cards", "cards": cards })).await
+    };
+    tokio::time::timeout(Duration::from_secs(15), work).await.map_err(|_| "not_running".to_string())?.map(|_| ())
 }
 
 #[tauri::command]
