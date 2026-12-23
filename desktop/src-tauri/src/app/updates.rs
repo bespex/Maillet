@@ -2,7 +2,7 @@
 //! signed release (latest.json of the GitHub release) and offers to install
 //! it. Installed as a .deb, APT keeps the app current, so nothing is checked.
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use crate::base::i18n::t;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_updater::UpdaterExt;
@@ -38,7 +38,11 @@ async fn offer(app: AppHandle) -> tauri_plugin_updater::Result<()> {
             }
             tauri::async_runtime::spawn(async move {
                 match update.download_and_install(|_, _| {}, || {}).await {
-                    Ok(()) => handle.restart(),
+                    Ok(()) => {
+                        // Else the new version would find this one running and leave.
+                        handle.state::<super::instance::Lock>().release();
+                        handle.restart()
+                    }
                     Err(e) => handle
                         .dialog()
                         .message(format!("The update could not be installed:\n{e}"))

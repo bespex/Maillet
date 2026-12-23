@@ -3,6 +3,7 @@
 mod attachments;
 mod autostart;
 mod compose;
+mod instance;
 mod shared_sync;
 mod shortcut;
 mod spex;
@@ -1284,6 +1285,10 @@ fn spawn_store_listener(app: AppHandle, tray: Option<tray::TrayHandle>) {
 // ---------------------------------------------------------------- Start
 
 pub fn run() {
+    let lock = match instance::claim() {
+        instance::Start::First(lock) => lock,
+        instance::Start::Running => return,
+    };
     // Identifier until 0.6 was net.speckels.maillet (only the webview's data depends on it).
     #[cfg(target_os = "linux")]
     crate::base::migrate::from_old_identifiers("net.spex.maillet", &["net.speckels.maillet"]);
@@ -1328,12 +1333,14 @@ pub fn run() {
         .manage(windows::MainWindowState::default())
         .manage(attachments::AttachmentCache::default())
         .manage(compose::ComposeFiles::default())
+        .manage(compose::Waiting::default())
+        .manage(instance::Lock::default())
         .manage(shared_sync::SharedSync::default())
         .manage(spex::Running::default())
         .invoke_handler(tauri::generate_handler![
             list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, get_autostart, set_autostart, set_notify_aside, trash_folder_mail, move_folder_mail, report_blick, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
             get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, find_provider, list_providers, empty_moments, restart_imap,
-            tidy::old_scan, tidy::old_archive, tidy::old_restore, tidy::old_choose, tidy::tidy_old_inbox, compose::send_mail, compose::cancel_send, compose::start_answer, compose::save_draft, compose::read_draft, compose::discard_draft, compose::add_attachments, compose::pick_attachments, compose::forward_attachments, compose::forget_attachments, compose::known_addresses, compose::list_outgoing, compose::set_expected, compose::set_send_wait, shared_sync::set_settings_account, shared_sync::get_shared_status, shared_sync::get_focus, shared_sync::set_focus,
+            tidy::old_scan, tidy::old_archive, tidy::old_restore, tidy::old_choose, tidy::tidy_old_inbox, compose::send_mail, compose::take_given, compose::cancel_send, compose::start_answer, compose::save_draft, compose::read_draft, compose::discard_draft, compose::add_attachments, compose::pick_attachments, compose::forward_attachments, compose::forget_attachments, compose::known_addresses, compose::list_outgoing, compose::set_expected, compose::set_send_wait, shared_sync::set_settings_account, shared_sync::get_shared_status, shared_sync::get_focus, shared_sync::set_focus,
             spex::spex_status, spex::spex_ask, spex::spex_cancel,
             get_status, get_log, clear_log,
             get_rules, save_rule, delete_rule, move_rule, assign_rules, unassign_rules, export_rules, preview_import, apply_import, test_rule, suggest_code_rule, test_rule_on_mail,
@@ -1355,6 +1362,7 @@ pub fn run() {
             let keys = handle.state::<AppState>().config.blocking_lock().shortcut.clone();
             shortcut::register(&handle, keys);
             autostart::refresh();
+            instance::listen(&handle, lock);
             updates::check_in_background(&handle);
             shared_sync::spawn(handle.clone());
 

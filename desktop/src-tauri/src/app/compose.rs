@@ -90,6 +90,28 @@ pub fn open(app: &AppHandle) {
     let _ = app.emit("compose", ());
 }
 
+/// A text from Spex to go on writing with.
+#[derive(Debug, serde::Deserialize, serde::Serialize)]
+pub struct Given {
+    subject: String,
+    body: String,
+}
+
+/// It waits here until the page takes it: right after the start the page is not there yet.
+#[derive(Default)]
+pub struct Waiting(std::sync::Mutex<Option<Given>>);
+
+pub fn open_given(app: &AppHandle, given: Given) {
+    *app.state::<Waiting>().0.lock().unwrap() = Some(given);
+    super::windows::show_main(app, None);
+    let _ = app.emit("compose-given", ());
+}
+
+#[tauri::command]
+pub fn take_given(waiting: State<Waiting>) -> Option<Given> {
+    waiting.0.lock().unwrap().take()
+}
+
 #[derive(serde::Serialize)]
 pub struct Start {
     subject: String,

@@ -713,7 +713,9 @@ async function refresh() {
   try {
     const [data, accounts] = await Promise.all([invoke('list_mails'), invoke('get_accounts')]);
     await loadMoments();
+    const first = !S.accounts || !S.accounts.length;
     S.data = data; S.accounts = accounts; S.loading = false;
+    if (first && accounts.length) takeGiven();
   } catch (e) { toast(String(e), true); }
   render();
   maybeTidy();
@@ -2437,6 +2439,17 @@ function newMail() {
   const a = list.find(x => x.id === S.filter) || list[0];
   openCompose({ mode: 'new', acc: a.id });
 }
+// Ein Entwurf aus dem Fenster von Spex: Betreff und Text stehen da, Empfänger und Senden bleiben beim Menschen.
+// Wer gerade schreibt, verliert nichts: Das liegt danach bei den Entwürfen.
+async function takeGiven() {
+  if (!S.accounts || !S.accounts.length) return;
+  const given = await invoke('take_given');
+  if (!given || !await leaveCompose()) return;
+  const list = sendable();
+  if (!list.length) { offerSetup(); return; }
+  toggleStatus(false);
+  openCompose({ mode: 'new', acc: (list.find(x => x.id === S.filter) || list[0]).id, subject: given.subject, body: given.body, ai: true, dirty: true });
+}
 async function loadContent(m) {
   if (S.open && S.content && !S.content.error && (S.open.key || S.open.id) === (m.key || m.id)) return S.content;
   if (m.task) return invoke('get_task_mail', { accountId: m.account_id, messageId: m.message_id || '' });
@@ -2866,6 +2879,7 @@ listen('send-state', ev => {
 // Entwürfe oder „Gesendet“ haben sich geändert.
 listen('outgoing-changed', () => { refreshOut(); if (S.view === 'boxes') refreshBoxes(true); else S.glanceAt = 0; scheduleInbox(); });
 listen('compose', () => { toggleStatus(false); newMail(); });
+listen('compose-given', takeGiven);
 document.addEventListener('input', e => { if (C && e.target.closest('#compose')) C.dirty = true; });
 // Verschwindet das Fenster beim Schreiben, liegt der Stand als Entwurf auf dem Server.
 // (Je nach Fenstersystem meldet sich beim Verstecken nur eines der beiden Ereignisse.)

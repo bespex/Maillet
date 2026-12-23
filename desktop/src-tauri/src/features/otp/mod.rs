@@ -3,6 +3,7 @@
 
 pub mod api;
 pub mod catalog;
+pub mod hide;
 pub mod popup;
 pub mod rule_store;
 pub mod rules;
