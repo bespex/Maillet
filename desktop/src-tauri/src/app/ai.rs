@@ -101,6 +101,36 @@ async fn answered(state: &AppState, account: &AccountConfig, days: u32) -> HashS
     mails.into_iter().filter_map(|m| m.in_reply_to).collect()
 }
 
+/// Mails listed lately with their folder, to answer one of them. Only in memory.
+static LISTED: Mutex<Vec<(String, String, MailSummary)>> = Mutex::new(vec![]);
+const MOST_LISTED: usize = 3000;
+
+fn remember(mails: Vec<(String, String, MailSummary)>) {
+    let mut listed = LISTED.lock().unwrap_or_else(|e| e.into_inner());
+    listed.retain(|(id, ..)| !mails.iter().any(|(new, ..)| new == id));
+    listed.extend(mails);
+    let over = listed.len().saturating_sub(MOST_LISTED);
+    listed.drain(..over);
+}
+
+/// A listed mail as the window knows it: with its folder unless it is loaded in the inbox.
+pub fn listed(app: &AppHandle, id: &str) -> Option<Value> {
+    let store = &app.state::<AppState>().store;
+    if let Some((account, _, mid)) = parse_id(id) {
+        let loaded = store.snapshot().mails.into_iter().find(|m| m.account_id == account && m.message_id.as_deref() == Some(mid));
+        if let Some(mail) = loaded {
+            return serde_json::to_value(mail).ok();
+        }
+    } else if let Some(mail) = store.find(id) {
+        return serde_json::to_value(mail).ok();
+    }
+    let listed = LISTED.lock().unwrap_or_else(|e| e.into_inner());
+    let (_, folder, mail) = listed.iter().find(|(known, ..)| known == id)?;
+    let mut mail = serde_json::to_value(mail).ok()?;
+    mail["folder"] = folder.clone().into();
+    Some(mail)
+}
+
 /// The mails of a folder of all accounts, as the server has them now, newest first.
 pub async fn list(app: &AppHandle, filter: Filter) -> Answer {
     let state = &*app.state::<AppState>();
@@ -120,19 +150,19 @@ pub async fn list(app: &AppHandle, filter: Filter) -> Answer {
         return Err(("offline", "no mail account is set up, or its password is not available yet".into()));
     }
     let pages = futures_util::future::join_all(accounts.iter().map(|a| async move {
-        let Some(path) = path(state, a, filter.folder).await? else { return Ok((vec![], HashSet::new())) };
+        let Some(path) = path(state, a, filter.folder).await? else { return Ok((String::new(), vec![], HashSet::new())) };
         let (mut mails, _) = state.commands.folder_mails_since(a, &path, Some(days), CAP).await?;
         for m in &mut mails {
             m.bulk = m.from_addr.as_deref().and_then(|x| state.kinds.get(x)).unwrap_or(m.bulk);
         }
         let answered = if filter.folder.own() { HashSet::new() } else { answered(state, a, days).await };
-        anyhow::Ok((mails, answered))
+        anyhow::Ok((path, mails, answered))
     }))
     .await;
     let mut found: Vec<(i64, Value)> = vec![];
-    let (mut problems, mut cut) = (vec![], false);
+    let (mut problems, mut cut, mut seen) = (vec![], false, vec![]);
     for (account, page) in accounts.iter().zip(pages) {
-        let (mails, answered) = match page {
+        let (path, mails, answered) = match page {
             Ok(page) => page,
             Err(e) => {
                 problems.push(format!("{}: {e:#}", account.label));
@@ -144,12 +174,14 @@ pub async fn list(app: &AppHandle, filter: Filter) -> Answer {
             let answered = m.message_id.as_ref().is_some_and(|id| answered.contains(id));
             if fits(m, &filter, from, until, answered) {
                 found.push((m.date.unwrap_or(0), row(m, filter.folder, answered, &codes(state, m))));
+                seen.push((id(m, filter.folder), path.clone(), m.clone()));
             }
         }
     }
     if found.is_empty() && problems.len() == accounts.len() {
         return Err(("offline", problems.join("; ")));
     }
+    remember(seen);
     found.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
     let mut answer = json!({ "folder": filter.folder.name(), "from": from, "until": until, "total": found.len() });
     if cut {
@@ -413,5 +445,17 @@ mod tests {
         assert_eq!(id(&m, Folder::Inbox), "a:1:7");
         assert_eq!(parse_id("a:1:7"), None);
         assert_eq!(parse_id("a|spam|x"), None);
+    }
+
+    #[test]
+    fn listed_mails_are_remembered_up_to_a_limit() {
+        let m = mail("2026-12-10");
+        let one = |n: usize, folder: &str| (format!("id{n}"), folder.to_string(), m.clone());
+        remember((0..MOST_LISTED).map(|n| one(n, "Archive")).collect());
+        remember(vec![one(5, "INBOX"), one(MOST_LISTED, "INBOX")]);
+        let listed = LISTED.lock().unwrap();
+        assert_eq!(listed.len(), MOST_LISTED);
+        assert!(!listed.iter().any(|(id, ..)| id == "id0"), "the oldest goes first");
+        assert_eq!(listed.iter().filter(|(id, ..)| id == "id5").map(|(_, f, _)| f.as_str()).collect::<Vec<_>>(), ["INBOX"]);
     }
 }

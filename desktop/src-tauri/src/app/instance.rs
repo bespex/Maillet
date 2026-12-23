@@ -7,7 +7,8 @@
 //! - `tools`: `list_mails` and `read_mails` as `maillet mcp` lists them ([`super::ai`]).
 //! - `list_mails {folder, from, until, query, …}`: a folder of all accounts as the server has it.
 //! - `read_mails {ids}`: their text, by the ids of either list. Nothing is marked as read.
-//! - `compose {subject, body}`: a new mail with this text, not sent and without a receiver.
+//! - `compose {subject, body, to, reply}`: a mail with this text to go on writing, not sent; `reply` is
+//!   the id of a listed mail it answers.
 //!
 //! Login codes and links are left out of everything that goes out here. Nothing can send, move or
 //! delete a mail.
@@ -225,10 +226,13 @@ async fn handle(app: &AppHandle, request: Request) -> Result<Value, Failure> {
             }
             Ok(json!({ "items": mails, "mails": mails }))
         }
-        Request::Compose(given) => {
+        Request::Compose(mut given) => {
             let can_send = app.state::<AppState>().config.lock().await.accounts.iter().any(|a| !a.disabled && !a.is_graph() && a.smtp.is_set());
             if !can_send {
                 return Err(("no_smtp", "no account can send".into()));
+            }
+            if let Some(id) = &given.reply {
+                given.mail = Some(ai::listed(app, id).ok_or(("gone", id.clone()))?);
             }
             on_main(app, |app| compose::open_given(app, given))?;
             Ok(Value::Null)

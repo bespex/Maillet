@@ -2439,7 +2439,7 @@ function newMail() {
   const a = list.find(x => x.id === S.filter) || list[0];
   openCompose({ mode: 'new', acc: a.id });
 }
-// Ein Entwurf aus dem Fenster von Spex: Betreff und Text stehen da, Empfänger und Senden bleiben beim Menschen.
+// Ein Entwurf aus dem Fenster von Spex: Text, Betreff und vielleicht der Empfänger stehen da; prüfen und senden bleibt beim Menschen.
 // Wer gerade schreibt, verliert nichts: Das liegt danach bei den Entwürfen.
 async function takeGiven() {
   if (!S.accounts || !S.accounts.length) return;
@@ -2448,7 +2448,9 @@ async function takeGiven() {
   const list = sendable();
   if (!list.length) { offerSetup(); return; }
   toggleStatus(false);
-  openCompose({ mode: 'new', acc: (list.find(x => x.id === S.filter) || list[0]).id, subject: given.subject, body: given.body, ai: true, dirty: true });
+  // Die Antwort auf eine Mail, die Spex gelesen hat: Empfänger, Betreff und Zitat kommen von ihr.
+  if (given.mail) { answer(given.mail, false, false, given.body.trim()); return; }
+  openCompose({ mode: 'new', acc: (list.find(x => x.id === S.filter) || list[0]).id, to: given.to || [], subject: given.subject, body: given.body, ai: true, dirty: true });
 }
 async function loadContent(m) {
   if (S.open && S.content && !S.content.error && (S.open.key || S.open.id) === (m.key || m.id)) return S.content;
@@ -2466,7 +2468,7 @@ async function answer(m, forward, chase, draft) {
   if (!m || C || starting) return;
   if (!canWrite(m.account_id)) { toast(t('send.graph'), true); return; }
   if (!sendable().some(a => a.id === m.account_id)) { offerSetup(m.account_id); return; }
-  const begun = !forward && draftFor(m);
+  const begun = !forward && !draft && draftFor(m);
   if (begun) { writeOn(begun); return; }
   starting = true;
   try {

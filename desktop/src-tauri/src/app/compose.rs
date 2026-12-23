@@ -95,6 +95,15 @@ pub fn open(app: &AppHandle) {
 pub struct Given {
     subject: String,
     body: String,
+    /// Receivers the user has seen in Spex; can be changed here like any.
+    #[serde(default)]
+    to: Vec<String>,
+    /// The id of a listed mail this answers; its subject, receiver and quote come from that mail then.
+    #[serde(default)]
+    pub reply: Option<String>,
+    /// That mail, as the window knows mails.
+    #[serde(skip_deserializing)]
+    pub mail: Option<serde_json::Value>,
 }
 
 /// It waits here until the page takes it: right after the start the page is not there yet.
