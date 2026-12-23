@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
-use super::{instance, mcp, AppState};
+use super::{instance, locate, mcp, AppState};
 use crate::base::config::{self, AccountConfig};
 use crate::features::otp::hide;
 use crate::mail::model::MailSummary;
@@ -276,6 +276,34 @@ pub async fn read(app: &AppHandle, id: &str) -> Option<Answer> {
         Ok(json!({ "id": id, "to": content.to, "cc": content.cc, "attachments": files, "text": text }))
     };
     Some(read.await)
+}
+
+/// Move the mail with this [`id`] into the trash of its account, as deleting it in the window does.
+/// Only from the folder it was listed in: one the user has moved since stays where it is.
+pub async fn trash(app: &AppHandle, id: &str) -> Result<(), instance::Failure> {
+    let state = &*app.state::<AppState>();
+    let failed = |e: anyhow::Error| {
+        let why = format!("{e:#}");
+        if why.contains("Mail not found") { ("gone", id.to_string()) } else { ("offline", why) }
+    };
+    let Some((account, folder, mid)) = parse_id(id) else {
+        // Without a Message-ID it is known by its number, only as long as it is loaded.
+        state.store.find(id).ok_or(("gone", id.to_string()))?;
+        let (account, uid) = locate(state, id).await.map_err(|e| ("offline", e))?;
+        state.commands.delete(&account, uid).await.map_err(failed)?;
+        state.store.remove(&account.id, uid);
+        return Ok(());
+    };
+    let account = accounts(state).await?.into_iter().find(|a| a.id == account).ok_or(("gone", id.to_string()))?;
+    let from = path(state, &account, folder).await.map_err(offline)?.ok_or(("gone", id.to_string()))?;
+    state.commands.trash_found(&account, &from, mid).await.map_err(failed)?;
+    if folder == Folder::Inbox {
+        let mails = state.store.snapshot().mails.into_iter();
+        for mail in mails.filter(|m| m.account_id == account.id && m.message_id.as_deref() == Some(mid)) {
+            state.store.remove(&account.id, mail.uid);
+        }
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------- the server

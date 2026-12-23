@@ -9,9 +9,11 @@
 //! - `read_mails {ids}`: their text, by the ids of either list. Nothing is marked as read.
 //! - `compose {subject, body, to, reply}`: a mail with this text to go on writing, not sent; `reply` is
 //!   the id of a listed mail it answers.
+//! - `trash_mail {id}`: one listed mail into the trash, never out of it. Spex asks the user before each
+//!   one; `maillet mcp` does not offer it.
 //!
-//! Login codes and links are left out of everything that goes out here. Nothing can send, move or
-//! delete a mail.
+//! Login codes and links are left out of everything that goes out here. Nothing can send a mail or
+//! delete it for good.
 
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -53,6 +55,9 @@ enum Request {
         ids: Vec<String>,
     },
     Compose(compose::Given),
+    TrashMail {
+        id: String,
+    },
 }
 
 /// A code for the asking program and a message for the curious.
@@ -226,6 +231,10 @@ async fn handle(app: &AppHandle, request: Request) -> Result<Value, Failure> {
             }
             Ok(json!({ "items": mails, "mails": mails }))
         }
+        Request::TrashMail { id } => {
+            ai::trash(app, &id).await?;
+            Ok(Value::Null)
+        }
         Request::Compose(mut given) => {
             let can_send = app.state::<AppState>().config.lock().await.accounts.iter().any(|a| !a.disabled && !a.is_graph() && a.smtp.is_set());
             if !can_send {
@@ -371,6 +380,9 @@ mod tests {
         ] {
             assert_eq!(serde_json::from_str::<Value>(&send(&path, &request, QUICK).unwrap()).unwrap(), reply);
         }
+        // An id is needed: nothing goes into the trash by mistake.
+        assert!(serde_json::from_value::<Request>(json!({ "cmd": "trash_mail" })).is_err());
+        assert!(!ai::tools().iter().any(|t| t["name"] == "trash_mail"), "not for assistants");
         let wrong: Value = serde_json::from_str(&send(&path, &json!({ "cmd": "send_mail" }), QUICK).unwrap()).unwrap();
         assert_eq!(wrong["error"]["code"], "bad_request");
         // As before an update: the next one takes over.

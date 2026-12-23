@@ -345,6 +345,8 @@ Status: erledigt
 
 Ergebnis: `maillet mcp` listet und liest einem KI-Assistenten Mails aller Konten; senden, verschieben und löschen kann er nicht. Anmeldecodes und Links gehen nicht hinaus.
 
+Ergänzt 2026-12-23: Über den Socket kann Spex eine einzelne Mail in den Papierkorb legen (`trash_mail`), nach Rückfrage beim Nutzer. `maillet mcp` bietet das nicht an.
+
 ## Später
 
 - Formatierter Text beim Schreiben, nur wenn die schlichte Mail nicht reicht; Senden über Outlook (Idee I1), Schnellantworten, Delegieren, Antwortschuld (I2).
