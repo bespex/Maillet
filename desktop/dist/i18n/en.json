@@ -719,6 +719,7 @@
  "home.older_open": "View in the inbox",
  "compose.no_subject": "The mail has no subject.",
  "compose.send_anyway": "Send anyway",
+ "spex.at_inbox": "Ask Spex about the inbox",
  "spex.at_mail": "Ask Spex about this mail",
  "spex.at_text": "Let Spex help you write",
  "spex.about_mail": "About this mail from {from}",

@@ -132,7 +132,7 @@ main{display:flex;flex-direction:column;min-width:0;flex:1;min-height:0}
 .tab .n{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
 .tab .n[hidden],.tab[hidden]{display:none}
 .tab .n.aside{color:var(--sx-ink-3);font-weight:500}
-#pinBtn[hidden]{display:none}
+#pinBtn[hidden],#spexBtn[hidden]{display:none}
 #pinBtn.on{color:var(--sx-accent-ink);background:var(--sx-accent-soft)}
 /* Statusleiste: links der Zustand (Klick: Details), mittig Jetzt prüfen, rechts der Esc-Hinweis */
 .stbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;height:var(--sth);flex:none;padding:0 10px;position:relative;z-index:14;background:var(--sx-bg);
@@ -577,6 +577,7 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
       <button class="tab" id="navBoxes" data-act="boxes" role="tab"><svg class="i sm"><use href="#i-inbox"/></svg><span class="lab"></span></button>
     </div>
     <div class="side end" data-tauri-drag-region>
+      <button class="ib spx" id="spexBtn" data-act="spexInbox" data-t-title="spex.at_inbox" hidden><svg class="i"><use href="#i-spex"/></svg></button>
       <button class="ib" id="composeBtn" data-act="compose"><svg class="i"><use href="#i-pen"/></svg></button>
       <button class="ib" data-act="settings" data-t-title="app.settings"><svg class="i"><use href="#i-gear"/></svg></button>
       <button class="ib" id="pinBtn" data-act="pinWin" aria-pressed="false"><svg class="i"><use href="#i-pin"/></svg></button>
@@ -2497,8 +2498,8 @@ async function writeOn(d) {
   starting = false;
 }
 /* ---- Spex, die KI der Spexlets (src-tauri/src/app/spex.rs) ----
-   Die Brille steht an der geöffneten Mail und im Schreibfenster und meint immer das, woran sie steht.
-   Sie öffnet ein kleines Fenster: worum es geht, eine Zeile für eigene Worte, fertige Vorschläge.
+   Die Brille steht in der Leiste, an der geöffneten Mail und im Schreibfenster und meint immer das, woran sie steht.
+   An Mail und Text öffnet sie ein kleines Fenster: worum es geht, eine Zeile für eigene Worte, fertige Vorschläge.
    Spex liefert nur Text; gesendet wird wie immer von Hand. */
 let SPEX = null, spexRun = 0, spexBusy = false;
 const spexButton = (act, tip) => `<button class="ib spx" data-act="${act}" title="${t(tip)}">${ic('spex')}</button>`;
@@ -2508,6 +2509,7 @@ async function refreshSpex() {
   const now = await invoke('spex_status').catch(() => null) || null;
   if (JSON.stringify(now) === JSON.stringify(SPEX)) return;
   SPEX = now;
+  $('#spexBtn').hidden = !SPEX;
   if (S.open && !document.querySelector('.float')) renderReader();
 }
 function spexStop() {
@@ -2587,6 +2589,9 @@ function spexBox(m) {
     <p>${esc(b.text)}</p>${(b.asks || []).length ? `<b>${t('spex.asks')}</b><ul>${b.asks.map(a => `<li>${esc(a.text)}${a.quote ? `<q>${esc(a.quote)}</q>` : ''}</li>`).join('')}</ul>` : ''}
     ${SPEX && SPEX.tasqlet ? `<div class="spx-acts"><button class="ab sm" data-act="spexTask" title="${t('spex.as_tip')}">${t('spex.as_task')}</button><button class="ab sm" data-act="spexIdea" title="${t('spex.as_tip')}">${t('spex.as_idea')}</button></div>` : ''}</section>`;
 }
+const spexFailed = e => { const code = String(e), known = 'spex.err.' + code; toast(t(known) === known ? code : t(known), true); };
+/* Die Brille in der Leiste meint den ganzen Posteingang: Spex öffnet sein eigenes Fenster und liest dort selbst nach. */
+async function spexInbox() { try { await invoke('spex_inbox'); } catch (e) { spexFailed(e); } }
 /* Aufgabe oder Idee aus dem, was Spex zur Mail gesagt hat, ohne neue Anfrage: je Bitte eine Aufgabe, sonst eine
    für alles. Spex zeigt sie in seinem Fenster; erst der Klick dort legt sie in Tasqlet an. */
 async function spexCards(kind) {
@@ -2597,10 +2602,7 @@ async function spexCards(kind) {
   const note = [asks.length > 1 ? '' : b.text.trim(), origin].filter(Boolean).join('\n\n');
   const cards = asks.length ? asks.map(a => ({ kind, title: a.text, note, quote: a.quote || '' }))
     : [{ kind, title: (m.subject || '').trim() || sender(m), note, quote: '' }];
-  try { await invoke('spex_cards', { cards }); } catch (e) {
-    const code = String(e), known = 'spex.err.' + code;
-    toast(t(known) === known ? code : t(known), true);
-  }
+  try { await invoke('spex_cards', { cards }); } catch (e) { spexFailed(e); }
 }
 /* Wo das Eigene aufhört: vor dem Zitat, das Maillet angelegt hat, sonst vor der ersten zitierten Zeile
    samt ihrer Einleitung. */
@@ -2941,6 +2943,7 @@ document.addEventListener('click', e => {
     case 'spexMail': spexMail(el); break;
     case 'spexText': spexText(el); break;
     case 'spexBack': spexBack(); break;
+    case 'spexInbox': spexInbox(); break;
     case 'spexTask': spexCards('task'); break;
     case 'spexIdea': spexCards('idea'); break;
     case 'spexClose': S.spex = null; renderReader(); break;

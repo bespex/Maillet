@@ -719,6 +719,7 @@
  "home.older_open": "Im Eingang ansehen",
  "compose.no_subject": "Die Mail hat keinen Betreff.",
  "compose.send_anyway": "Trotzdem senden",
+ "spex.at_inbox": "Spex zum Posteingang fragen",
  "spex.at_mail": "Spex zu dieser Mail fragen",
  "spex.at_text": "Spex beim Schreiben helfen lassen",
  "spex.about_mail": "Zu dieser Mail von {from}",

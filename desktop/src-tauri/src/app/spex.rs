@@ -264,9 +264,20 @@ pub struct Card {
 /// into Tasqlet. No AI is asked.
 #[tauri::command]
 pub async fn spex_cards(cards: Vec<Card>) -> Result<(), String> {
+    hand_over(json!({ "cmd": "cards", "cards": cards })).await
+}
+
+/// Open the window of Spex with the inbox as what the next request is about. Nothing goes to the AI yet.
+#[tauri::command]
+pub async fn spex_inbox() -> Result<(), String> {
+    hand_over(json!({ "cmd": "about", "app": "maillet", "kind": "inbox" })).await
+}
+
+/// Something for the window of Spex; it only shows it, so the answer comes at once.
+async fn hand_over(request: Value) -> Result<(), String> {
     let work = async {
         let stream = connect().await.map_err(|_| "not_running".to_string())?;
-        exchange(stream, &json!({ "cmd": "cards", "cards": cards })).await
+        exchange(stream, &request).await
     };
     tokio::time::timeout(Duration::from_secs(15), work).await.map_err(|_| "not_running".to_string())?.map(|_| ())
 }
