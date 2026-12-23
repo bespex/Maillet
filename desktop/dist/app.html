@@ -2465,7 +2465,7 @@ function mailFor(id, key) {
 }
 let starting = false;
 // `draft`: ein Vorschlag von Spex, der über dem Zitat steht.
-async function answer(m, forward, chase, draft) {
+async function answer(m, forward = false, chase, draft) {
   if (!m || C || starting) return;
   if (!canWrite(m.account_id)) { toast(t('send.graph'), true); return; }
   if (!sendable().some(a => a.id === m.account_id)) { offerSetup(m.account_id); return; }
