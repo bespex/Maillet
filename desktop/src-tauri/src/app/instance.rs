@@ -1,10 +1,13 @@
-//! One running Maillet, and what Spex may ask of it. The first start holds a lock and listens on a
-//! socket only this user can open; a second start shows the window of the first instead.
+//! One running Maillet, and what Spex may ask of it. The lock, the socket and the form of the messages
+//! come from `bespex-spexlet` of the kit (`docs/interop.md` there); a second start shows the window of
+//! the first instead.
 //!
-//! One line of JSON there, one back: `{"result": …}` or `{"error": {"code": …, "message": …}}`.
 //! - `show`: open the window.
+//! - `tools`: what Maillet offers its siblings ([`super::ai::TOOLS`]).
+//! - `call {name, arguments}`: call one of them. Each is also a request of its own, by its name, for a
+//!   Spex from before `call`:
+//! - `open_mail {message_id}`: show this mail, wherever it is; so does a second start with a `mid:` address.
 //! - `find_mails {words}`: loaded mails of the inboxes, newest first, at most [`MOST_FOUND`].
-//! - `tools`: `list_mails` and `read_mails` as `maillet mcp` lists them ([`super::ai`]).
 //! - `list_mails {folder, from, until, query, …}`: a folder of all accounts as the server has it.
 //! - `read_mails {ids}`: their text, by the ids of either list. Nothing is marked as read.
 //! - `compose {subject, body, to, reply}`: a mail with this text to go on writing, not sent; `reply` is
@@ -15,19 +18,15 @@
 //! Login codes and links are left out of everything that goes out here. Nothing can send a mail or
 //! delete it for good.
 
-use std::fs::{self, File, OpenOptions, TryLockError};
-use std::io::{self, BufRead, BufReader, Read, Write};
-use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
-use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use bespex_spexlet::{instance, place, Failure as Refusal};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tauri::{async_runtime, AppHandle, Manager};
 
-use super::{ai, compose, locate, windows, AppState};
+use super::{ai, compose, links, locate, windows, AppState};
 use crate::features::otp::hide;
 use crate::mail::model::MailSummary;
 
@@ -38,18 +37,24 @@ pub const LONGEST: usize = 20_000;
 /// How long an answer may take: at once, or with a look at the mail servers.
 const QUICK: Duration = Duration::from_secs(5);
 const PATIENT: Duration = Duration::from_secs(90);
-/// Longest request line.
-const MAX_LINE: u64 = 1024 * 1024;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "cmd")]
 enum Request {
     Show,
+    OpenMail {
+        message_id: String,
+    },
     FindMails {
         #[serde(default)]
         words: Vec<String>,
     },
     Tools,
+    Call {
+        name: String,
+        #[serde(default)]
+        arguments: Value,
+    },
     ListMails(ai::Filter),
     ReadMails {
         ids: Vec<String>,
@@ -65,7 +70,7 @@ pub type Failure = (&'static str, String);
 
 /// The lock of the running Maillet; let go before an update starts the new version.
 #[derive(Default)]
-pub struct Lock(Mutex<Option<File>>);
+pub struct Lock(Mutex<Option<instance::Instance>>);
 
 impl Lock {
     pub fn release(&self) {
@@ -75,26 +80,27 @@ impl Lock {
 
 pub enum Start {
     /// The first one; without a lock if there is no place for it, which is no reason not to start.
-    First(Option<File>),
+    First(Option<instance::Instance>),
     Running,
 }
 
-/// Next to the socket of Spex; `SPEX_CONFIG_DIR` keeps tests apart from the Maillet of the user.
-fn socket() -> Option<PathBuf> {
-    match std::env::var_os("SPEX_CONFIG_DIR").filter(|d| !d.is_empty()) {
-        Some(dir) => Some(PathBuf::from(dir).join("maillet.sock")),
-        None => Some(dirs::runtime_dir()?.join("bespex/maillet.sock")),
-    }
-}
-
-/// Be the running Maillet, or show the one that is.
-pub fn claim() -> Start {
-    let Some(path) = socket() else { return Start::First(None) };
-    match lock(&path) {
-        Ok(Some(file)) => Start::First(Some(file)),
-        Ok(None) => {
-            if let Err(e) = send(&path, &json!({ "cmd": "show" }), QUICK) {
-                eprintln!("maillet: already running, but it does not answer: {e}");
+/// Be the running Maillet, or show the one that is; with a Message-ID, show that mail there.
+pub fn claim(wanted: Option<&str>) -> Start {
+    let path = place::socket("maillet", None);
+    match instance::claim(&path) {
+        Ok(instance::Start::First(first)) => Start::First(Some(first)),
+        Ok(instance::Start::Running) => {
+            let show = json!({ "cmd": "show" });
+            let request = wanted.map_or(show.clone(), |id| json!({ "cmd": "open_mail", "message_id": id }));
+            // It may still be starting.
+            let starting = Duration::from_secs(3);
+            match instance::ask(&path, &request, starting, QUICK) {
+                // Still the version from before an update: at least its window.
+                Ok(Err(e)) if wanted.is_some() && e.message.starts_with("unknown variant") => {
+                    let _ = instance::ask(&path, &show, starting, QUICK);
+                }
+                Ok(_) => {}
+                Err(e) => eprintln!("maillet: already running, but it does not answer: {e}"),
             }
             Start::Running
         }
@@ -105,100 +111,72 @@ pub fn claim() -> Start {
     }
 }
 
-/// The lock, or none if another Maillet holds it.
-fn lock(socket: &Path) -> io::Result<Option<File>> {
-    if let Some(dir) = socket.parent() {
-        fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
-    }
-    let file = OpenOptions::new().create(true).truncate(false).write(true).open(socket.with_extension("lock"))?;
-    match file.try_lock() {
-        Ok(()) => Ok(Some(file)),
-        Err(TryLockError::WouldBlock) => Ok(None),
-        Err(TryLockError::Error(e)) => Err(e),
-    }
-}
-
-/// One request to the running Maillet. It may still be starting, so a missing socket is tried again.
-fn send(path: &Path, request: &Value, patience: Duration) -> io::Result<String> {
-    let mut tries = 0;
-    let mut stream = loop {
-        match UnixStream::connect(path) {
-            Ok(stream) => break stream,
-            Err(e) if tries == 30 => return Err(e),
-            Err(_) => tries += 1,
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    };
-    stream.set_read_timeout(Some(patience))?;
-    stream.write_all(format!("{request}\n").as_bytes())?;
-    let mut line = String::new();
-    BufReader::new(stream).read_line(&mut line)?;
-    Ok(line)
-}
-
 /// Whether a Maillet runs that answers.
 pub fn runs() -> bool {
-    socket().is_some_and(|path| UnixStream::connect(path).is_ok())
+    std::os::unix::net::UnixStream::connect(place::socket("maillet", None)).is_ok()
 }
 
 /// A question to the running Maillet: its result, or its message.
 pub fn ask(request: &Value) -> Result<Value, String> {
-    let path = socket().ok_or("no place for a socket")?;
-    let reply = send(&path, request, PATIENT).map_err(|e| format!("Maillet does not answer: {e}"))?;
-    let mut reply: Value = serde_json::from_str(&reply).map_err(|e| e.to_string())?;
-    let gone = reply["error"]["code"] == "gone";
-    let unknown = format!("unknown variant `{}`", request["cmd"].as_str().unwrap_or_default());
-    match reply["error"]["message"].as_str() {
-        Some(id) if gone => Err(format!("there is no mail {id} (any more)")),
-        Some(why) if why.starts_with(&unknown) => Err("the running Maillet is an older version; ask the user to restart it".into()),
-        Some(why) => Err(why.to_string()),
-        None => Ok(reply["result"].take()),
-    }
+    let path = place::socket("maillet", None);
+    let reply = instance::ask(&path, request, Duration::ZERO, PATIENT).map_err(|e| format!("Maillet does not answer: {e}"))?;
+    reply.map_err(|e| match e.code.as_str() {
+        "gone" => format!("there is no mail {} (any more)", e.message),
+        _ if e.message.starts_with("unknown variant") => "the running Maillet is an older version; ask the user to restart it".into(),
+        _ => e.message,
+    })
 }
 
 /// Keep the lock and answer from now on.
-pub fn listen(app: &AppHandle, file: Option<File>) {
-    let (Some(file), Some(path)) = (file, socket()) else { return };
-    *app.state::<Lock>().0.lock().unwrap() = Some(file);
-    let app = app.clone();
-    let answer = move |request| async_runtime::block_on(handle(&app, request));
-    if let Err(e) = serve(&path, answer) {
-        tracing::error!("Cannot listen on {}: {e}", path.display());
-    }
-}
-
-fn serve(path: &Path, answer: impl Fn(Request) -> Result<Value, Failure> + Clone + Send + 'static) -> io::Result<()> {
-    // Left over from the last run; the lock says it is ours now.
-    let _ = fs::remove_file(path);
-    let listener = UnixListener::bind(path)?;
-    fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
-    std::thread::spawn(move || {
-        for stream in listener.incoming().flatten() {
-            let answer = answer.clone();
-            std::thread::spawn(move || {
-                let _ = talk(stream, answer);
-            });
+pub fn listen(app: &AppHandle, first: Option<instance::Instance>) {
+    let Some(first) = first else { return };
+    let answering = app.clone();
+    let answer = move |request, _: &_| {
+        let (request, called) = unfold(request).map_err(refusal)?;
+        let mut answer = async_runtime::block_on(handle(&answering, request)).map_err(refusal)?;
+        if let (true, Some(fields)) = (called, answer.as_object_mut()) {
+            // The same as `items`, for a Spex that knows only the older name.
+            fields.remove("mails");
         }
-    });
-    Ok(())
+        Ok(answer)
+    };
+    if let Err(e) = first.listen(answer) {
+        tracing::error!("Cannot listen for a second start and for Spex: {e}");
+    }
+    *app.state::<Lock>().0.lock().unwrap() = Some(first);
 }
 
-fn talk(mut stream: UnixStream, answer: impl Fn(Request) -> Result<Value, Failure>) -> io::Result<()> {
-    stream.set_read_timeout(Some(Duration::from_secs(5)))?;
-    let mut line = String::new();
-    BufReader::new(stream.try_clone()?.take(MAX_LINE)).read_line(&mut line)?;
-    let result = serde_json::from_str(&line).map_err(|e| ("bad_request", e.to_string())).and_then(answer);
-    let reply = match result {
-        Ok(value) => json!({ "result": value }),
-        Err((code, message)) => json!({ "error": { "code": code, "message": message } }),
+fn refusal((code, message): Failure) -> Refusal {
+    Refusal::new(code, message)
+}
+
+/// The request behind a call of a tool, and whether it was one.
+fn unfold(request: Request) -> Result<(Request, bool), Failure> {
+    let Request::Call { name, arguments } = request else { return Ok((request, false)) };
+    let mut fields = match arguments {
+        Value::Object(fields) => fields,
+        Value::Null => serde_json::Map::new(),
+        _ => return Err(("bad_request", "the arguments must be an object".into())),
     };
-    stream.write_all(format!("{reply}\n").as_bytes())
+    if !ai::TOOLS.iter().any(|t| t.name == name) {
+        return Err(("bad_request", format!("there is no tool {name}")));
+    }
+    fields.insert("cmd".into(), name.into());
+    let request = serde_json::from_value(Value::Object(fields)).map_err(|e| ("bad_request", e.to_string()))?;
+    Ok((request, true))
 }
 
 async fn handle(app: &AppHandle, request: Request) -> Result<Value, Failure> {
     match request {
         Request::Show => {
             on_main(app, |app| windows::show_main(app, None))?;
+            Ok(Value::Null)
+        }
+        Request::OpenMail { message_id } => {
+            if !links::is_id(&message_id) {
+                return Err(("bad_request", "no Message-ID".into()));
+            }
+            on_main(app, |app| links::open(app, message_id))?;
             Ok(Value::Null)
         }
         Request::FindMails { words } => {
@@ -211,7 +189,9 @@ async fn handle(app: &AppHandle, request: Request) -> Result<Value, Failure> {
             mails.sort_by_key(|m| std::cmp::Reverse(m.date.unwrap_or(0)));
             Ok(json!({ "loading": snapshot.accounts.len() < watched, "mails": find(&mails, &words) }))
         }
-        Request::Tools => Ok(ai::tools().into()),
+        Request::Tools => Ok(bespex_spexlet::tools::list(&ai::TOOLS)),
+        // Unfolded before.
+        Request::Call { name, .. } => Err(("bad_request", name)),
         Request::ListMails(filter) => ai::list(app, filter).await,
         Request::ReadMails { ids } => {
             let state = app.state::<AppState>();
@@ -360,34 +340,27 @@ mod tests {
     }
 
     #[test]
-    fn only_one_runs_and_it_answers() {
-        let dir = std::env::temp_dir().join(format!("maillet-one-{}", uuid::Uuid::new_v4()));
-        let path = dir.join("maillet.sock");
-        let first = lock(&path).unwrap();
-        assert!(first.is_some());
-        assert!(lock(&path).unwrap().is_none());
-        serve(&path, |request| match request {
-            Request::Show => Ok(Value::Null),
-            Request::FindMails { words } => Ok(json!(words)),
-            _ => Err(("gone", "m".into())),
-        })
-        .unwrap();
-        assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
-        for (request, reply) in [
-            (json!({ "cmd": "show" }), json!({ "result": null })),
-            (json!({ "cmd": "find_mails", "words": ["a"] }), json!({ "result": ["a"] })),
-            (json!({ "cmd": "read_mails", "ids": [] }), json!({ "error": { "code": "gone", "message": "m" } })),
-        ] {
-            assert_eq!(serde_json::from_str::<Value>(&send(&path, &request, QUICK).unwrap()).unwrap(), reply);
+    fn a_call_is_the_request_of_that_name() {
+        let call = |name: &str, arguments: Value| unfold(serde_json::from_value(json!({ "cmd": "call", "name": name, "arguments": arguments })).unwrap());
+        let (request, called) = call("read_mails", json!({ "ids": ["a"] })).unwrap();
+        assert!(called && matches!(request, Request::ReadMails { ids } if ids == ["a"]));
+        assert!(matches!(call("list_mails", Value::Null), Ok((Request::ListMails(_), true))));
+        assert!(matches!(unfold(Request::Show), Ok((Request::Show, false))));
+        // What is no tool cannot be called, and nothing goes into the trash by mistake.
+        for (name, arguments) in [("show", Value::Null), ("call", json!({ "name": "x" })), ("send_mail", Value::Null), ("trash_mail", Value::Null), ("read_mails", json!([]))] {
+            assert_eq!(call(name, arguments).unwrap_err().0, "bad_request", "{name}");
         }
-        // An id is needed: nothing goes into the trash by mistake.
-        assert!(serde_json::from_value::<Request>(json!({ "cmd": "trash_mail" })).is_err());
-        assert!(!ai::tools().iter().any(|t| t["name"] == "trash_mail"), "not for assistants");
-        let wrong: Value = serde_json::from_str(&send(&path, &json!({ "cmd": "send_mail" }), QUICK).unwrap()).unwrap();
-        assert_eq!(wrong["error"]["code"], "bad_request");
-        // As before an update: the next one takes over.
-        drop(first);
-        assert!(lock(&path).unwrap().is_some());
-        fs::remove_dir_all(dir).unwrap();
+        // Every tool is a request.
+        for tool in ai::TOOLS.iter() {
+            let why = call(tool.name, json!({ "odd": 1 })).err().map(|e| e.1).unwrap_or_default();
+            assert!(!why.contains("unknown variant"), "{}: {why}", tool.name);
+        }
+    }
+
+    #[test]
+    fn requests_of_a_spex_from_before_still_work() {
+        for request in [json!({ "cmd": "show" }), json!({ "cmd": "find_mails", "words": ["a"] }), json!({ "cmd": "read_mails", "ids": [] }), json!({ "cmd": "compose", "subject": "s", "body": "b" }), json!({ "cmd": "trash_mail", "id": "a" })] {
+            assert!(serde_json::from_value::<Request>(request.clone()).is_ok(), "{request}");
+        }
     }
 }

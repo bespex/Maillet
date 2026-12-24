@@ -401,6 +401,28 @@ impl Commands {
         self.run(account, ContentById { folders, message_id: message_id.to_string(), mailbox: account.mailbox.clone() }).await
     }
 
+    /// Looks for a mail by its Message-ID in all folders, those first where one would look: inbox,
+    /// archive, the user's own, and what was thrown away last.
+    pub async fn find_mail(&self, account: &AccountConfig, message_id: &str) -> Result<Option<FoundMail>> {
+        if account.is_graph() {
+            return super::graph::shared().find_mail(account, message_id).await;
+        }
+        let raw = self.list_folder_infos(account).await?;
+        let mut folders = super::roles::classify(&super::roles::current(), &raw, &account.mailbox, "en");
+        folders.retain(|f| f.selectable);
+        folders.sort_by_key(|f| match f.role.as_deref() {
+            _ if f.path == account.mailbox => 0,
+            Some("archive") => 1,
+            None | Some("inbox") => 2,
+            Some("sent") => 3,
+            Some("trash") => 5,
+            Some("junk") => 6,
+            Some(_) => 4,
+        });
+        let folders = folders.into_iter().map(|f| f.path).collect();
+        self.run(account, FindMail { folders, message_id: message_id.to_string(), account_id: account.id.clone(), label: account.label.clone(), mailbox: account.mailbox.clone() }).await
+    }
+
     /// Finds a folder by its last name part ("Tasks" matches "Folders/Tasks");
     /// with `create`, creates it if missing – at the top level, or below a
     /// "Folders" parent where the server allows no own top-level folders (Proton).
@@ -951,6 +973,53 @@ impl AsyncOp<()> for DeleteUids {
 }
 
 /// Looks for a Message-ID in a folder; with `remove` the hits are deleted and expunged.
+/// A mail and where it is.
+#[derive(Debug, serde::Serialize)]
+pub struct FoundMail {
+    #[serde(flatten)]
+    pub mail: MailSummary,
+    /// None in the inbox, as with the mails the window knows.
+    pub folder: Option<String>,
+}
+
+struct FindMail {
+    folders: Vec<String>,
+    message_id: String,
+    account_id: String,
+    label: String,
+    mailbox: String,
+}
+impl AsyncOp<Option<FoundMail>> for FindMail {
+    async fn call(&self, s: &mut Session) -> Result<Option<FoundMail>> {
+        let id = self.message_id.trim_matches(['<', '>']).replace('"', "");
+        let result = async {
+            for folder in &self.folders {
+                let mb = match with_timeout(s.select(encode(folder))).await {
+                    Ok(mb) => mb,
+                    Err(e) if is_connection_error(&e) => return Err(e),
+                    // Not every folder can be opened.
+                    Err(_) => continue,
+                };
+                if mb.exists == 0 {
+                    continue;
+                }
+                let uids = with_timeout(s.uid_search(format!("NOT DELETED HEADER Message-ID \"{id}\""))).await?;
+                let uids: Vec<u32> = uids.into_iter().collect();
+                let origin = |uid| Origin { account_id: &self.account_id, account: &self.label, uid_validity: mb.uid_validity.unwrap_or(0), uid };
+                // The server also finds an id that only contains this one.
+                let mails = if uids.is_empty() { HashMap::new() } else { fetch_summaries(s, &uids, &origin).await? };
+                if let Some(mail) = mails.into_values().filter(|m| m.message_id.as_deref() == Some(id.as_str())).max_by_key(|m| m.uid) {
+                    return Ok(Some(FoundMail { mail, folder: (*folder != self.mailbox).then(|| folder.clone()) }));
+                }
+            }
+            Ok(None)
+        }
+        .await;
+        with_timeout(s.select(encode(&self.mailbox))).await?;
+        result
+    }
+}
+
 struct FindMessageId {
     folder: String,
     message_id: String,
@@ -1544,6 +1613,10 @@ mod tests {
         // Done → archive, undo → back into the task folder, then back to the inbox.
         let folder = cmds.move_by_message_id(&account, "Tasks", &mid, None).await.unwrap();
         assert_eq!(folder, "Archive");
+        // Its address finds it there, and part of an address finds nothing.
+        let found = cmds.find_mail(&account, &mid).await.unwrap().expect("found in the archive");
+        assert_eq!((found.folder.as_deref(), found.mail.message_id.as_deref()), (Some("Archive"), Some(mid.trim_matches(['<', '>']))));
+        assert!(cmds.find_mail(&account, &mid.trim_matches(['<', '>'])[1..]).await.unwrap().is_none());
         assert!(cmds.folder_mails(&account, "Tasks", 100).await.unwrap().is_empty());
         cmds.move_by_message_id(&account, &folder, &mid, Some("Tasks")).await.unwrap();
         assert_eq!(cmds.folder_mails(&account, "Tasks", 100).await.unwrap().len(), 1);

@@ -107,6 +107,10 @@
     get_mail: ({ id }) => ({ key: 'demo', text: `${inbox.find(x => x.id === id).preview}\n\nThanks!`, html: null, attachments: [], reply_to: [], remote_images: 0 }),
     get_folder_mail: () => ({ key: 'demo', text: 'Hi, could you tell me whether this is final?\n\nThe draft is here: https://docs.example.com/offer/2026-12 (second tab).', html: null, attachments: [], reply_to: [], to: ['Alex Doe <alex.doe@example-corp.com>', 'Mira Hansen <mira.hansen@example-corp.com>'], cc: ['sam.okafor@example-corp.com'], remote_images: 0 }),
     unfile_mail: () => 'INBOX',
+    has_tasqlet: () => true,
+    mail_to_task: () => new Promise(r => setTimeout(r, 50)),
+    take_wanted: () => location.hash.startsWith('#wanted') ? 'archived@example' : null,
+    find_by_address: () => location.hash === '#wanted-gone' ? null : { ...m(9000, 'acc-work', 'Mira Hansen', 'mira.hansen@example-corp.com', 'Contract draft, final version', '', { seen: true }), folder: 'Archive' },
     get_autostart: () => false,
     start_answer: ({ subject, who, date, text, forward }) => ({ subject: `${forward ? 'Fwd' : 'Re'}: ${subject}`, body: `\n\nOn ${date}, ${who} wrote:\n${text.split('\n').map(l => `> ${l}`).join('\n')}\n` }),
     read_draft: () => ({ to: ['mira.hansen@example-corp.com'], cc: [], subject: 'Re: Offer for the spring campaign – your feedback?', body: 'Hi Mira,\n\nthe offer looks good. On the two open points:\n', in_reply_to: inbox[0].message_id, references: [], richer: false }),
@@ -201,6 +205,12 @@
       await openRulePane()
     },
     home: () => {},
+    // A mail handed to Tasqlet: the message names it and offers the next step.
+    'as-task': async () => { document.querySelector('.mcard.focus').click(); await new Promise(r => setTimeout(r, 300)); const b = document.querySelector('#reader [data-act=asTask]'); b.click(); b.click() },
+    'as-task-menu': async () => { document.querySelector('.mcard.focus').click(); await new Promise(r => setTimeout(r, 300)); document.querySelector('#reader [data-act=readerMore]').click() },
+    // Called with the address of an archived mail (mid:), and of one that is gone.
+    wanted: () => {},
+    'wanted-gone': () => {},
     // The question about the old inbox, and the inbox after "Leave and hide".
     tidy: () => openTidy('acc-work'),
     'tidy-busy': async () => { await openTidy('acc-work'); document.querySelector('[data-act=tidyDo][data-v=archive]').click() },

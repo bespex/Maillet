@@ -5,7 +5,7 @@ mod attachments;
 mod autostart;
 mod compose;
 mod instance;
-mod mcp;
+mod links;
 mod shared_sync;
 mod shortcut;
 mod spex;
@@ -1287,7 +1287,8 @@ fn spawn_store_listener(app: AppHandle, tray: Option<tray::TrayHandle>) {
 // ---------------------------------------------------------------- Start
 
 pub fn run() {
-    match std::env::args().nth(1).as_deref() {
+    let argument = std::env::args().nth(1);
+    match argument.as_deref() {
         Some("mcp") => {
             if let Err(e) = ai::serve() {
                 eprintln!("maillet: {e}");
@@ -1298,7 +1299,9 @@ pub fn run() {
         Some("--version") => return println!("maillet {}", env!("CARGO_PKG_VERSION")),
         _ => {}
     }
-    let lock = match instance::claim() {
+    // The address of a mail, e.g. from a task in Tasqlet.
+    let wanted = argument.as_deref().and_then(links::message_id);
+    let lock = match instance::claim(wanted.as_deref()) {
         instance::Start::First(lock) => lock,
         instance::Start::Running => return,
     };
@@ -1347,6 +1350,7 @@ pub fn run() {
         .manage(attachments::AttachmentCache::default())
         .manage(compose::ComposeFiles::default())
         .manage(compose::Waiting::default())
+        .manage(links::Wanted::new(wanted))
         .manage(instance::Lock::default())
         .manage(shared_sync::SharedSync::default())
         .manage(spex::Running::default())
@@ -1354,6 +1358,7 @@ pub fn run() {
             list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, get_autostart, set_autostart, set_notify_aside, trash_folder_mail, move_folder_mail, report_blick, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
             get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, find_provider, list_providers, empty_moments, restart_imap,
             tidy::old_scan, tidy::old_archive, tidy::old_restore, tidy::old_choose, tidy::tidy_old_inbox, compose::send_mail, compose::take_given, compose::cancel_send, compose::start_answer, compose::save_draft, compose::read_draft, compose::discard_draft, compose::add_attachments, compose::pick_attachments, compose::forward_attachments, compose::forget_attachments, compose::known_addresses, compose::list_outgoing, compose::set_expected, compose::set_send_wait, shared_sync::set_settings_account, shared_sync::get_shared_status, shared_sync::get_focus, shared_sync::set_focus,
+            links::has_tasqlet, links::mail_to_task, links::take_wanted, links::find_by_address,
             spex::spex_status, spex::spex_ask, spex::spex_cards, spex::spex_inbox, spex::spex_cancel,
             get_status, get_log, clear_log,
             get_rules, save_rule, delete_rule, move_rule, assign_rules, unassign_rules, export_rules, preview_import, apply_import, test_rule, suggest_code_rule, test_rule_on_mail,
@@ -1376,6 +1381,9 @@ pub fn run() {
             shortcut::register(&handle, keys);
             autostart::refresh();
             instance::listen(&handle, lock);
+            if handle.state::<links::Wanted>().is_some() {
+                windows::show_main(&handle, None);
+            }
             updates::check_in_background(&handle);
             shared_sync::spawn(handle.clone());
 

@@ -1453,6 +1453,49 @@ async function showMail(m) {
     renderReader();
   }
 }
+/* ---- Aus einer Mail wird eine Aufgabe in Tasqlet, und von dort führt ein Klick zur Mail zurück ---- */
+let TASQLET = false;
+const handing = new Set();
+const canHand = m => TASQLET && !['drafts', 'trash', 'junk'].includes(readerRole(m));
+async function refreshTasqlet() {
+  const now = await invoke('has_tasqlet').catch(() => false) === true;
+  if (now === TASQLET) return;
+  TASQLET = now;
+  if (S.open && !document.querySelector('.float')) renderReader();
+}
+async function asTask(m) {
+  if (!m) return;
+  // Ein Doppelklick soll keine zweite Aufgabe anlegen.
+  const key = m.message_id || m.id || m.key;
+  if (handing.has(key)) return;
+  handing.add(key);
+  try {
+    await invoke('mail_to_task', { title: m.subject || sender(m), name: t('task.link', { from: sender(m) }), messageId: m.message_id || null });
+    // Kein Rückgängig, sondern der nächste Schritt: Die Taste z darf ihn nicht auslösen.
+    const next = m.task ? () => taskMove(m.key, 'archive') : !m.folder && !waitingFor(m) ? () => archive(m.id) : null;
+    toast(said('task.done', m), false, next && { label: t('task.mail_done'), run: next, step: true });
+  } catch (e) { toast(String(e), true); } finally { handing.delete(key); }
+}
+// Eine Adresse `mid:` von außen: Die Mail kann in jedem Ordner jedes Kontos liegen.
+let wantedSeq = 0;
+async function takeWanted() {
+  const id = await invoke('take_wanted');
+  if (!id) return;
+  const seq = ++wantedSeq;
+  if (!await leaveCompose()) return;
+  closeSearch(); toggleStatus(false);
+  const known = S.data && [...S.data.mails, ...(S.data.kept || [])].find(m => m.message_id === id);
+  if (known) { showMail(known); return; }
+  const note = toast(t('wanted.searching'), false, undefined, 120000);
+  try {
+    const m = await invoke('find_by_address', { id });
+    if (seq !== wantedSeq || C) return;
+    if (!m) { toast(t('wanted.gone'), true); return; }
+    // Was sich mit der Mail tun lässt, hängt von der Art des Ordners ab.
+    if (m.folder && !S.boxes) { S.boxes = await invoke('list_mailboxes').catch(() => null); if (seq !== wantedSeq || C) return; }
+    showMail(m);
+  } catch (e) { if (seq === wantedSeq) toast(t('wanted.failed', { e: String(e) }), true); } finally { note.remove(); }
+}
 async function openTask(key) {
   const it = (S.tasks || []).find(x => taskKey(x) === key);
   if (!it) return;
@@ -1544,7 +1587,7 @@ function renderReader() {
   const oldWrap = frameKey && r.dataset.frameKey === frameKey ? r.querySelector('.html-wrap') : null;
   r.dataset.frameKey = frameKey;
   r.innerHTML = `<div class="rd-top"><button class="ib" data-act="close" title="${t('app.back')}">${ic('back')}</button>
-      <span class="muted" style="font-size:12.5px">${esc(m.account)}</span><span class="grow"></span>${spexFor(m) ? spexButton('spexMail', 'spex.at_mail') : ''}<button class="ib" data-act="readerMore" title="${t('card.more')}">${ic('more')}</button></div>
+      <span class="muted" style="font-size:12.5px">${esc(m.account)}</span><span class="grow"></span>${canHand(m) ? `<button class="ab rd-hand" data-act="asTask" title="${t('task.tip')}">${ic('send', 'sm')}<span>${t('task.as')}</span></button>` : ''}${spexFor(m) ? spexButton('spexMail', 'spex.at_mail') : ''}<button class="ib" data-act="readerMore" title="${t('card.more')}">${ic('more')}</button></div>
     <div class="rd-scroll"><div class="rd-inner">
       <div class="rd-head">${m.task ? avatar(m, 'lg') : statusAvatar(m, 'lg')}<div class="grow"><b>${esc(sender(m))}</b><br><small>${esc(m.from_addr || '')}${m.folder && m.folder === outOf(m.account_id).sent ? ' → ' + esc((m.to || []).join(', ')) : ''}${m.date ? ' · ' + esc(when(m.date, true)) : ''}</small></div></div>
       ${c && !c.error ? recipients(c) : ''}
@@ -1693,7 +1736,7 @@ function toast(text, error, action, ms) {
   el.className = 'toast' + (error ? ' err' : '');
   el.textContent = text;
   if (action) {
-    if (!error) lastUndo = { run: action.run, until: Date.now() + (ms || 8000) };
+    if (!error && !action.step) lastUndo = { run: action.run, until: Date.now() + (ms || 8000) };
     const b = document.createElement('button');
     b.textContent = action.label;
     b.onclick = () => { el.remove(); action.run(); };
@@ -1897,6 +1940,7 @@ function openReaderMore(anchor, m = S.open) {
     if (m.from_addr) row('noise', m.bulk ? 'view' : 'mute', m.bulk ? 'card.sender_person' : 'card.sender_noise');
     if (!waiting && !onCard && getFocusKey() !== mailKey(m)) row('focus', 'focus', 'reader.focus');
   }
+  if (canHand(m)) { rows.push('<div class="pk-sep"></div>'); row('asTask', 'send', 'task.as'); }
   if (inReader && !m.folder && !m.task) { if (rows.length) rows.push('<div class="pk-sep"></div>'); row('ruleFromMail', 'key', 'reader.rule_from_mail'); }
   el.innerHTML = rows.join('');
   placeFloat(el, anchor);
@@ -1907,6 +1951,7 @@ function openReaderMore(anchor, m = S.open) {
     else if (action === 'chase') answer(waiting || m, false, true);
     else if (action === 'forward') answer(m, true);
     else if (action === 'writeOn') writeOn(m);
+    else if (action === 'asTask') asTask(m);
     else if (action === 'done') archive(id);
     else if (action === 'waitEnd') setExpected(waiting, false);
     else if (action === 'waitToggle') setExpected(waiting || m, !waiting);
@@ -2649,7 +2694,7 @@ function spexBack() {
   C.before = null; C.dirty = true;
   $('#spxBar').hidden = true; $('#cpBody').focus();
 }
-window.addEventListener('focus', refreshSpex);
+window.addEventListener('focus', () => { refreshSpex(); refreshTasqlet(); });
 function openCompose(c) {
   closeFloat();
   C = { to: [], cc: [], subject: '', body: '', in_reply_to: null, references: [], expects: false, draft: null, dirty: false, files: [], ...c };
@@ -2900,6 +2945,7 @@ listen('send-state', ev => {
 listen('outgoing-changed', () => { refreshOut(); if (S.view === 'boxes') refreshBoxes(true); else S.glanceAt = 0; scheduleInbox(); });
 listen('compose', () => { toggleStatus(false); newMail(); });
 listen('compose-given', takeGiven);
+listen('mail-wanted', takeWanted);
 document.addEventListener('input', e => { if (C && e.target.closest('#compose')) C.dirty = true; });
 // Verschwindet das Fenster beim Schreiben, liegt der Stand als Entwurf auf dem Server.
 // (Je nach Fenstersystem meldet sich beim Verstecken nur eines der beiden Ereignisse.)
@@ -2986,6 +3032,7 @@ document.addEventListener('click', e => {
     case 'textLink': invoke('open_link', { url: el.dataset.url }).catch(err => toast(String(err), true)); break;
     case 'openTask': openTask(el.dataset.key); break;
     case 'taskMove': taskMove(el.dataset.key, el.dataset.to); break;
+    case 'asTask': asTask(S.open); break;
     case 'archive': archive(id); break;
     case 'read': setSeen(id, true); break;
     case 'unread': setSeen(id, false); break;
@@ -3154,7 +3201,7 @@ listen('auth-code', ev => addCode(ev.payload));
 listen('tidy-old', async ev => { if (TD) return; await refresh(); closeSearch(); openTidy(ev.payload); });
 listen('accounts-changed', () => soon('mails'));
 listen('main-shown', ev => {
-  refreshSpex();
+  refreshSpex(); refreshTasqlet();
   S.pinned = false; S.form = ev.payload; renderStatic();
   if (pending.mails || pending.status) soon('status');
   if (Date.now() - (S.tasksAt || 0) > 60000) refreshTasks();
@@ -3162,7 +3209,7 @@ listen('main-shown', ev => {
 });
 invoke('get_last_code').then(p => { if (p) { const c = JSON.parse(p); if (Date.now() / 1000 - c.timestamp < CODE_TTL / 1000) addCode(c); } }).catch(() => {});
 listen('settings-changed', async () => { await loadI18n(); await loadFocus(); renderStatic(); S.inboxBase = null; render(); renderReader(); refreshStatus(); if (S.view === 'inbox') refreshInbox(); });
-Promise.all([loadI18n(), loadFocus(), refreshSpex()]).then(() => { renderStatic(); render(); refresh(); refreshStatus(); refreshTasks(); refreshOut(); });
+Promise.all([loadI18n(), loadFocus(), refreshSpex(), refreshTasqlet()]).then(() => { renderStatic(); render(); refresh(); takeWanted(); refreshStatus(); refreshTasks(); refreshOut(); });
 </script>
 </body>
 </html>

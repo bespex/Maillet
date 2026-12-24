@@ -358,7 +358,10 @@ zwei Apps zu führen wäre doppelte Buchführung.
 | B: „Zu Tasqlet“ | Aktion im Menü `⋯` der Mail: legt in Tasqlet eine Aufgabe am Ende von „Danach“ an (Betreff als Titel, die Mail als Arbeitsmittel) und erledigt die Mail (Archiv). Meldung: „Zu Tasqlet: ‹Betreff›“ mit „Rückgängig“ | schließt die Lücke am Desktop; braucht den Rückweg von Tasqlet zur Mail |
 | C: wie B, die Mail bleibt gemerkt | Aufgabe und Stern zugleich | doppelte Buchführung, nicht empfohlen |
 
-Offen bei B: Der Rückweg (Maillet müsste eine archivierte Mail über `maillet://message/<id>` öffnen können, heute
+**Nachtrag 2026-12-24:** B ist gebaut (P23), mit einem Unterschied: Die Mail wird nicht von selbst erledigt, die Meldung
+bietet es an. Der Rückweg geht über `mid:<Message-ID>`.
+
+Damals offen bei B: Der Rückweg (Maillet müsste eine archivierte Mail über `maillet://message/<id>` öffnen können, heute
 kennt es nur geladene Mails). Am Handy gibt es keinen Aufruf zwischen den Apps.
 
 **Entschieden:** Jetzt Variante A, die Faustregel steht im gemeinsamen Bedienkonzept (9.4). Variante B später und nur

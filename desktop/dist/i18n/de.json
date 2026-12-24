@@ -756,5 +756,15 @@
  "spex.err.limit": "Das Kontingent ist gerade aufgebraucht.",
  "spex.err.too_long": "Der Text ist zu lang.",
  "spex.err.invalid_answer": "Die KI hat nichts Brauchbares geantwortet. Versuch es noch einmal.",
- "spex.err.bad_request": "Spex versteht die Anfrage nicht. Ist es veraltet?"
+ "spex.err.bad_request": "Spex versteht die Anfrage nicht. Ist es veraltet?",
+ "task.as": "Als Aufgabe",
+ "task.tip": "Als Aufgabe nach Tasqlet, mit einem Verweis auf diese Mail",
+ "task.link": "Mail von {from}",
+ "task.done": "Aufgabe in Tasqlet: {s}",
+ "task.done_plain": "Aufgabe in Tasqlet angelegt",
+ "task.mail_done": "Mail erledigen",
+ "task.failed": "Tasqlet hat die Aufgabe nicht angenommen: {e}",
+ "wanted.searching": "Mail wird gesucht …",
+ "wanted.gone": "Diese Mail ist in keinem deiner Konten mehr zu finden",
+ "wanted.failed": "Mail nicht gefunden. Ein Konto war nicht erreichbar: {e}"
 }

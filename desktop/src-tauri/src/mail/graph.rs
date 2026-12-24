@@ -19,7 +19,7 @@ use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
-use super::imap::Watch;
+use super::imap::{FoundMail, Watch};
 use super::model::{Glance, MailBody, MailContent, MailSummary};
 use super::parse::{self, Origin};
 use crate::base::config::{self, AccountConfig};
@@ -454,6 +454,30 @@ impl Graph {
         Ok(found.pointer("/value/0").cloned())
     }
 
+    /// A mail by its Message-ID, in whichever folder.
+    pub async fn find_mail(&self, account: &AccountConfig, message_id: &str) -> Result<Option<FoundMail>> {
+        let Some(found) = self.find_by_message_id(account, message_id).await? else { return Ok(None) };
+        let id = str_field(&found, "id").unwrap_or_default();
+        let v = self.get(account, &format!("/me/messages/{id}?$select={SELECT}")).await?;
+        let mail = self.summary(account, &v).await;
+        let parent = str_field(&v, "parentFolderId").unwrap_or_default();
+        let folder = if parent == self.well_known_id(account, "inbox").await? { None } else { Some(self.folder_path(account, &parent).await?) };
+        Ok(Some(FoundMail { mail, folder }))
+    }
+
+    /// The name of a folder as [`Self::list_folders`] gives it.
+    async fn folder_path(&self, account: &AccountConfig, id: &str) -> Result<String> {
+        let folder = self.get(account, &format!("/me/mailFolders/{id}?$select=displayName,parentFolderId")).await?;
+        let name = str_field(&folder, "displayName").unwrap_or_default();
+        match str_field(&folder, "parentFolderId") {
+            Some(parent) if parent != self.well_known_id(account, "msgfolderroot").await? => {
+                let above = self.get(account, &format!("/me/mailFolders/{parent}?$select=displayName")).await?;
+                Ok(format!("{}/{name}", str_field(&above, "displayName").unwrap_or_default()))
+            }
+            _ => Ok(name),
+        }
+    }
+
     /// Moves a mail found by Message-ID to `to` (`None` = archive) and marks
     /// it read – back in the inbox it is unread again. Returns the target folder.
     pub async fn move_found(&self, account: &AccountConfig, message_id: &str, to: Option<&str>, keep: bool) -> Result<String> {
@@ -642,9 +666,10 @@ fn host(url: &str) -> &str {
     url.split("//").nth(1).and_then(|r| r.split('/').next()).unwrap_or(url)
 }
 
-/// OData string literal: single quotes doubled.
+/// OData string literal in a query: single quotes doubled, and nothing that means something in an address
+/// (a plus, common in Message-IDs, would be read as a blank).
 fn odata(s: &str) -> String {
-    s.replace('\'', "''").replace('&', "%26").replace('#', "%23")
+    s.replace('\'', "''").replace('%', "%25").replace('&', "%26").replace('#', "%23").replace('+', "%2B")
 }
 
 /// Readable OAuth error, e.g. "admin approval required".
@@ -806,6 +831,11 @@ mod tests {
         assert!(!e.contains("Trace ID"));
     }
 
+    #[test]
+    fn test_odata_keeps_an_id_whole() {
+        assert_eq!(odata("CAF+x%2B&y#z'@mail.example"), "CAF%2Bx%252B%26y%23z''@mail.example");
+    }
+
     #[tokio::test]
     async fn test_uids_are_stable_per_graph_id() {
         let g = Graph::new("http://127.0.0.1:1", "http://127.0.0.1:1");
@@ -857,7 +887,8 @@ mod tests {
                     let st = s.lock().unwrap();
                     let id = if fid == "inbox" { "F-inbox".to_string() } else { fid };
                     let unread = st.mails.iter().filter(|m| m["parentFolderId"] == id.as_str() && m["isRead"] == false).count();
-                    Json(json!({ "id": id, "unreadItemCount": unread, "totalItemCount": st.mails.len() }))
+                    let name = st.folders.iter().find(|f| f.0 == id).map(|f| f.1.clone());
+                    Json(json!({ "id": id, "displayName": name, "parentFolderId": "msgfolderroot", "unreadItemCount": unread, "totalItemCount": st.mails.len() }))
                 }))
                 .route("/v1.0/me/mailFolders", get(|State(s): State<S>, RawQuery(raw): RawQuery| async move {
                     let st = s.lock().unwrap();
@@ -884,6 +915,8 @@ mod tests {
                         for (k, v) in b.as_object().unwrap() { m[k] = v.clone(); }
                     }
                     Json(json!({}))
+                }).get(|State(s): State<S>, Path(id): Path<String>| async move {
+                    Json(s.lock().unwrap().mails.iter().find(|m| m["id"] == id.as_str()).cloned().unwrap_or_default())
                 }))
                 .route("/v1.0/me/messages/{id}/move", post(|State(s): State<S>, Path(id): Path<String>, Json(b): Json<Value>| async move {
                     let mut st = s.lock().unwrap();
@@ -934,6 +967,11 @@ mod tests {
             assert_eq!(st.mails[0]["parentFolderId"], "F-1");
         }
         assert_eq!(g.folder_mails_since(&acc, "Tasks", None, 10).await.unwrap().0[0].uid, uid);
+
+        // Its address finds it there, with the same uid; elsewhere there is nothing.
+        let found = g.find_mail(&acc, "m1@x.example").await.unwrap().unwrap();
+        assert_eq!((found.mail.uid, found.folder.as_deref()), (uid, Some("Tasks")));
+        assert!(g.find_mail(&acc, "m2@x.example").await.unwrap().is_none());
 
         // Undo: found by Message-ID, back in the inbox and unread again.
         g.move_found(&acc, "m1@x.example", Some("INBOX"), true).await.unwrap();

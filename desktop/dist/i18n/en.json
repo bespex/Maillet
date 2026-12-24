@@ -756,5 +756,15 @@
  "spex.err.limit": "The quota is used up for now.",
  "spex.err.too_long": "The text is too long.",
  "spex.err.invalid_answer": "The AI gave no usable answer. Try again.",
- "spex.err.bad_request": "Spex does not understand the request. Is it outdated?"
+ "spex.err.bad_request": "Spex does not understand the request. Is it outdated?",
+ "task.as": "As a task",
+ "task.tip": "To Tasqlet as a task, with a link to this mail",
+ "task.link": "Mail from {from}",
+ "task.done": "Task in Tasqlet: {s}",
+ "task.done_plain": "Task added in Tasqlet",
+ "task.mail_done": "Mark mail as done",
+ "task.failed": "Tasqlet did not take the task: {e}",
+ "wanted.searching": "Looking for the mail …",
+ "wanted.gone": "This mail is no longer in any of your accounts",
+ "wanted.failed": "Mail not found. An account could not be reached: {e}"
 }

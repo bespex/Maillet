@@ -51,11 +51,6 @@ fn socket() -> Option<PathBuf> {
     }
 }
 
-/// Whether there is a Tasqlet for tasks and ideas; Spex looks for it the same way.
-fn has_tasqlet() -> bool {
-    std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).any(|d| d.join("tasqlet").is_file())
-}
-
 /// Where a request would go, if an AI is set up in Spex.
 fn read_ready(text: &str) -> Option<Value> {
     let v: Value = serde_json::from_str(text).ok()?;
@@ -65,7 +60,7 @@ fn read_ready(text: &str) -> Option<Value> {
 #[tauri::command]
 pub fn spex_status() -> Option<Value> {
     let mut ready = read_ready(&std::fs::read_to_string(ready_file()?).ok()?)?;
-    ready["tasqlet"] = has_tasqlet().into();
+    ready["tasqlet"] = super::links::has_tasqlet().into();
     Some(ready)
 }
 

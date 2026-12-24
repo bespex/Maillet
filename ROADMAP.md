@@ -349,12 +349,12 @@ Ergänzt 2026-12-23: Über den Socket kann Spex eine einzelne Mail in den Papier
 
 ## P23: Mail wird Aufgabe
 
-Status: offen
+Status: gebaut, Abnahme offen
 
 Ziel: Eine Mail, die Arbeit braucht, wird mit einem Klick zur Aufgabe in Tasqlet, und von dort geht es zurück zur Mail.
 
-- [ ] T177 *Weitergeben* › *Als Aufgabe* nach Tasqlet
-- [ ] T178 Mails über ihre Adresse öffnen (`mid:`)
+- [x] T177 *Weitergeben* › *Als Aufgabe* nach Tasqlet
+- [x] T178 Mails über ihre Adresse öffnen (`mid:`)
 
 Prüfung: Mail weitergeben und erledigen; der Chip in Tasqlet öffnet sie aus dem Archiv, auch wenn Maillet nicht lief.
 
@@ -366,7 +366,7 @@ Ziel: Der Desktop kennt das Adressbuch, und ein in Daylet eingerichtetes Konto m
 
 Voraussetzung: Kit K10, K11
 
-- [ ] T186 Auf den gemeinsamen Baustein `bespex-spexlet` umstellen
+- [x] T186 Auf den gemeinsamen Baustein `bespex-spexlet` umstellen
 - [ ] T147 Adressbuch per CardDAV, nur lesend
 - [ ] T179 Konten anbieten und angebotene übernehmen
 - [ ] T180 Werkzeug `find_contact` für Spex und andere Assistenten
