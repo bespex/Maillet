@@ -2,7 +2,7 @@
 
 Ziel: Maillet lässt auf Handy und Desktop jede Mail entscheiden und antworten, mit denselben Begriffen und demselben Stand auf dem Mail-Server.
 
-Stand: 2026-12-22
+Stand: 2026-12-24
 
 Etappen E… gehören zur Android-App, Etappen P… zum Desktop.
 
@@ -12,7 +12,8 @@ Desktop: Maillet nutzt den gemeinsamen Rahmen der be-spex-Tray-Apps (`../../kit/
 
 Reihenfolge (2026-12-22): E14 abschließen (T77), dann E17 (Gmail und Meldungen), danach aus E16 der Diensttyp (T70) und der Postausgang (E12) vor den übrigen Aufgaben von E9 bis E13, E15 dazwischen nach Gelegenheit.
 
-Desktop: die CSP (T163) vor P13, P19 danach, P21 zuletzt. Die Kürzel P bleiben.
+Desktop: P23 (Mail wird Aufgabe) zuerst, dann die CSP (T163) vor P13, P24 vor P16, P19 nach P13, P21 zuletzt. P25 und P26 folgen
+dem gemeinsamen Plan der vier Apps (`../../kit/docs/ZUSAMMENSPIEL.md` §8). Die Kürzel P bleiben.
 
 Details der Aufgaben in `TODO.md`, Entscheidungen (A…) in `android/docs/ENTSCHEIDUNGEN.md`. Die Etappen sind vom Nutzer bestätigt (A9); die Aufgaben je Etappe werden angelegt, wenn die Etappe beginnt.
 
@@ -266,18 +267,17 @@ Voraussetzung: P13 (T133)
 
 Prüfung: Eine Korrektur am Handy gilt nach dem nächsten Abruf am Desktop und umgekehrt; ein Newsletter ist nach „Abbestellen“ abgemeldet und erledigt.
 
-## P16: Adressbuch und Postausgang
+## P16: Postausgang
 
 Status: offen
 
-Ziel: Der Desktop kennt das Adressbuch des Mail-Dienstes; ohne Netz geht keine Mail verloren (Android E12).
+Ziel: Ohne Netz geht keine Mail verloren (Android E12).
 
 Voraussetzung: P13 (Aliase und Signatur gehören in den Postausgang)
 
-- [ ] T147 Adressbuch per CardDAV, nur lesend
 - [ ] T148 Senden ohne Netz, mit Postausgang
 
-Prüfung: Ohne Netz gesendet, geht die Mail nach der Rückkehr des Netzes hinaus; ein CardDAV-Kontakt holt seine Newsletter-Mail in den Blick.
+Prüfung: Ohne Netz gesendet, geht die Mail nach der Rückkehr des Netzes hinaus.
 
 ## P17: Ruhe und Rhythmus
 
@@ -285,7 +285,7 @@ Status: offen
 
 Ziel: Maillet stört seltener und zeigt ehrlich, wie es um den Eingang steht (Android E13).
 
-Voraussetzung: P13 (T133), P16 (T147, für wichtige Kontakte)
+Voraussetzung: P13 (T133), P24 (T147, für wichtige Kontakte)
 
 - [ ] T149 Postzeiten und Ruhe
 - [ ] T150 Wochenblick am leeren Eingang
@@ -346,6 +346,59 @@ Status: erledigt
 Ergebnis: `maillet mcp` listet und liest einem KI-Assistenten Mails aller Konten; senden, verschieben und löschen kann er nicht. Anmeldecodes und Links gehen nicht hinaus.
 
 Ergänzt 2026-12-23: Über den Socket kann Spex eine einzelne Mail in den Papierkorb legen (`trash_mail`), nach Rückfrage beim Nutzer. `maillet mcp` bietet das nicht an.
+
+## P23: Mail wird Aufgabe
+
+Status: offen
+
+Ziel: Eine Mail, die Arbeit braucht, wird mit einem Klick zur Aufgabe in Tasqlet, und von dort geht es zurück zur Mail.
+
+- [ ] T177 *Weitergeben* › *Als Aufgabe* nach Tasqlet
+- [ ] T178 Mails über ihre Adresse öffnen (`mid:`)
+
+Prüfung: Mail weitergeben und erledigen; der Chip in Tasqlet öffnet sie aus dem Archiv, auch wenn Maillet nicht lief.
+
+## P24: Kontakte
+
+Status: offen
+
+Ziel: Der Desktop kennt das Adressbuch, und ein in Daylet eingerichtetes Konto muss man nicht noch einmal eintippen.
+
+Voraussetzung: Kit K10, K11
+
+- [ ] T186 Auf den gemeinsamen Baustein `bespex-spexlet` umstellen
+- [ ] T147 Adressbuch per CardDAV, nur lesend
+- [ ] T179 Konten anbieten und angebotene übernehmen
+- [ ] T180 Werkzeug `find_contact` für Spex und andere Assistenten
+
+Prüfung: Ein CardDAV-Kontakt holt seine Newsletter-Mail in den Blick; das Konto aus Daylet ist mit einem Klick übernommen und bleibt, wenn man es dort entfernt.
+
+## P25: Verbinden
+
+Status: offen
+
+Ziel: An der Mail steht, was aus ihr geworden ist.
+
+Voraussetzung: P23, P24 (T186)
+
+- [ ] T181 *Weitergeben* › *Als Termin* nach Daylet
+- [ ] T182 Zeile *Gehört dazu* an der Mail
+
+Prüfung: Aus einer Mail entstehen Termin und Aufgabe, beide stehen an der Mail; ohne Daylet und Tasqlet sieht Maillet aus wie vorher.
+
+## P26: Termine und Menschen
+
+Status: offen
+
+Ziel: Einladungen, freie Zeiten und Personen sind in der Mail zur Hand.
+
+Voraussetzung: P14 (T142), P24, P25, Daylet E21 (T52)
+
+- [ ] T183 Zugesagte Einladung in Daylet eintragen
+- [ ] T184 *Freie Zeiten einfügen* beim Schreiben, aus Daylet
+- [ ] T185 Blatt zur Person
+
+Prüfung: Eine Einladung zusagen, die Antwort kommt an und der Termin steht einmal in Daylet; eine Antwort nennt freie Zeiten ohne Titel und Orte.
 
 ## Später
 

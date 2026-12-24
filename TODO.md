@@ -1,6 +1,6 @@
 # TODO
 
-<!-- Nächste Kennungen: T177, I7. -->
+<!-- Nächste Kennungen: T187, I7. -->
 
 ## Offene Punkte
 <!-- Fragestellungen, offene Entscheidungen, notwendige Abklärungen -->
@@ -219,7 +219,9 @@
   - Fertig, wenn: die nächste Mail eines gesperrten Absenders auf beiden Geräten im Spam liegt.
 - [ ] T147 Adressbuch per CardDAV, nur lesend
   - Warum: Das Handy nutzt sein Adressbuch (A49), der Desktop kennt nur Adressen aus „Gesendet“ (A52).
-  - Fertig, wenn: Kontakte aus CardDAV Vorschläge liefern, Nebenbei-Mails von Kontakten in den Blick holen und die Doppelgänger-Warnung zeigen; Zugangsdaten im Schlüsselbund.
+  - Fertig, wenn: Kontakte aus CardDAV Vorschläge liefern, Nebenbei-Mails von Kontakten in den Blick holen und die Doppelgänger-Warnung zeigen; Zugangsdaten im Schlüsselbund. Das Kontakte-Konto ist unabhängig von den Mail-Konten.
+  - Wie: mit dem gemeinsamen Baustein `bespex-dav` (Kit K11), nicht über Daylet: Maillet muss allein laufen.
+  - Siehe: ../../kit/docs/ZUSAMMENSPIEL.md §3.2
 - [ ] T148 Senden ohne Netz, mit Postausgang
   - Warum: Ohne Netz scheitert das Senden (bisher Teil von I1). Wie Android-T14 und Android-T24: Mail wartet, Kachel „Postausgang“ in Postfächer nur bei Inhalt; scheitert der Server, bleibt sie mit Hinweis im Postausgang (A54).
   - Fertig, wenn: eine ohne Netz gesendete Mail nach der Rückkehr des Netzes hinausgeht.
@@ -281,6 +283,34 @@
 - [ ] T174 Signatur und frühere Nachrichten zuklappen
   - Warum: Das Handy klappt Signatur, Zitate und Newsletter-Fuß zu (Android-A58), der Desktop zeigt alles.
   - Fertig, wenn: dieselben Fälle wie am Handy zugeklappt sind und ein Klick sie öffnet.
+- [ ] T177 *Weitergeben* › *Als Aufgabe* nach Tasqlet
+  - Warum: Heute geht der Weg nur über eine Zusammenfassung in Spex; ohne KI fehlt er. Entschieden 2026-12-24.
+  - Wie: `tasqlet add "<Betreff>" --link mid:<Message-ID>`. Der Knopf erscheint nur, wenn Tasqlet installiert ist.
+  - Fertig, wenn: ein Klick die Aufgabe anlegt, die Meldung sie nennt und *Erledigt* für die Mail anbietet; eine Mail ohne Message-ID geht ohne Verweis hinüber.
+  - Offen: *Rückgängig* braucht einen Weg in Tasqlet (dort T90); bis dahin nennt die Meldung nur den Ort.
+  - Siehe: ../../kit/docs/ZUSAMMENSPIEL.md §5 (W1), §6
+- [ ] T178 Mails über ihre Adresse öffnen (`mid:`)
+  - Fertig, wenn: Maillet sich am System für `mid:` anmeldet und ein Klick in Tasqlet die Mail zeigt, auch aus dem Archiv und wenn Maillet nicht lief; fehlt sie, sagt es das.
+  - Hinweis: zusammen mit T138 (`mailto:`), beides braucht die Anmeldung in der `.desktop`-Datei.
+- [ ] T179 Konten anbieten und angebotene übernehmen
+  - Fertig, wenn: Maillet ein Konto, das Daylet eingerichtet hat, für Kontakte anbietet, das Passwort erst nach dem Klick liest und eine eigene Kopie behält; umgekehrt trägt es seine Konten ein, nie mit Passwort. Nach abgelehnter Anmeldung bietet es ein neueres Passwort der anderen App an.
+  - Siehe: ../../kit/docs/ZUSAMMENSPIEL.md §3.3
+- [ ] T180 Werkzeug `find_contact` für Spex und andere Assistenten
+  - Fertig, wenn: es zu einem Namen die passenden Personen mit `UID` liefert, höchstens wenige, nie das ganze Adressbuch, auch ohne Verbindung zum Mailserver.
+- [ ] T181 *Weitergeben* › *Als Termin* nach Daylet
+  - Fertig, wenn: sich Daylets Blatt *Neuer Termin* mit dem Betreff und dem Verweis auf die Mail öffnet; gespeichert wird dort. Ohne Daylet fehlt der Eintrag.
+- [ ] T182 Zeile *Gehört dazu* an der Mail
+  - Fertig, wenn: Aufgaben und Termine, die auf die Mail verweisen, darunter stehen und ein Klick hinspringt. Maillet speichert nichts, es fragt Tasqlet und Daylet, und wartet nicht auf sie.
+- [ ] T183 Zugesagte Einladung in Daylet eintragen
+  - Warum: T142 antwortet dem Einladenden; der Termin gehört danach in den Kalender.
+  - Fertig, wenn: die Terminkarte vorher „frei“ oder „überschneidet sich“ zeigt und eine Zusage den Termin in Daylet einträgt, einmal, auch wenn der Kalender-Server ihn schon angelegt hat. Ohne Daylet bleibt es bei der Antwort.
+- [ ] T184 *Freie Zeiten einfügen* beim Schreiben, aus Daylet
+  - Fertig, wenn: man Tage wählt und die freien Zeiten als Text in der Mail stehen, ohne KI; aus Daylet kommen keine Titel und Orte.
+- [ ] T185 Blatt zur Person
+  - Fertig, wenn: ein Klick auf einen Absender Adressen, letzte Mails und, mit Daylet, Geburtstag und nächsten gemeinsamen Termin zeigt.
+  - Siehe: ../../kit/docs/ZUSAMMENSPIEL.md §5 (W7)
+- [ ] T186 Auf den gemeinsamen Baustein `bespex-spexlet` umstellen
+  - Fertig, wenn: `mcp.rs` und der Socket-Teil von `instance.rs` aus dem Kit kommen (K10) und Spex Maillet über dieselbe Werkzeugliste fragt wie die anderen Apps.
 - [ ] Code-Regel aus geöffneter Mail (Entwurf in `.scratch/entwurf-code-regel-aus-mail.md`), offene Teile nach Ansehen und Speichern:
   - Hinweis „Sieht nach einem Anmeldecode aus“ im Lesebereich
   - Umschalter „alle Konten“, Übergabe an den vollen Regeleditor
