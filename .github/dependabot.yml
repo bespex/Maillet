@@ -8,3 +8,7 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    # From 6 on its cache is no longer free software and comes with terms of use of its own
+    ignore:
+      - dependency-name: "gradle/actions/setup-gradle"
+        update-types: ["version-update:semver-major"]
