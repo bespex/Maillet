@@ -53,7 +53,7 @@ cargo test                    # unit tests
 cargo clippy --all-targets
 ```
 
-All server tests in one go (starts and removes the containers itself, a fresh server per group): `desktop/tests/run-server-tests.sh`. The workflow `.github/workflows/desktop.yml` runs it, `cargo test` and `cargo clippy -D warnings` on every push and pull request; `tools/check-shared.sh` checks that the files shared with Android are still the same.
+All server tests in one go (starts and removes the containers itself, a fresh server per group): `desktop/tests/run-server-tests.sh`. The workflow `.github/workflows/desktop.yml` runs it, `cargo test`, `cargo clippy -D warnings` and a lookup of known holes in the dependencies on every push and pull request; `tools/check-shared.sh` checks that the files shared with Android are still the same.
 
 **Integration test against a local IMAP server** (Dovecot in Docker, no real mailbox involved):
 
@@ -91,9 +91,11 @@ The menu entry in the package comes from `src-tauri/maillet.desktop` (a Tauri te
 A package built locally only runs on systems with the same or a newer glibc. Official releases are therefore built by GitHub Actions on Ubuntu 24.04 ([`.github/workflows/release.yml`](.github/workflows/release.yml)):
 
 1. Bump `version` in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
-2. Commit, then tag and push: `git tag v0.4.0 && git push origin v0.4.0`
-3. The workflow tests, builds the `.deb` and the signed AppImage, and publishes a GitHub release with both, `latest.json` (read by the AppImage's updater) and `SHA256SUMS`. It needs the repository secret `TAURI_SIGNING_PRIVATE_KEY` (the updater key, see `plugins.updater.pubkey`).
-4. Add the release notes: the workflow only writes the install section, since there are no pull requests to generate notes from. Put a *What's new* section on top, grouped by feature area as in earlier releases, and apply it with `gh release edit v0.4.0 --notes-file notes.md`.
+2. Write a *What's new* section, grouped by feature area as in earlier releases, into `release-notes/<version>.md`: it becomes the text of the release.
+3. Commit, then tag and push: `git tag v0.4.0 && git push origin v0.4.0`
+4. The workflow tests, builds the `.deb` and the signed AppImage, and publishes a GitHub release with both, `latest.json` (read by the AppImage's updater) and `SHA256SUMS`. It needs the repository secret `TAURI_SIGNING_PRIVATE_KEY` (the updater key, see `plugins.updater.pubkey`).
+
+Started by hand (Actions → Release → Run workflow) it does everything except publishing. The steps are [shared by all be spex apps](https://github.com/bespex/.github).
 
 ## Screenshots
 
