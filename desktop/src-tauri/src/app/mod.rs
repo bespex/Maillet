@@ -4,6 +4,7 @@ mod ai;
 mod attachments;
 mod autostart;
 mod compose;
+mod contacts;
 mod instance;
 mod links;
 mod shared_sync;
@@ -787,13 +788,16 @@ fn get_accounts(state: State<AppState>) -> Vec<AccountConfig> {
 }
 
 #[tauri::command]
-fn add_account(state: State<AppState>, account: AccountConfig) -> Result<Vec<AccountConfig>, String> {
-    config::add_account(&state.config, account).map_err(err)
+fn add_account(app: AppHandle, state: State<AppState>, account: AccountConfig) -> Result<Vec<AccountConfig>, String> {
+    let accounts = config::add_account(&state.config, account).map_err(err)?;
+    contacts::publish(&app);
+    Ok(accounts)
 }
 
 #[tauri::command]
 fn update_account(app: AppHandle, state: State<AppState>, account: AccountConfig) -> Result<Vec<AccountConfig>, String> {
     let accounts = config::update_account(&state.config, account).map_err(err)?;
+    contacts::publish(&app);
     shared_sync::poke(&app);
     Ok(accounts)
 }
@@ -805,6 +809,7 @@ async fn remove_account(app: AppHandle, id: String) -> Result<Vec<AccountConfig>
     let state = app.state::<AppState>();
     let (shared, gone) = (state.config.clone(), id.clone());
     let accounts = async_runtime::spawn_blocking(move || config::remove_account(&shared, &gone)).await.map_err(|e| e.to_string())?.map_err(err)?;
+    contacts::publish(&app);
     state.publish_rules(config::get_rules(&state.config));
     Ok(accounts)
 }
@@ -1320,6 +1325,8 @@ pub fn run() {
     let notifications = Arc::new(std::sync::atomic::AtomicBool::new(config.notifications.unwrap_or(true)));
     let notify_aside = Arc::new(std::sync::atomic::AtomicBool::new(config.notify_aside.unwrap_or(false)));
     let kinds = Arc::new(crate::mail::classify::SenderKinds::new(config::sender_kinds(&config)));
+    let address_book = contacts::Contacts::load(&config);
+    kinds.set_contacts(address_book.addresses());
     let state = AppState {
         config: Arc::new(Mutex::new(config)),
         tasks: Mutex::new(Vec::new()),
@@ -1353,11 +1360,13 @@ pub fn run() {
         .manage(links::Wanted::new(wanted))
         .manage(instance::Lock::default())
         .manage(shared_sync::SharedSync::default())
+        .manage(address_book)
         .manage(spex::Running::default())
         .invoke_handler(tauri::generate_handler![
             list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, get_autostart, set_autostart, set_notify_aside, trash_folder_mail, move_folder_mail, report_blick, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
             get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, find_provider, list_providers, empty_moments, restart_imap,
             tidy::old_scan, tidy::old_archive, tidy::old_restore, tidy::old_choose, tidy::tidy_old_inbox, compose::send_mail, compose::take_given, compose::cancel_send, compose::start_answer, compose::save_draft, compose::read_draft, compose::discard_draft, compose::add_attachments, compose::pick_attachments, compose::forward_attachments, compose::forget_attachments, compose::known_addresses, compose::list_outgoing, compose::set_expected, compose::set_send_wait, shared_sync::set_settings_account, shared_sync::get_shared_status, shared_sync::get_focus, shared_sync::set_focus,
+            contacts::contacts_status, contacts::contacts_providers, contacts::contacts_people, contacts::contacts_connect, contacts::contacts_password, contacts::contacts_take, contacts::contacts_remove, contacts::contacts_read,
             links::has_tasqlet, links::mail_to_task, links::take_wanted, links::find_by_address,
             spex::spex_status, spex::spex_ask, spex::spex_cards, spex::spex_inbox, spex::spex_cancel,
             get_status, get_log, clear_log,
@@ -1386,6 +1395,8 @@ pub fn run() {
             }
             updates::check_in_background(&handle);
             shared_sync::spawn(handle.clone());
+            contacts::follow(handle.clone());
+            contacts::publish(&handle);
 
             // Features: OTP is one of them.
             let state = handle.state::<AppState>();

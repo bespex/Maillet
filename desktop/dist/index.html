@@ -110,6 +110,7 @@ a { color:var(--sx-accent-ink); }
 
 /* Accounts */
 .account-row { display:grid; grid-template-columns:1fr auto; gap:6px 12px; cursor:pointer; }
+.ct-offer { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; }
 .account-row:hover { border-color:var(--sx-accent); }
 .account-row h3 { font-size:15px; font-weight:600; }
 .account-row .meta { font-size:12.5px; color:var(--sx-ink-2); }
@@ -247,6 +248,7 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
   <button class="nav-btn" data-sec="theme" onclick="go('theme')" data-t="set.nav.theme">Theme</button>
   <button class="nav-btn" data-sec="actions" onclick="go('actions')" data-t="set.nav.actions">Actions</button>
   <button class="nav-btn" data-sec="accounts" onclick="go('accounts')"><span data-t="set.nav.accounts">Accounts</span> <span class="badge dot" id="dot-accounts"></span></button>
+  <button class="nav-btn" data-sec="contacts" onclick="go('contacts')" data-t="set.nav.contacts">Address book</button>
   <button class="nav-btn" data-sec="notifications" onclick="go('notifications')" data-t="set.nav.notifications">Notifications</button>
   <button class="nav-btn" data-sec="otp" onclick="go(otpTab)"><span data-t="set.nav.one_time_passwords">One-Time Passwords</span> <span class="badge" id="badge-rules"></span><span class="badge dot" id="api-dot" title="Local API" data-t-title="set.nav.local_api"></span></button>
   <button class="nav-btn" data-sec="log" onclick="go('log')" data-t="set.nav.log">Log</button>
@@ -425,6 +427,49 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
 </section>
 
 <!-- ======== Rules ======== -->
+<!-- ======== Address book ======== -->
+<section class="section" data-sec="contacts">
+  <div class="page-head"><h1 data-t="set.nav.contacts">Address book</h1></div>
+  <div class="hint" style="margin:-6px 0 12px" data-t="set.contacts.what">Suggests addresses while you write, brings mails from your contacts into view even if they look like a newsletter, and warns when a stranger uses the name of a contact. Maillet only reads the address book.</div>
+  <div id="ct-now"></div>
+  <div id="ct-offers"></div>
+  <div class="card" id="ct-form" style="display:none">
+    <div class="head"><h3 id="ct-form-title"></h3></div>
+    <div id="ct-where">
+      <div class="grid-2">
+        <div class="form-group">
+          <label data-t="set.contacts.address">E-mail address</label>
+          <input id="ct-address" placeholder="user@example.com" autocomplete="off" data-t-ph="set.accounts.user_example_com" oninput="ctTyped()">
+        </div>
+        <div class="form-group">
+          <label data-t="set.contacts.service">Service</label>
+          <select id="ct-provider" onchange="ctPicked()"></select>
+        </div>
+      </div>
+      <div class="grid-2" id="ct-own">
+        <div class="form-group">
+          <label data-t="set.contacts.server">CardDAV server</label>
+          <input id="ct-server" placeholder="https://dav.example.com" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label data-t="set.accounts.username">Username</label>
+          <input id="ct-user" autocomplete="off" data-t-ph="set.contacts.user_same" placeholder="same as the address">
+        </div>
+      </div>
+    </div>
+    <div class="hint" id="ct-note" style="margin:0 0 12px"></div>
+    <div class="form-group">
+      <label data-t-html="set.accounts.password_system_keyring">Password <small>(system keyring)</small></label>
+      <input id="ct-pass" type="password" autocomplete="new-password" onkeydown="if (event.key === 'Enter') ctConnect()">
+    </div>
+    <div class="form-actions">
+      <button id="ct-cancel" onclick="ctEdit(null)" data-t="set.accounts.cancel">Cancel</button>
+      <button class="btn-primary" id="ct-go" onclick="ctConnect()" data-t="set.contacts.connect">Connect</button>
+    </div>
+    <div class="hint warn" id="ct-problem"></div>
+  </div>
+</section>
+
 <section class="section" data-sec="rules">
   <div id="rules-list-view">
     <h1 class="otp-title" data-t="set.nav.one_time_passwords">One-Time Passwords</h1>
@@ -731,6 +776,7 @@ function go(sec) {
   if (sec === 'log') loadLog()
   if (sec === 'general' || sec === 'notifications') return loadPreferences()
   if (sec === 'actions') loadActions()
+  if (sec === 'contacts') return loadContacts()
 }
 
 const currentSection = () => document.querySelector('.section.on')?.dataset.sec
@@ -1988,6 +2034,7 @@ async function setupListeners() {
   })
   await ev.listen('account-status', (event) => updateStatus(event.payload))
   await ev.listen('settings-changed', async () => { await loadShared(); if (!editAccountId) renderAccountList(); else renderSharedCard(accounts.find(x => x.id === editAccountId)) })
+  await ev.listen('contacts-status', ctRefresh)
   await ev.listen('api-status', (event) => renderApiStatus(event.payload))
   await ev.listen('log-entry', (event) => onLogEntry(event.payload))
   await ev.listen('settings-go', async (event) => {
@@ -2016,6 +2063,121 @@ i18nReady.then(async () => {
   setupListeners()
   invoke('get_api_settings').then(st => renderApiStatus(st.status)).catch(() => {})
 })
+
+// ================= Address book =================
+// One account of its own, apart from the mail accounts. `ctMode`: the form for a new account ('new'),
+// for the password of the one there is ('password'), or closed (null).
+let ct = {}, ctList = [], ctMode = null, ctAuto = true
+
+async function loadContacts() {
+  try {
+    [ct, ctList] = await Promise.all([invoke('contacts_status'), ctList.length ? ctList : invoke('contacts_providers')])
+  } catch (e) { return showToast(String(e), 'error') }
+  document.getElementById('ct-provider').innerHTML =
+    ctList.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') + `<option value="">${t('set.contacts.service_other')}</option>`
+  ctEdit(ct.account || ct.offers.length ? null : 'new')
+}
+
+const ctProblem = p => T['set.contacts.problem_' + p] || t('set.js.error', { e: p })
+const ctApp = app => app.charAt(0).toUpperCase() + app.slice(1)
+
+function ctNow() {
+  const a = ct.account
+  if (!a) return ''
+  const when = ct.read_at ? new Date(ct.read_at * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : ''
+  const known = ct.read_at ? tn('set.contacts.n', ct.people) : ''
+  const said = {
+    reading: ['connecting', t('set.contacts.reading')],
+    waiting: ['connecting', t('set.contacts.waiting')],
+    error: ['error', ctProblem(ct.problem) + (known ? ' ' + t('set.contacts.kept') : '')],
+    ok: ['ok', known + (ct.missed.length ? ' · ' + t('set.contacts.missed', { names: ct.missed.join(', ') }) : '')],
+  }[ct.state]
+  return `<div class="card">
+    <div class="head"><h3>${esc(a.name)}</h3><button class="btn-sm" onclick="ctDo('contacts_read')" ${ct.state === 'reading' ? 'disabled' : ''}>${t('set.contacts.read_now')}</button></div>
+    <div class="hint" style="margin:0 0 10px">${esc(a.user)}${a.name === a.server ? '' : ' · ' + esc(a.server)}</div>
+    <div class="status ${said[0] === 'error' ? 'error' : ''}"><span class="dot ${said[0]}"></span><span class="msg">${esc(said[1])}</span><span class="when">${esc(when)}</span></div>
+    ${ct.newer ? `<div class="form-actions" style="justify-content:flex-start"><button class="btn-primary btn-sm" onclick="ctTake('${esc(ct.newer.app)}','${esc(ct.newer.id)}')">${t('set.contacts.take_password', { app: ctApp(ct.newer.app) })}</button></div>` : ''}
+    <div class="form-actions"><button class="btn-sm btn-danger left" onclick="ctRemove()">${t('set.contacts.remove')}</button><button class="btn-sm" onclick="ctEdit('password')">${t('set.contacts.new_password')}</button></div>
+  </div>`
+}
+
+function ctOffers() {
+  const offers = ct.account ? [] : ct.offers
+  if (!offers.length) return ''
+  return `<div class="card"><div class="head"><h3>${t('set.contacts.offers')}</h3></div>${offers.map(o => `
+    <div class="ct-offer"><div><b>${esc(o.name)}</b><div class="hint" style="margin:0">${esc(o.user)} · ${t('set.contacts.set_up_in', { app: ctApp(o.app) })}</div></div>
+      <button class="btn-primary btn-sm" onclick="ctTake('${esc(o.app)}','${esc(o.id)}')">${t('set.contacts.take')}</button></div>`).join('')}
+    <div class="hint" style="margin-top:10px">${t('set.contacts.take_hint')}</div>
+    ${ctMode ? '' : `<button class="link" style="margin-top:8px" onclick="ctEdit('new')">${t('set.contacts.other')}</button>`}</div>`
+}
+
+function ctRender() {
+  document.getElementById('ct-now').innerHTML = ctNow()
+  document.getElementById('ct-offers').innerHTML = ctOffers()
+}
+
+function ctEdit(mode) {
+  ctMode = mode; ctAuto = true
+  ctRender()
+  const el = id => document.getElementById(id)
+  el('ct-form').style.display = mode ? '' : 'none'
+  if (!mode) return
+  el('ct-form-title').textContent = t(mode === 'new' ? 'set.contacts.connect_title' : 'set.contacts.new_password')
+  el('ct-where').style.display = mode === 'new' ? '' : 'none'
+  el('ct-cancel').style.display = ct.account || ct.offers.length ? '' : 'none'
+  for (const id of ['ct-address', 'ct-server', 'ct-user', 'ct-pass']) el(id).value = ''
+  el('ct-problem').textContent = ''
+  el('ct-provider').value = mode === 'new' ? '' : ct.account.provider || ''
+  ctPicked(false)
+  el(mode === 'new' ? 'ct-address' : 'ct-pass').focus()
+}
+
+// The service follows the domain of the address until the user picks one; the search runs here.
+function ctTyped() {
+  const domain = document.getElementById('ct-address').value.trim().toLowerCase().split('@')[1]
+  if (!ctAuto || !domain) return
+  const found = ctList.find(p => p.domains.includes(domain))
+  document.getElementById('ct-provider').value = found ? found.id : ''
+  ctPicked(false)
+}
+
+function ctPicked(byHand = true) {
+  if (byHand) ctAuto = false
+  const p = ctList.find(p => p.id === document.getElementById('ct-provider').value)
+  document.getElementById('ct-own').style.display = p || ctMode !== 'new' ? 'none' : ''
+  const link = (url, text) => `<button class="link" onclick="invoke('open_link', { url: '${esc(url)}' })">${text}</button>`
+  document.getElementById('ct-note').innerHTML = !p ? (ctMode === 'new' ? t('set.contacts.server_hint') : '')
+    : [p.note ? esc(p.note[lang2()]) : '', p.app_password_link ? link(p.app_password_link, t('set.accounts.make_app_password')) : p.docs_link ? link(p.docs_link, t('set.accounts.provider_docs')) : ''].filter(Boolean).join(' ')
+}
+
+async function ctDo(cmd, args = {}) {
+  const go = document.getElementById('ct-go'), say = document.getElementById('ct-problem')
+  go.disabled = true; say.textContent = ''
+  try { ct = await invoke(cmd, args); ctEdit(ct.account || ct.offers.length ? null : 'new'); return true }
+  catch (e) { if (ctMode) say.textContent = ctProblem(String(e)); else showToast(ctProblem(String(e)), 'error') }
+  finally { go.disabled = false }
+}
+
+// While a form is open it stays as typed.
+async function ctRefresh() {
+  if (currentSection() !== 'contacts' || ctMode) return
+  try { ct = await invoke('contacts_status'); ctRender() } catch (e) {}
+}
+
+async function ctConnect() {
+  const v = id => document.getElementById(id).value.trim(), password = document.getElementById('ct-pass').value
+  if (ctMode === 'password') return ctDo('contacts_password', { password })
+  if (await ctDo('contacts_connect', { address: v('ct-address'), provider: v('ct-provider') || null, server: v('ct-server'), user: v('ct-user'), password })) showToast(t('set.contacts.connected'), 'success')
+}
+
+async function ctTake(app, id) {
+  if (await ctDo('contacts_take', { from: app, id })) showToast(t('set.contacts.connected'), 'success')
+}
+
+async function ctRemove() {
+  if (!confirm(t('set.contacts.remove_ask'))) return
+  await ctDo('contacts_remove')
+}
 
 // ---- General & Notifications ----
 let pendingShortcut = null

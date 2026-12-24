@@ -38,6 +38,7 @@ tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-global-shortcut = "2"
 ksni = "0.3"
+bespex-dav = { git = "https://github.com/bespex/kit", tag = "dav-v0.1.0" }
 bespex-spexlet = { git = "https://github.com/bespex/kit", tag = "spexlet-v0.1.0" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
 notify-rust = "4"

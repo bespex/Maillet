@@ -155,7 +155,7 @@ fn is_bulk(msg: &Message) -> bool {
         || is_noreply(from)
 }
 
-fn is_noreply(addr: &str) -> bool {
+pub(super) fn is_noreply(addr: &str) -> bool {
     static NOREPLY: std::sync::LazyLock<regex::Regex> =
         std::sync::LazyLock::new(|| regex::Regex::new(r"^(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|bounce.*)$").unwrap());
     addr.split('@').next().is_some_and(|local| NOREPLY.is_match(&local.to_ascii_lowercase()))

@@ -7,7 +7,7 @@ use tokio::sync::Mutex;
 use crate::features::otp::rule_store;
 use crate::features::otp::rules::{CompiledRule, DetectionRule};
 
-const KEYRING_SERVICE: &str = "maillet";
+pub const KEYRING_SERVICE: &str = "maillet";
 const CONFIG_DIR: &str = "maillet";
 /// Names used before the rename to Maillet; migrated on first access.
 const LEGACY_KEYRING_SERVICE: &str = "authscout";
@@ -154,6 +154,20 @@ impl Default for AccountConfig {
     }
 }
 
+/// The account of the address book; its password is in the keyring under [`CONTACTS_KEY`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ContactsLogin {
+    /// The provider's name or the server, to show.
+    pub name: String,
+    /// Its id in the list of providers, if it is one of them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    /// Written without the password.
+    pub access: bespex_dav::Account,
+}
+
+pub const CONTACTS_KEY: &str = "contacts";
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppConfig {
     pub accounts: Vec<AccountConfig>,
@@ -208,6 +222,9 @@ pub struct AppConfig {
     /// The mailbox id of the account that holds the settings all devices share (A61), as this computer last knew it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settings_account: Option<String>,
+    /// Where the address book is read from; missing: none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contacts: Option<ContactsLogin>,
     /// Contents of `rules.json`.
     #[serde(skip)]
     pub rules: Vec<DetectionRule>,
@@ -478,6 +495,31 @@ fn delete_password(account_id: &str) -> Result<()> {
     keyring_entry(account_id)?
         .delete_credential()
         .context("Failed to delete password from keyring")
+}
+
+/// The password of the address book.
+pub fn contacts_password() -> Result<String> {
+    read_secret(CONTACTS_KEY)?.context("Password not found in keyring")
+}
+
+/// Keeps the account of the address book with its password, or forgets both.
+pub fn set_contacts(config: &SharedConfig, login: Option<ContactsLogin>) -> Result<()> {
+    let mut cfg = config.blocking_lock();
+    match &login {
+        Some(login) => store_password(CONTACTS_KEY, &login.access.password)?,
+        None => {
+            SECRETS.lock().unwrap().remove(CONTACTS_KEY);
+            match keyring_entry(CONTACTS_KEY)?.delete_credential() {
+                Ok(()) | Err(keyring::Error::NoEntry) => {}
+                Err(e) => return Err(e).context("Failed to delete password from keyring"),
+            }
+        }
+    }
+    cfg.contacts = login.map(|mut l| {
+        l.access.password.clear();
+        l
+    });
+    save_config(&cfg)
 }
 
 // -- Tauri command helpers --

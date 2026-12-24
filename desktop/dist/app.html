@@ -331,6 +331,9 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .cp-foot .grow{flex:1}
 .tag.answer{color:var(--sx-on-accent);background:var(--sx-accent-fill);border-color:transparent}
 .tag.draft{color:var(--sx-warn);border-color:color-mix(in srgb,var(--sx-warn) 45%,var(--sx-line))}
+.rd-known{display:flex;align-items:center;gap:5px;margin:6px 0 0;font-size:12.5px;color:var(--sx-ink-2)}
+.rd-alike{display:flex;align-items:flex-start;gap:8px;margin:10px 0 0;padding:8px 12px;border-radius:var(--sx-radius-l);border:1px solid var(--sx-warn);color:var(--sx-ink);font-size:12.5px}
+.rd-alike svg{color:var(--sx-warn);flex:none;margin-top:1px}
 .rd-answer{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:8px 12px;border-radius:var(--sx-radius-l);background:var(--sx-accent-soft);font-size:12.5px}
 .nrow.wait{opacity:.75}
 .focus-tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -1575,6 +1578,25 @@ async function discardReaderDraft(m) {
 const attChip = a => `<span class="att"><button class="att-name" data-act="${a.viewable ? 'attView' : 'attSave'}" data-i="${a.index}" title="${a.viewable ? t('att.view_tip') : t('att.too_big_tip', { size: fileSize(a.size) })}">${ic('file', 'sm')}<span>${esc(a.name)}</span><small>${fileSize(a.size)}</small></button>
   ${a.viewable ? `<button class="ib sm" data-act="attView" data-i="${a.index}" title="${t('att.view')} – ${t('att.view_tip')}">${ic('eye', 'sm')}</button>` : ''}
   <button class="ib sm" data-act="attSave" data-i="${a.index}" title="${t('att.save')} – ${t('att.save_tip')}">${ic('download', 'sm')}</button></span>`;
+/* ---- Adressbuch (T147): nur gelesen, im Speicher; dieselben Regeln wie am Handy (A49). ---- */
+let PEOPLE = [], byAddress = new Map(), byName = new Map();
+function loadPeople() {
+  return invoke('contacts_people').then(l => {
+    PEOPLE = l || [];
+    byAddress = new Map(PEOPLE.map(p => [p.address, p]));
+    byName = new Map(PEOPLE.filter(p => p.name).map(p => [p.name.toLowerCase(), p]));
+  }).catch(() => {});
+}
+/** Under the sender: a known contact, or the name of one at another address, which phishing likes to borrow.
+    Somebody one has written to at that address is no stranger, so that is looked up first. */
+function personNote(m) {
+  const from = (m.from_addr || '').toLowerCase(), name = (m.from_name || '').trim().toLowerCase();
+  if (!PEOPLE.length || !from) return '';
+  if (byAddress.has(from)) return `<div class="rd-known">${ic('check', 'sm')}${t('contact.known')}</div>`;
+  const other = name.length >= 3 && !(S.accounts || []).some(a => (a.user || '').toLowerCase() === from) ? byName.get(name) : null;
+  if (other && !KNOWN) { loadKnown().then(renderReader); return ''; }
+  return other && !KNOWN.some(k => k.address === from) ? `<div class="rd-alike" role="alert">${ic('alert', 'sm')}<span>${t('contact.lookalike', { name: esc(other.name), address: esc(other.address) })}</span></div>` : '';
+}
 function renderReader() {
   const r = $('#reader'), m = S.open;
   if (S.rule && (!m || m.id !== S.rule.mailId)) closeRulePane();
@@ -1591,6 +1613,7 @@ function renderReader() {
     <div class="rd-scroll"><div class="rd-inner">
       <div class="rd-head">${m.task ? avatar(m, 'lg') : statusAvatar(m, 'lg')}<div class="grow"><b>${esc(sender(m))}</b><br><small>${esc(m.from_addr || '')}${m.folder && m.folder === outOf(m.account_id).sent ? ' → ' + esc((m.to || []).join(', ')) : ''}${m.date ? ' · ' + esc(when(m.date, true)) : ''}</small></div></div>
       ${c && !c.error ? recipients(c) : ''}
+      ${personNote(m)}
       <h2 class="rd-subj">${esc(m.subject || t('mail.no_subject'))}</h2>
       ${answered ? `<div class="rd-answer">${ic('reply', 'sm')}<span class="grow">${t('reader.answer_to', { s: esc(answered.subject || t('mail.no_subject')) })}</span><button class="link" data-act="openOut" data-key="${esc(outKey(answered))}">${t('reader.show')}</button></div>` : ''}
       ${!c ? `<div class="loading"><div class="skel" style="width:90%"></div><div class="skel" style="width:75%"></div><div class="skel" style="width:82%"></div></div>`
@@ -2763,10 +2786,10 @@ listen('tauri://drag-drop', ev => {
   if (C && !C.busy && paths.length) invoke('add_attachments', { paths }).then(addFiles).catch(e => toast(String(e), true));
 });
 const forgetFiles = c => { if (c && c.files && c.files.length) invoke('forget_attachments', { ids: c.files.map(f => f.id) }).catch(() => {}); };
-// Adressvorschläge ohne Adressbuch (A52): an wen man schon geschrieben hat, aus „Gesendet“ aller Konten, die
+// Adressvorschläge: das Adressbuch (T147) und (A52) an wen man schon geschrieben hat, aus „Gesendet“ aller Konten, die
 // häufigsten zuerst; der Name kommt aus Mails, die diese Adresse geschickt hat. Gelesen beim ersten Schreiben und nach jedem Senden.
 let KNOWN = null;
-function loadKnown(again) { if (KNOWN && !again) return; invoke('known_addresses').then(l => { KNOWN = l; }).catch(() => {}); }
+function loadKnown(again) { return KNOWN && !again ? Promise.resolve() : invoke('known_addresses').then(l => { KNOWN = l; }).catch(() => { KNOWN ||= []; }); }
 function nameOf(addr) {
   const all = [...(S.data ? S.data.mails : []), ...((S.data && S.data.kept) || []), ...(S.inbox || [])];
   const m = all.find(x => (x.from_addr || '').toLowerCase() === addr && x.from_name);
@@ -2777,10 +2800,13 @@ const closeSuggest = () => document.querySelectorAll('.sugg').forEach(el => el.r
 function suggest(input) {
   closeSuggest();
   const { typed } = typedPart(input.value);
-  if (!typed || !KNOWN) return;
+  if (!typed || !(KNOWN || PEOPLE.length)) return;
   const have = splitAddresses(input.value).map(a => a.toLowerCase());
   const hit = s => s.startsWith(typed) || s.split(/[\s.\-_@]+/).some(w => w && w.startsWith(typed));
-  const list = KNOWN.map(k => ({ ...k, name: nameOf(k.address) }))
+  // Zuerst, wem man oft schreibt, dann der Rest des Adressbuchs; der Name im Adressbuch gilt.
+  const written = (KNOWN || []).map(k => ({ ...k, name: (byAddress.get(k.address) || {}).name || nameOf(k.address) }));
+  const seen = new Set(written.map(k => k.address));
+  const list = [...written, ...PEOPLE.filter(p => !seen.has(p.address))]
     .filter(k => k.address !== typed && !(have.includes(k.address) && k.address !== typed) && (hit(k.address) || hit(k.name.toLowerCase()))).slice(0, 6);
   if (!list.length) return;
   const el = document.createElement('div');
@@ -3199,6 +3225,7 @@ listen('tasks-changed', refreshTasks);
 listen('open-mail', async ev => { if (!await leaveCompose()) return; await refresh(); toggleStatus(false); openMail(ev.payload); });
 listen('auth-code', ev => addCode(ev.payload));
 listen('tidy-old', async ev => { if (TD) return; await refresh(); closeSearch(); openTidy(ev.payload); });
+listen('contacts-changed', () => loadPeople().then(renderReader));
 listen('accounts-changed', () => soon('mails'));
 listen('main-shown', ev => {
   refreshSpex(); refreshTasqlet();
@@ -3209,7 +3236,7 @@ listen('main-shown', ev => {
 });
 invoke('get_last_code').then(p => { if (p) { const c = JSON.parse(p); if (Date.now() / 1000 - c.timestamp < CODE_TTL / 1000) addCode(c); } }).catch(() => {});
 listen('settings-changed', async () => { await loadI18n(); await loadFocus(); renderStatic(); S.inboxBase = null; render(); renderReader(); refreshStatus(); if (S.view === 'inbox') refreshInbox(); });
-Promise.all([loadI18n(), loadFocus(), refreshSpex(), refreshTasqlet()]).then(() => { renderStatic(); render(); refresh(); takeWanted(); refreshStatus(); refreshTasks(); refreshOut(); });
+Promise.all([loadI18n(), loadFocus(), loadPeople(), refreshSpex(), refreshTasqlet()]).then(() => { renderStatic(); render(); refresh(); takeWanted(); refreshStatus(); refreshTasks(); refreshOut(); });
 </script>
 </body>
 </html>

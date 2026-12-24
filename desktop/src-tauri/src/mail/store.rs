@@ -169,10 +169,20 @@ impl MailStore {
 
     /// A sender was marked as person or bulk: re-flag the mails already shown.
     pub fn reclassify(&self, addr: &str, bulk: bool) {
+        self.reflag(|a| a.eq_ignore_ascii_case(addr).then_some(bulk));
+    }
+
+    /// The address book changed: re-flag the mails already shown. Those of a contact that is gone
+    /// stay as they are until they are read anew.
+    pub fn reclassify_all(&self, kinds: &super::classify::SenderKinds) {
+        self.reflag(|a| kinds.get(a));
+    }
+
+    fn reflag(&self, kind: impl Fn(&str) -> Option<bool>) {
         let mut accounts = self.accounts.lock().unwrap();
         let mut changed = false;
         for m in accounts.values_mut().flat_map(|a| a.mails.iter_mut().chain(a.kept.iter_mut())) {
-            if m.from_addr.as_deref().is_some_and(|a| a.eq_ignore_ascii_case(addr)) && m.bulk != bulk {
+            if let Some(bulk) = m.from_addr.as_deref().and_then(&kind).filter(|b| *b != m.bulk) {
                 m.bulk = bulk;
                 changed = true;
             }
@@ -351,6 +361,23 @@ mod tests {
         store.remove("a", 2);
         assert_eq!(unread_total(&store), 1);
         assert_eq!(store.snapshot().accounts[0].inbox_total, 1);
+    }
+
+    #[test]
+    fn a_newsletter_of_a_contact_comes_into_view() {
+        let store = MailStore::default();
+        let from = |uid, address: &str| {
+            let mut m = mail("a", uid, 100);
+            (m.bulk, m.from_addr) = (true, Some(address.into()));
+            m
+        };
+        store.set_account("a", "Arbeit", 2, 2, vec![from(1, "Lea@example.org"), from(2, "shop@example.org")], vec![]);
+        assert_eq!(store.blick_total(), 0);
+        let kinds = crate::mail::classify::SenderKinds::default();
+        kinds.set_contacts(["lea@example.org".to_string()].into());
+        store.reclassify_all(&kinds);
+        assert_eq!(store.blick_total(), 1);
+        assert!(!store.find("a:1:1").unwrap().bulk);
     }
 
     #[test]

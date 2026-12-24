@@ -150,6 +150,16 @@
     get_app_status: () => appStatus,
     get_accounts: () => accounts,
     list_providers: () => [],
+    contacts_people: () => [{ name: 'Mira Hansen', address: 'mira.hansen@example-corp.com' }, { name: 'Milan Novak', address: 'milan@novak.example' }, { name: 'Sam Okafor', address: 'sam.okafor@example-corp.com' }],
+    contacts_providers: () => [
+      { id: 'mailbox-org', name: 'mailbox.org', domains: ['mailbox.org'], note: { de: 'Mit Zwei-Faktor-Anmeldung braucht Maillet ein eigenes Anwendungspasswort.', en: 'With two-factor sign-in, Maillet needs an app password of its own.' }, app_password_link: 'https://example.org/', docs_link: null },
+      { id: 'posteo', name: 'Posteo', domains: ['posteo.de'], note: null, app_password_link: null, docs_link: 'https://example.org/' }],
+    contacts_status: () => {
+      const offer = { app: 'daylet', id: 'd1', name: 'mailbox.org', user: 'alex.doe@mailbox.org' }
+      const account = { name: 'mailbox.org', provider: 'mailbox-org', user: 'alex.doe@mailbox.org', server: 'dav.mailbox.org' }
+      const on = { account, state: 'ok', problem: null, people: 1284, read_at: now / 1000 - 540, missed: [], offers: [], newer: null }
+      return { 'contacts-on': on, 'contacts-refused': { ...on, state: 'error', problem: 'unauthorized', newer: offer }, 'contacts-offer': { offers: [offer], missed: [] } }[location.hash.slice(1)] || { offers: [], missed: [] }
+    },
     get_shared_status: () => ({ account: 'acc-gmail', label: 'alex.doe@gmail.com', missing: false, ids: { 'acc-gmail': 'm1', 'acc-work': 'm2', 'acc-proton': 'm3' } }),
     get_rules: () => rules,
     get_status: () => statuses,
@@ -187,6 +197,11 @@
     ({ code, kind, account, account_id: 'x', uid: 1, rule, from, subject })
   const SCENARIOS = {
     accounts: () => go('accounts'),
+    contacts: async () => { await go('contacts'); const i = document.getElementById('ct-address'); i.value = 'alex.doe@mailbox.org'; ctTyped() },
+    'contacts-other': async () => { await go('contacts'); document.getElementById('ct-address').value = 'alex@example.org'; ctTyped() },
+    'contacts-offer': () => go('contacts'),
+    'contacts-on': () => go('contacts'),
+    'contacts-refused': () => go('contacts'),
     rules: () => go('rules'),
     'rule-editor': async () => {
       go('rules')
@@ -205,6 +220,9 @@
       await openRulePane()
     },
     home: () => {},
+    // The sender is a contact; and a stranger with the name of one.
+    known: () => { document.querySelector('.mcard.focus').click() },
+    lookalike: async () => { S.open = { ...m(9100, 'acc-gmail', 'Mira Hansen', 'mira.hansen@quick-pay.example', 'Kurze Bitte', '', { seen: true }) }; S.content = { key: 'demo', text: 'Hallo,\n\nkannst du mir bis heute Abend einen Gutschein besorgen? Ich erkläre es später.\n\nMira', html: null, attachments: [], remote_images: 0, to: [], cc: [] }; renderReader() },
     // A mail handed to Tasqlet: the message names it and offers the next step.
     'as-task': async () => { document.querySelector('.mcard.focus').click(); await new Promise(r => setTimeout(r, 300)); const b = document.querySelector('#reader [data-act=asTask]'); b.click(); b.click() },
     'as-task-menu': async () => { document.querySelector('.mcard.focus').click(); await new Promise(r => setTimeout(r, 300)); document.querySelector('#reader [data-act=readerMore]').click() },

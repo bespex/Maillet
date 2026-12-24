@@ -7,7 +7,9 @@ Everything you set up in Maillet's settings is stored in `~/.config/maillet/` an
 | [`~/.config/maillet/config.json`](#1-configmailletconfigjson) | Accounts (without passwords), API settings |
 | [`~/.config/maillet/rules.json`](#2-configmailletrulesjson) | Detection rules and the accounts checking them |
 | [`~/.config/maillet/catalog-cache.json`](#3-configmailletcatalog-cachejson) | Last downloaded rule catalog |
-| [System keyring](#4-system-keyring), service `maillet` | IMAP passwords, API token |
+| `~/.local/share/maillet/contacts.json` | The contacts as read last from the address book; only you can read the file. It goes with the account and is read again when missing |
+| `~/.config/bespex/accounts.json` | Accounts the be spex apps offer each other, without passwords |
+| [System keyring](#4-system-keyring), service `maillet` | Passwords of the mail accounts and the address book, API token |
 
 ## Backup and Moving to Another Computer
 
@@ -94,6 +96,7 @@ The API token is stored in the keyring (service `maillet`, username `api-token`)
 | `accounts[].tag` | string | no | auto | Unique tag assigning rules to this account |
 | `accounts[].old_asked` | bool | no | `false` | The question about the old inbox (mails older than a cutoff, without a star) was answered; it is not asked again |
 | `accounts[].old_before` | integer | no | – | After "Leave and hide": inbox mails received before this day (days since 1970-01-01, UTC) are the old inbox, shown only as a number at the foot of *In view*. The day is fixed |
+| `contacts` | object | no | – | The account of the address book (*Settings → Address book*): its name, the id of the provider, server address and user name |
 
 Versions up to 0.2.0 kept the rules in `accounts[].rules`. On first start they are moved to `rules.json`, each tagged with its account; identical rules are merged. The old file is kept as `config.json.bak`.
 
@@ -242,6 +245,7 @@ New emails are all emails with a UID above the last one handled, read or not; on
 | Key (username) | Value |
 |---|---|
 | account `id` (UUID from config.json) | IMAP password |
+| `contacts` | Password of the address book |
 | `api-token` | Token for the local HTTP API (created on first use) |
 
 **Backend**: The freedesktop Secret Service via D-Bus (`keyring` crate, feature `sync-secret-service`), e.g. GNOME Keyring or KWallet (KDE). A running Secret Service provider is required.
