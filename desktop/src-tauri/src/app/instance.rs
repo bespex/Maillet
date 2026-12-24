@@ -10,6 +10,7 @@
 //! - `find_mails {words}`: loaded mails of the inboxes, newest first, at most [`MOST_FOUND`].
 //! - `list_mails {folder, from, until, query, …}`: a folder of all accounts as the server has it.
 //! - `read_mails {ids}`: their text, by the ids of either list. Nothing is marked as read.
+//! - `find_contact {query, fields}`: people of the address book to a name, few, from what was read last.
 //! - `compose {subject, body, to, reply}`: a mail with this text to go on writing, not sent; `reply` is
 //!   the id of a listed mail it answers.
 //! - `trash_mail {id}`: one listed mail into the trash, never out of it. Spex asks the user before each
@@ -21,12 +22,13 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
+use bespex_dav::find;
 use bespex_spexlet::{instance, place, Failure as Refusal};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tauri::{async_runtime, AppHandle, Manager};
 
-use super::{ai, compose, links, locate, windows, AppState};
+use super::{ai, compose, contacts::Contacts, links, locate, windows, AppState};
 use crate::features::otp::hide;
 use crate::mail::model::MailSummary;
 
@@ -59,6 +61,7 @@ enum Request {
     ReadMails {
         ids: Vec<String>,
     },
+    FindContact(find::Ask),
     Compose(compose::Given),
     TrashMail {
         id: String,
@@ -211,6 +214,7 @@ async fn handle(app: &AppHandle, request: Request) -> Result<Value, Failure> {
             }
             Ok(json!({ "items": mails, "mails": mails }))
         }
+        Request::FindContact(ask) => app.state::<Contacts>().find(&ask),
         Request::TrashMail { id } => {
             ai::trash(app, &id).await?;
             Ok(Value::Null)

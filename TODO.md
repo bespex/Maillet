@@ -278,8 +278,6 @@
 - [ ] T174 Signatur und frühere Nachrichten zuklappen
   - Warum: Das Handy klappt Signatur, Zitate und Newsletter-Fuß zu (Android-A58), der Desktop zeigt alles.
   - Fertig, wenn: dieselben Fälle wie am Handy zugeklappt sind und ein Klick sie öffnet.
-- [ ] T180 Werkzeug `find_contact` für Spex und andere Assistenten
-  - Fertig, wenn: es zu einem Namen die passenden Personen mit `UID` liefert, höchstens wenige, nie das ganze Adressbuch, auch ohne Verbindung zum Mailserver.
 - [ ] T181 *Weitergeben* › *Als Termin* nach Daylet
   - Fertig, wenn: sich Daylets Blatt *Neuer Termin* mit dem Betreff und dem Verweis auf die Mail öffnet; gespeichert wird dort. Ohne Daylet fehlt der Eintrag.
 - [ ] T182 Zeile *Gehört dazu* an der Mail

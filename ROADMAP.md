@@ -369,7 +369,7 @@ Voraussetzung: Kit K10, K11
 - [x] T186 Auf den gemeinsamen Baustein `bespex-spexlet` umstellen
 - [x] T147 Adressbuch per CardDAV, nur lesend
 - [x] T179 Konten anbieten und angebotene übernehmen
-- [ ] T180 Werkzeug `find_contact` für Spex und andere Assistenten
+- [x] T180 Werkzeug `find_contact` für Spex und andere Assistenten
 
 Prüfung: Ein CardDAV-Kontakt holt seine Newsletter-Mail in den Blick; das Konto aus Daylet ist mit einem Klick übernommen und bleibt, wenn man es dort entfernt.
 

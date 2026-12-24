@@ -13,7 +13,7 @@ use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use bespex_dav::providers::{Provider, ProviderList, Providers};
-use bespex_dav::{Account, Cards, Error, Kind};
+use bespex_dav::{find, Account, Cards, Contact, Error, Kind};
 use bespex_spexlet::{accounts, place};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -51,6 +51,8 @@ struct Saved {
 struct Inner {
     login: Option<ContactsLogin>,
     cards: Cards,
+    /// What stands on them.
+    contacts: Vec<Contact>,
     people: Vec<Person>,
     read_at: Option<i64>,
     /// Address books that did not answer the last time.
@@ -82,7 +84,8 @@ impl Contacts {
         let mut inner = Inner { login: config.contacts.clone(), ..Inner::default() };
         if let Some((login, saved)) = inner.login.as_ref().zip(read_saved()) {
             if saved.address == login.access.address && saved.user == login.access.user {
-                inner.people = people(&saved.cards);
+                inner.contacts = saved.cards.contacts();
+                inner.people = people(&inner.contacts);
                 inner.cards = saved.cards;
                 inner.read_at = Some(saved.read_at);
             }
@@ -94,13 +97,25 @@ impl Contacts {
     pub fn addresses(&self) -> HashSet<String> {
         self.lock().people.iter().map(|p| p.address.clone()).collect()
     }
+
+    /// The tool `find_contact`: from what was read last, so also without a connection.
+    pub fn find(&self, ask: &find::Ask) -> Result<Value, (&'static str, String)> {
+        let st = self.lock();
+        if st.login.is_none() {
+            return Err(("no_contacts", "no address book is connected in Maillet".into()));
+        }
+        if st.read_at.is_none() {
+            return Err(("offline", "the address book could not be read yet".into()));
+        }
+        find::answer(&st.contacts, ask).map_err(|e| ("bad_request", e))
+    }
 }
 
 /// Every mail address once, by the name of its contact.
-fn people(cards: &Cards) -> Vec<Person> {
+fn people(contacts: &[Contact]) -> Vec<Person> {
     let mut seen = HashSet::new();
     let mut all = vec![];
-    for c in cards.contacts() {
+    for c in contacts {
         for address in &c.emails {
             let address = address.trim().to_lowercase();
             if address.contains('@') && seen.insert(address.clone()) {
@@ -236,7 +251,8 @@ pub fn follow(app: AppHandle) {
                     st.missed = missed.into_iter().map(|m| m.name).collect();
                     st.problem = None;
                     st.read_at = Some(now);
-                    let people = people(&cards);
+                    st.contacts = cards.contacts();
+                    let people = people(&st.contacts);
                     let changed = st.people != people;
                     st.people = people;
                     st.cards = cards.clone();
@@ -549,7 +565,23 @@ mod tests {
             "4": card("FN:Tom\r\nTEL:1\r\n"),
         } } } })).unwrap();
         let person = |name: &str, address: &str| Person { name: name.into(), address: address.into() };
-        assert_eq!(people(&cards), [person("Lea Meier", "lea@example.org"), person("Lea Meier", "lea@work.example"), person("", "shop@example.org")]);
+        assert_eq!(people(&cards.contacts()), [person("Lea Meier", "lea@example.org"), person("Lea Meier", "lea@work.example"), person("", "shop@example.org")]);
+    }
+
+    #[test]
+    fn people_are_found_as_soon_as_the_address_book_was_read() {
+        let contacts = Contacts::load(&AppConfig::default());
+        let ask: find::Ask = serde_json::from_value(json!({ "query": "lea", "fields": ["emails"] })).unwrap();
+        assert_eq!(contacts.find(&ask).unwrap_err().0, "no_contacts");
+        let access = Account { address: "https://dav.example.org/".into(), contacts: None, user: "anna".into(), password: String::new() };
+        contacts.lock().login = Some(ContactsLogin { name: "x".into(), provider: None, access });
+        assert_eq!(contacts.find(&ask).unwrap_err().0, "offline");
+        let lea = Contact { uid: Some("1".into()), name: "Lea".into(), emails: vec!["lea@example.org".into()], phones: vec!["1".into()], ..Default::default() };
+        {
+            let mut st = contacts.lock();
+            (st.contacts, st.read_at) = (vec![lea], Some(1));
+        }
+        assert_eq!(contacts.find(&ask).unwrap(), json!({ "total": 1, "items": [{ "id": "1", "name": "Lea", "emails": ["lea@example.org"] }] }));
     }
 
     #[test]
