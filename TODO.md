@@ -1,6 +1,6 @@
 # TODO
 
-<!-- Nächste Kennungen: T187, I7. -->
+<!-- Nächste Kennungen: T189, I7. -->
 
 ## Offene Punkte
 <!-- Fragestellungen, offene Entscheidungen, notwendige Abklärungen -->
@@ -15,8 +15,6 @@
 - [ ] T86 OAuth2 für Outlook.com und Hotmail (ändert A4)?
   - Warum: Ohne OAuth2 lässt sich am Handy kein Microsoft-Konto nutzen. Vor dem Bau mit einem Testkonto prüfen, ob IMAP und SMTP gehen.
   - Siehe: docs/BEWERTUNG-2026-12-22.md#weitere-anbieter
-- [ ] T176 „Sofort“ meldete eine neue Mail zweimal nicht von selbst
-  - Warum: Auf dem Emulator gegen GreenMail blieb die Meldung aus, nachdem zuvor eine Mail von außen gelöscht wurde (einmal 9 s, einmal über 40 s); mit der nächsten Mail kam sie nach. Klären, ob das am Testserver liegt oder am `IdleWatcher` (mit T79).
 
 ### Desktop
 
@@ -44,12 +42,6 @@
   - Warum: Ohne 2-Stufen-Bestätigung gibt es kein App-Passwort, und nach einer Passwortänderung bei Google ist es ungültig.
   - Fertig, wenn: die Kontoseite beides nennt, zum App-Passwort verlinkt und eine abgelehnte Anmeldung verständlich erklärt.
   - Siehe: docs/BEWERTUNG-2026-12-22.md
-- [ ] T79 Meldungen auch im Hintergrund wieder entfernen
-  - Warum: `Notifier.sync` läuft nur, wenn die offene App alle Konten fehlerfrei liest.
-  - Fertig, wenn: eine am Desktop erledigte Mail ihre Meldung am Handy verliert, ohne dass die App geöffnet wird.
-  - [ ] „Abfragen“: `PollWorker` räumt je Konto auf.
-  - [ ] „Sofort“: `IdleWatcher` reagiert auch auf entfernte Mails und geänderte Flags.
-  - Siehe: docs/BEWERTUNG-2026-12-22.md
 - [ ] T87 Passwort-Anbieter an echten Konten prüfen
   - Warum: GMX, WEB.DE, T-Online und IONOS stehen in der Anbieterliste, keiner ist erprobt.
   - Fertig, wenn: die geprüften Einträge in der Liste `tested` tragen.
@@ -68,22 +60,12 @@
 - [ ] T42 Mehrere Absenderadressen je Konto (Aliase)
   - Warum: Fehlt. Adressen je Konto in der Kontoseite, Auswahl unter „Von“; Antworten nehmen die Adresse, an die die Mail ging; gespeichert in T37.
   - Fertig, wenn: eine Mail mit Alias als Absender beim Testserver ankommt und eine Antwort den Alias von selbst wählt.
-- [ ] T45 Als ungelesen markieren
-  - Warum: Geöffnete Mails gelten als gelesen (A40), zurück geht es nicht.
-  - Fertig, wenn: „Als ungelesen markieren“ im Menü „…“ den Leser schließt und die Mail wieder fett zeigt, auch am Desktop.
 - [ ] T46 Mehrere Mails auswählen und gemeinsam entscheiden
   - Warum: Jede Mail muss einzeln entschieden werden. Langes Drücken startet die Auswahl, „Alle“ nimmt die Gruppe; die Leiste unten wird zur Aktionsleiste (Erledigt, Merken, Ablegen, Gelesen/Ungelesen, Löschen nach A48) (A54).
   - Fertig, wenn: fünf Mails gemeinsam erledigt und mit einem „Rückgängig“ zurückgeholt werden; Wischen ist während der Auswahl aus.
 - [ ] T47 Einladungen beantworten, mit Kalender
-  - Warum: Einladungen (`text/calendar`) erscheinen nur als Anhang. Terminkarte über dem Text mit Zusagen, Vielleicht, Absagen; mit erlaubtem Kalender (Schalter wie beim Adressbuch) „Frei in deinem Kalender“ und Eintrag nach der Zusage; danach ist die Mail erledigt (A54).
+  - Warum: Der Chip „Einladung“ zeigt den Termin und gibt ihn an die Kalender-App (A71); antworten lässt sich noch nicht. Terminkarte über dem Text mit Zusagen, Vielleicht, Absagen; mit erlaubtem Kalender (Schalter wie beim Adressbuch) „Frei in deinem Kalender“ und Eintrag nach der Zusage; danach ist die Mail erledigt (A54).
   - Fertig, wenn: eine Zusage beim Einladenden als Antwort ankommt, der Termin im Kalender des Handys steht und die Mail mit Rückgängig erledigt ist.
-- [ ] T48 Einteilung erklären und korrigieren
-  - Warum: Die Einteilung stützt sich nur auf Kopfzeilen; Bankwarnungen landen nebenbei, Werbung ohne Abmeldelink im Blick, und Korrekturen liegen nur am Desktop. Im Leser leise „Nebenbei · Newsletter · Ist wichtig“, im Menü „Künftig nebenbei“; gilt für den Absender; neue Einstellungsseite „Einteilung“ zum Aufheben (A54).
-  - Fertig, wenn: eine Korrektur am Handy in T37 landet, die Liste sich sofort umordnet, sie am Desktop nach dem nächsten Abruf gilt und die bisherigen Desktop-Korrekturen beim ersten Start übernommen sind.
-- [ ] T49 Abbestellen
-  - Warum: Werbung bleibt, solange man sich nicht im Browser abmeldet. Knopf „Abbestellen“ nur bei `List-Unsubscribe`; still nach RFC 8058, sonst per Mail, nur mit Webseite im Browser; Blatt mit „Auch die N anderen Mails von X erledigen“ (vorausgewählt) (A54).
-  - Fertig, wenn: ein Newsletter des Testservers nach einem Tipp abgemeldet ist und die übrigen Mails des Absenders mit Rückgängig erledigt sind.
-  - Stand 2026-12-22: braucht T37 nicht und kann vorgezogen werden. Nicht im Spam anbieten; still nur bei gültigem DKIM.
 - [ ] T50 Spam melden und Absender sperren
   - Warum: Spam lässt sich nur per Ablegen in den Spam-Ordner schieben. „Spam melden“ verschiebt und setzt `$Junk`; „Absender sperren“ (vorausgewählt) schreibt die Sperrliste in T37, Maillet verschiebt Mails gesperrter Absender beim Abholen; ohne Spam-Ordner fehlt der Eintrag (A53, A54).
   - Fertig, wenn: die nächste Mail eines gesperrten Absenders auf beiden Geräten im Spam liegt und sich die Sperre unter Einstellungen › Einteilung aufheben lässt.
@@ -117,7 +99,7 @@
 - [ ] T14 Senden ohne Netz, mit Postausgang
   - Warum: Ohne Netz bleibt die Mail als Entwurf liegen und es erscheint ein Fehler. Kontakt-Vorschläge (A49) und Anhänge (A51) sind erledigt; Anhänge beim Weiterleiten sind erledigt (A55).
   - Fertig, wenn: ein Senden im Flugmodus nach der Rückkehr des Netzes hinausgeht und der Postausgang bis dahin sichtbar ist (T24).
-  - Stand 2026-12-19: Der Text geht nicht mehr verloren (scheitert das Senden, öffnet sich das Schreiben wieder; liegt lokal, bis der Server ihn hat). Offen: Der Versand hängt weiter an der offenen App; er soll als Hintergrundauftrag (WorkManager) laufen, mit der Wartezeit als Verzögerung und „Rückgängig“ als Abbruch.
+  - Stand 2026-12-19: Der Text geht nicht mehr verloren (scheitert das Senden, öffnet sich das Schreiben wieder; liegt lokal, bis der Server ihn hat). Seit 2026-12-25 geht eine Mail auch hinaus, wenn die App in der Wartezeit beendet wird (A66). Offen: Senden ganz ohne Netz, weil dafür der Entwurf auf dem Server fehlt, und der sichtbare Postausgang.
 - [ ] T13 Ablegen mit den Kategorien des Desktops und den zuletzt benutzten Ordnern
   - Warum: Das Ablegen-Blatt zeigt alle Ordner mit Suche; das UI-Konzept sieht dazu die Kategorien des Desktops und die zuletzt benutzten Ordner vor. „Zu Kontakten“ ist erledigt (A49), die Korrektur „Künftig nebenbei“ ist T48.
   - Fertig, wenn: das Ablegen-Blatt oben die Kategorien aus T37 als Chips und die drei zuletzt benutzten Ordner zeigt; gepflegt werden die Kategorien am Desktop (A54).
@@ -130,7 +112,7 @@
   - Warum: Die häufigen Fälle (kein Netz, Passwort falsch, Zeitüberschreitung, Zertifikat, Ordner fehlt, kein Papierkorb) sagen seit 2026-12-19 in beiden Sprachen, was los ist (`Errors.kt`). Offen: Die Fehlerkarte in „Im Blick“ führt nirgends hin; der Fehler des Dienstes (`IdleService`) und die Meldung „Gesendet, aber die Kopie scheiterte“ im Kern stehen noch im Rohtext.
   - Fertig, wenn: ein Tipp auf die Karte zur Kontoseite führt und die zwei Texte übersetzt sind.
 - [ ] T65 Meldungen und „Rückgängig“ trennen
-  - Warum: Fehler, Hinweise und Fortschritt teilen sich eine Meldung, die sechs Sekunden „Rückgängig“ verdeckt und über Leser und Schreiben unsichtbar abläuft.
+  - Warum: Fehler, Hinweise und Fortschritt teilen sich eine Meldung, die sechs Sekunden „Rückgängig“ verdeckt und über Leser und Schreiben unsichtbar abläuft (sichtbar ist sie dort nur, wenn nach „Erledigt“ die nächste Mail aufging, A72).
   - Fertig, wenn: „Rückgängig“ nie verdeckt ist und ein Fehler auch über Leser und Schreiben zu sehen ist.
 - [ ] T66 Rückfragen und Fristen angleichen
   - Warum: Konto entfernen fragt nur beim Einstellungs-Konto nach; „Speichern“ eines Kontos prüft die Verbindung nicht; „Alle erledigen“ hat sechs Sekunden Rückgängig, der Altbestand 120; „Löschen“ im Schreiben geht ohne Rückgängig; ein leerer Betreff und Empfänger ohne „@“ gehen ohne Hinweis durch.
@@ -142,8 +124,8 @@
   - Warum: „✓ IMAP · SMTP“, die Sekunden und der Plural bei „Konten nicht lesbar“ sind seit 2026-12-19 Ressourcen. Offen: `kB`/`MB` in `sizeText`, elf unbenutzte Texte (`act_archive`, `send_done`, `tag_wait`, `discard`, `folder_empty` und weitere laut Lint).
   - Fertig, wenn: kein Text mehr im Code steht und Lint keine unbenutzten Texte meldet.
 - [ ] T69 Stille Fehlschläge sichtbar machen
-  - Warum: Scheitert „Erledigt“ aus der Meldung, ist die Meldung weg und die Mail liegt noch im Eingang; Geteiltes ohne eingerichtetes Konto geht verloren; meldet der Dienst einen Kontofehler bei geschlossener App, erfährt man es erst in der App.
-  - Fertig, wenn: die Meldung nach einem Fehlschlag wiederkommt, Geteiltes die Kontoeinrichtung übersteht und ein dauerhafter Kontofehler sich meldet.
+  - Warum: Geteiltes ohne eingerichtetes Konto geht verloren; meldet der Dienst einen Kontofehler bei geschlossener App, erfährt man es erst in der App. Erledigt am 2026-12-25: Scheitert ein Knopf der Meldung, kommt sie mit dem Grund zurück (A66).
+  - Fertig, wenn: Geteiltes die Kontoeinrichtung übersteht und ein dauerhafter Kontofehler sich meldet.
 - [ ] T70 Diensttyp für „Sofort“ klären
   - Warum: Der Dienst läuft als `dataSync`; ab Android 15 dürfen solche Dienste zusammen höchstens sechs Stunden je Tag laufen, danach beendet sie das System (Wissen über die Plattform, nicht gemessen).
   - Fertig, wenn: ein passender Typ gewählt ist (`specialUse` oder `remoteMessaging`), `onTimeout` sauber auf Abfragen zurückfällt und T11 auf einem Handy mit Android 15 oder neuer über mehr als sechs Stunden läuft; Ergebnis in `android/docs/ENTSCHEIDUNGEN.md`.
@@ -181,15 +163,9 @@
   - Warum: Kategorien und Einteilungs-Korrekturen liegen nur in der Einstellungsdatei dieses Rechners; das Handy braucht sie (A53, Android-T37).
   - Fertig, wenn: der Desktop die Einstellungs-Mail im Ordner „Maillet“ liest und schreibt wie Android, die bisherigen Kategorien und Korrekturen beim ersten Start dorthin übernimmt und nie Zugangsdaten darin stehen. Bei Outlook-Konten (Graph) klären, ob der Weg gleich geht.
   - Stand 2026-12-16: gebaut wie Android-A61 (`desktop/src-tauri/src/base/shared.rs`, `desktop/src-tauri/src/app/shared_sync.rs`), Tests grün; Graph-Konten bleiben vorerst außen vor; offen ist die Probe an einem echten Konto.
-- [ ] T134 Allen antworten
-  - Warum: Antworten geht nur an den Absender. Wie Android-T38 ein Chip „+N“ hinter dem Empfänger, dazu Strg+Umschalt+R. Zielbild und Entscheidungen: `android/docs/zielbild-roadmap.html`, A53, A54.
-  - Fertig, wenn: eine Antwort an alle die eigenen Adressen auslässt und beim Testserver bei allen ankommt.
 - [ ] T135 Signatur je Konto
   - Warum: Fehlt; sichtbar im Text, über dem Zitat, gespeichert in T133.
   - Fertig, wenn: dieselbe Signatur am Desktop und am Handy steht.
-- [ ] T136 Bcc
-  - Warum: Der Mail-Kern kennt Bcc, das Schreiben zeigt kein Feld.
-  - Fertig, wenn: „Cc · Bcc“ die Felder öffnet und Bcc-Empfänger in keinem Kopf stehen.
 - [ ] T137 Mehrere Absenderadressen je Konto (Aliase)
   - Warum: Fehlt; Auswahl unter „Von“, Antworten nehmen die Adresse, an die die Mail ging; gespeichert in T133.
   - Fertig, wenn: eine Mail mit Alias als Absender ankommt und eine Antwort ihn von selbst wählt.
@@ -199,21 +175,12 @@
 - [ ] T140 Mehrere Mails auswählen und gemeinsam entscheiden
   - Warum: Jede Mail einzeln. Strg-/Umschalt-Klick und Kästchen beim Überfahren, Aktionen in der Kopfzeile der Liste, ein „Rückgängig“ für alle.
   - Fertig, wenn: fünf Mails gemeinsam erledigt und zurückgeholt werden.
-- [ ] T141 Suche auf dem Server
-  - Warum: Die Suche findet nur geladene Mails.
-  - Fertig, wenn: eine ältere Mail über IMAP-SEARCH (bei Outlook über Graph) gefunden und geöffnet wird.
 - [ ] T142 Einladungen beantworten
-  - Warum: Einladungen erscheinen nur als Anhang. Terminkarte im Lesebereich mit Zusagen, Vielleicht, Absagen; danach erledigt (A54).
+  - Warum: Der Chip „Einladung“ zeigt den Termin und gibt ihn an das Kalenderprogramm (A71); antworten lässt sich noch nicht. Terminkarte im Lesebereich mit Zusagen, Vielleicht, Absagen; danach erledigt (A54).
   - Fertig, wenn: eine Zusage beim Einladenden ankommt und die Mail mit Rückgängig erledigt ist.
 - [ ] T143 Drucken oder als PDF sichern
   - Warum: Fehlt; am Desktop gebraucht für Rechnungen und Belege.
   - Fertig, wenn: die geöffnete Mail mit Kopf und ohne Bedienelemente gedruckt oder als PDF gesichert wird.
-- [ ] T144 Einteilung erklären und korrigieren, auf dem Server
-  - Warum: Korrekturen gelten nur auf diesem Rechner. Im Lesebereich leise „Nebenbei · Newsletter · Ist wichtig“, im Menü „Künftig nebenbei“, je Absender, gespeichert in T133 (Android-T48).
-  - Fertig, wenn: eine Korrektur am Desktop am Handy gilt und umgekehrt.
-- [ ] T145 Abbestellen
-  - Warum: Wie Android-T49: still nach RFC 8058, sonst per Mail, nur mit Webseite im Browser; Frage nach den übrigen Mails des Absenders.
-  - Fertig, wenn: ein Newsletter des Testservers nach einem Klick abgemeldet ist und die übrigen Mails erledigt sind.
 - [ ] T146 Spam melden und Absender sperren
   - Warum: Wie Android-T50: verschieben und `$Junk`, Sperrliste in T133, Maillet verschiebt beim Abholen.
   - Fertig, wenn: die nächste Mail eines gesperrten Absenders auf beiden Geräten im Spam liegt.
@@ -227,7 +194,7 @@
   - Warum: Wie Android-T52: diese Woche entschieden, älteste wartende Antwort.
   - Fertig, wenn: beide Zahlen am leeren Eingang stehen.
 - [ ] T151 Regeln für Einmal-Codes in den gemeinsamen Einstellungen
-  - Warum: Die Regeln liegen nur in `rules.json` dieses Rechners; beim Wechsel des Computers gehen sie verloren. Die Einmal-Codes bleiben nur am Desktop, das Handy reicht die Einträge unverändert weiter (wie die Kategorien).
+  - Warum: Die Regeln liegen nur in `rules.json` dieses Rechners; beim Wechsel des Computers gehen sie verloren. Regeln gibt es nur am Desktop (Codes ohne Regel finden beide, Android-A67), das Handy reicht die Einträge unverändert weiter (wie die Kategorien).
   - Wie: je Regel ein Eintrag in der Globalen Einstellungsmail (T133, Android-A61), erkannt am Namen wie beim Import (umbenennen = alte entfernt, neue angelegt); Reihenfolge und „eingeschaltet“ teilen. Statt der Tags stehen dort die Kennungen der Postfächer oder „alle Konten“; jeder Rechner übersetzt sie in seine Tags, die lokal bleiben. Postfächer, die ein Rechner nicht hat, bleiben unsichtbar in der Regel erhalten; Regeln für Outlook-Konten (Graph) bleiben lokal.
   - Fertig, wenn: auf einem neuen Rechner nach dem Einrichten der Konten die Regeln da und den richtigen Konten zugeordnet sind, dieselbe Regel auf zwei Rechnern nicht doppelt entsteht und eine Änderung am einen Rechner nach dem nächsten Abgleich am anderen gilt.
 - [ ] T157 Übersicht der Tastenkürzel
@@ -239,9 +206,9 @@
 - [ ] T160 Verständliche Fehlermeldungen
   - Warum: Fehler erscheinen als roher Text aus dem Backend, teils englisch und technisch.
   - Fertig, wenn: die häufigen Fälle (kein Netz, Anmeldung falsch, Zeitüberschreitung, Ordner fehlt) in beiden Sprachen sagen, was los ist und was hilft.
-- [ ] T161 Weiter zur nächsten Mail
-  - Warum: Nach einer Entscheidung im Lesebereich schließt er; Pfeiltasten wirken dort nicht. (Die übrigen Führungslücken sind gebaut: Einstellungen öffnen am Konto, Hinweis auf ältere Mails mit Link, Rückfrage bei leerem Betreff, Hinweis bei „zu alt für Im Blick“.)
-  - Fertig, wenn: nach „Erledigt“ im Lesebereich die nächste Mail der Liste geöffnet wird (einstellbar oder mit Esc zurück) und die Pfeiltasten dort die Mail wechseln.
+- [ ] T161 Mit den Pfeiltasten zur nächsten Mail
+  - Warum: Im Lesebereich wirken die Pfeiltasten nicht. Nach „Erledigt“ kommt die nächste Mail schon von selbst (A72).
+  - Fertig, wenn: die Pfeiltasten im Lesebereich die Mail der Liste wechseln.
 - [ ] T162 Screenreader
   - Warum: Meldungen haben kein `aria-live`, viele Symbolknöpfe nur `title`, die Reiter keine zugehörige Fläche.
   - Fertig, wenn: Orca Meldungen, Knöpfe und Reiter ansagt.
@@ -254,18 +221,15 @@
 - [ ] T166 Verbindung härten
   - Warum: Eine tote Leitung fällt erst nach bis zu fünf Minuten auf (Aufwachen, Netzwechsel), einige Befehle haben kein Zeitlimit, eine große Mail kann den Abgleich eines Kontos immer wieder abbrechen.
   - Fertig, wenn: nach dem Aufwachen sofort geprüft wird, jeder Befehl ein Zeitlimit hat und eine nicht ladbare Mail den Abgleich nicht aufhält.
-- [ ] T167 Keine falsche Mail, keine doppelte Kopie
-  - Warum: Nach einer Neunummerierung des Postfachs (UIDVALIDITY) könnte eine Aktion die falsche Mail treffen; ein wiederholtes APPEND kann Entwurf oder Kopie doppeln.
-  - Fertig, wenn: ein Wechsel der Gültigkeit den Bestand des Kontos neu lädt und Ablegen auf dem Server nicht blind wiederholt wird.
+- [~] T167 Keine falsche Mail, keine doppelte Kopie
+  - Warum: Ein wiederholtes APPEND kann Entwurf oder Kopie doppeln. Erledigt am 2026-12-25: Jede Aktion prüft die Nummerierung des Postfachs (UIDVALIDITY); passt sie nicht, geschieht nichts und die Liste wird neu gelesen.
+  - Fertig, wenn: Ablegen auf dem Server nicht blind wiederholt wird.
 - [ ] T168 Logdatei und Diagnose
   - Warum: Das Protokoll liegt nur im Speicher; nach einem Problem ist nichts mehr da.
   - Fertig, wenn: eine rotierende Logdatei ohne Zugangsdaten und Mailinhalt entsteht und die Einstellungen „Diagnose kopieren“ bieten; `desktop/docs/configuration.md` nennt den Ort.
 - [ ] T169 Updates öfter und von Hand prüfen
   - Warum: Geprüft wird nur beim Start; ein Tray-Programm läuft wochenlang.
   - Fertig, wenn: täglich geprüft wird und „Info“ einen Knopf „Nach Updates suchen“ hat.
-- [ ] T170 Wartende Sendung beim Beenden
-  - Warum: Wer in der Wartezeit beendet, findet die Mail später stumm unter den Entwürfen.
-  - Fertig, wenn: Beenden die Sendung abwartet oder beim nächsten Start darauf hinweist.
 - [ ] T171 Oberfläche in Module teilen
   - Warum: `app.html` und `index.html` tragen zusammen rund 5300 Zeilen Skript ohne Module, Typprüfung und Tests; Helfer stehen doppelt.
   - Fertig, wenn: das Skript in Modulen unter `desktop/dist/` liegt (weiter ohne Build-Schritt), gemeinsame Helfer einmal vorhanden sind, `// @ts-check` läuft und ein Rauchtest die Hauptwege mit den Demodaten prüft.

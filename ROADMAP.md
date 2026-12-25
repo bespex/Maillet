@@ -47,7 +47,7 @@ Ziel: Gmail läuft im Alltag sauber, und eine Meldung öffnet die richtige Mail 
 - [ ] T84 Gmail: durch die Einrichtung führen
 - [x] T78 Antippen der Meldung zeigt immer die Mail
 - [x] T80 Abruf beschleunigen (Kaltstart Pixel 6, ein Konto: Lesen im Mittel 2,8 s → 0,9 s)
-- [ ] T79 Meldungen auch im Hintergrund wieder entfernen
+- [x] T79 Meldungen auch im Hintergrund wieder entfernen
 - [ ] T81 Gmail: Alltag mit einem echten Konto
 
 Prüfung: Ein Tag mit einem echten Gmail-Konto auf Handy und Desktop ohne doppelte, liegengebliebene oder falsch einsortierte Mails; Antippen zeigt die Mail, und eine am Desktop erledigte verliert ihre Meldung am Handy.
@@ -74,7 +74,7 @@ Ziel: Mehrere Mails auf einmal entscheiden, schneller ablegen und Einladungen di
 
 Voraussetzung: E9 (T37, für die Kategorien)
 
-- [ ] T45 Als ungelesen markieren
+- [x] T45 Als ungelesen markieren
 - [ ] T46 Mehrere Mails auswählen und gemeinsam entscheiden
 - [ ] T13 Ablegen mit den Kategorien des Desktops und den zuletzt benutzten Ordnern
 - [ ] T47 Einladungen beantworten, mit Kalender
@@ -89,8 +89,8 @@ Ziel: Die Einteilung erklärt sich, lässt sich korrigieren und gilt auf beiden 
 
 Voraussetzung: E9 (T37)
 
-- [ ] T48 Einteilung erklären und korrigieren
-- [ ] T49 Abbestellen
+- [x] T48 Einteilung erklären und korrigieren
+- [x] T49 Abbestellen
 - [ ] T50 Spam melden und Absender sperren
 
 Prüfung: Eine Korrektur am Handy gilt nach dem nächsten Abruf am Desktop; ein Newsletter ist nach „Abbestellen“ abgemeldet und erledigt; die nächste Mail eines gesperrten Absenders liegt im Spam.
@@ -230,9 +230,9 @@ Voraussetzung: keine
 
 - [ ] T133 Gemeinsame Einstellungen im Ordner „Maillet“ auf dem Server
 - [ ] T151 Regeln für Einmal-Codes in den gemeinsamen Einstellungen
-- [ ] T134 Allen antworten
+- [x] T134 Allen antworten
 - [ ] T135 Signatur je Konto
-- [ ] T136 Bcc
+- [x] T136 Bcc
 - [ ] T137 Mehrere Absenderadressen je Konto (Aliase)
 - [ ] T138 Maillet als Mail-Programm für `mailto:`-Links
 
@@ -247,7 +247,7 @@ Ziel: Mehrere Mails auf einmal entscheiden, auf dem Server suchen, Einladungen b
 Voraussetzung: keine
 
 - [ ] T140 Mehrere Mails auswählen und gemeinsam entscheiden
-- [ ] T141 Suche auf dem Server
+- [x] T141 Suche auf dem Server
 - [ ] T142 Einladungen beantworten
 - [ ] T143 Drucken oder als PDF sichern
 
@@ -261,8 +261,8 @@ Ziel: Die Einteilung erklärt sich, lässt sich korrigieren und gilt auf beiden 
 
 Voraussetzung: P13 (T133)
 
-- [ ] T144 Einteilung erklären und korrigieren, auf dem Server
-- [ ] T145 Abbestellen
+- [x] T144 Einteilung erklären und korrigieren, auf dem Server
+- [x] T145 Abbestellen
 - [ ] T146 Spam melden und Absender sperren
 
 Prüfung: Eine Korrektur am Handy gilt nach dem nächsten Abruf am Desktop und umgekehrt; ein Newsletter ist nach „Abbestellen“ abgemeldet und erledigt.
@@ -303,7 +303,7 @@ Voraussetzung: keine
 - [~] T157 Übersicht der Tastenkürzel (Menüs mit der Tastatur und sichtbarer Fokus gebaut)
 - [~] T159 Sprachreste und Wörter, Rest
 - [ ] T160 Verständliche Fehlermeldungen
-- [~] T161 Weiter zur nächsten Mail (übrige Führungslücken gebaut)
+- [~] T161 Weiter zur nächsten Mail (nach „Erledigt“ gebaut, offen: Pfeiltasten)
 - [ ] T162 Screenreader
 - [ ] T174 Signatur und frühere Nachrichten zuklappen
 
@@ -320,10 +320,11 @@ Voraussetzung: keine
 - [ ] T163 Content-Security-Policy für die App-Fenster
 - [ ] T165 Gemeinsame Testfälle für die Einteilung
 - [ ] T166 Verbindung härten
-- [ ] T167 Keine falsche Mail, keine doppelte Kopie
+- [~] T167 Keine falsche Mail, keine doppelte Kopie
 - [ ] T168 Logdatei und Diagnose
 - [ ] T169 Updates öfter und von Hand prüfen
-- [ ] T170 Wartende Sendung beim Beenden
+- [x] T170 Wartende Sendung beim Beenden
+- [x] T187 Einmal-Codes ohne Einrichtung, Desktop und Handy
 
 Prüfung: Die Tests laufen bei jedem Push samt Mail-Server; nach dem Aufwachen des Rechners erscheint eine neue Mail binnen Sekunden; die Logdatei zeigt den Verlauf eines Verbindungsfehlers.
 

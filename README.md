@@ -61,7 +61,8 @@ Requirements: Ubuntu 24.04+, Linux Mint 22+ or Debian 13+ (x86_64).
 - **One click away** – Maillet sits in the tray and opens as a compact window: all your mailboxes, the new
   mails first.
 - **People before noise** – newsletters and automatic mails are set apart, so the mails written to you stand
-  out.
+  out. A small label says what a mail was taken for; click it to see why, to unsubscribe, or to clear all mails
+  of that sender.
 - **Keep what matters** – star a mail to keep it under *Kept*, and mark a sent mail "waiting for answer": it
   shows its age and a nudge, and *Answer is here* when the reply arrives. The state lives on your mail server
   (stars and folders), so nothing is locked in.
@@ -73,16 +74,21 @@ Requirements: Ubuntu 24.04+, Linux Mint 22+ or Debian 13+ (x86_64).
 - **Decide, file, archive** – every mail gets its place with one click or one key, and one step back if you
   change your mind. Mails you moved to the archive, spam or the trash come back from there. The aim is an empty
   inbox, not a full one.
-- **Write** – new mail, reply and forward with attachments, Cc, a sender account and address suggestions from
-  your sent mail. A mail waits a few seconds before it leaves, so you can take it back.
+- **Write** – new mail, reply to one or all and forward with attachments, Cc and Bcc, a sender account and address
+  suggestions from your sent mail. A mail waits a few seconds before it leaves, so you can take it back.
+- **Find** – search what is on screen, or every folder on your mail servers, by sender, recipient, subject or text.
 - **One-time passwords** – login codes and magic links are recognised as they arrive and offered for copying
-  or opening, without opening the mail. Rules for common services come from a built-in catalog; you can
-  write and test your own.
+  or opening, without opening the mail. Codes in German and English mail are found without any setup, on the
+  desktop and on the phone; for the rest, and for links, the desktop has a catalog of rules and you can write
+  your own.
 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="desktop/docs/images/popup-code-dark.png">
     <img src="desktop/docs/images/popup-code-light.png" width="400" alt="Popup showing the code 482913 from a GitHub mail, with the buttons Copy and Copy and destroy">
   </picture>
+- **Labels that help** – a code, an invitation or an answer you began is named by a small label with an arrow on the mail.
+  Click it to copy the code, to see the appointment and hand it to your calendar, or to write on.
+- **One after the other** – *Done* in an open mail brings up the next one in *In view*; *Undo* stays at hand.
 - **All your mailboxes** – Gmail, iCloud, GMX, your company account, Proton Mail via the Bridge. New mail
   arrives at once (IMAP IDLE), without polling.
 - **Private by default** – Maillet talks to your mail servers and nobody else. Passwords are kept in the
@@ -96,12 +102,12 @@ Requirements: Ubuntu 24.04+, Linux Mint 22+ or Debian 13+ (x86_64).
    Mail and others, see [Setting up accounts](desktop/docs/accounts.md).
 3. Click the tray icon to open Maillet: new mails come first. Read a mail, then decide: keep it, file it or
    archive it, or write an answer.
-4. For one-time passwords, open **Catalog** in the settings and click **+** next to the services you use, or
-   create your own rule under **Rules**, see [Rules](desktop/docs/rules.md).
+4. One-time passwords need no setup. If a service's codes are not found, open **One-Time Passwords** in the
+   settings and click **+** next to the service under **Catalog**, or create your own rule under **Rules**, see [Rules](desktop/docs/rules.md).
 
 Day to day:
 
-- **Code popup:** Enter or a click copies the code, Esc dismisses it. *Copy and destroy* also deletes the
+- **Code popup:** Enter or a click copies the code and marks the mail as read, Esc dismisses it. *Copy and destroy* also deletes the
   mail. Several codes at once are stacked, and each disappears after two minutes.
 - **Attachments:** *View* opens an attachment with the program registered for its type, on a temporary copy
   that never lands in your Downloads folder. *Save* asks where to store it.
