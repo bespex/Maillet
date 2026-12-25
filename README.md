@@ -18,43 +18,48 @@ with the same way of working is in [`android/`](android/README.md).
 
 ## Install
 
-### With APT (Debian, Ubuntu, Linux Mint)
+### Desktop (Linux)
 
-Once, add the be spex repository:
+Ubuntu 24.04+, Linux Mint 22+, Debian 13+ (`x86_64`).
 
-```sh
-curl -fsSLO https://bespex.github.io/packages/be-spex-archive-keyring.deb
-sudo apt install ./be-spex-archive-keyring.deb && sudo apt update
-```
-
-Then:
-
-```sh
-sudo apt install maillet
-```
-
-Updates arrive with `sudo apt upgrade`.
-
-### AppImage
-
-Download `Maillet_*_amd64.AppImage` from the [latest release](https://github.com/bespex/Maillet/releases/latest),
-make it executable (`chmod +x Maillet_*_amd64.AppImage`) and start it.
-
-Maillet updates itself: it checks for a newer version and offers to replace the AppImage in place. That
-update is built into Maillet and does not use zsync, so tools that rely on AppImageUpdate cannot update it.
-
-An AppImage has no menu entry of its own. To get one, use an AppImage manager such as
-[Gear Lever](https://flathub.org/apps/it.mijorus.gearlever),
-[AppImageLauncher](https://github.com/TheAssassin/AppImageLauncher) or
-[appimaged](https://github.com/probonopd/go-appimage). With APT you get it without extra tools.
-
-### Other ways
-
-Take the `.deb` from the same release and run `sudo apt install ./maillet_*_amd64.deb`.
+- **APT repository (recommended):** set up the [be spex APT repository](https://bespex.run/apt/)
+  once so updates arrive with `sudo apt upgrade`:
+  ```sh
+  sudo apt install maillet
+  ```
+- **`.deb` package:** download `maillet_*_amd64.deb` from the
+  [latest release](https://github.com/bespex/Maillet/releases/latest) and run
+  `sudo apt install ./maillet_*_amd64.deb`.
+- **AppImage:** download `Maillet_*_amd64.AppImage` from the same release, make it executable
+  (`chmod +x Maillet_*_amd64.AppImage`) and run it. Maillet checks for newer versions and offers to
+  replace the AppImage in place (does not use zsync; for a menu entry use an AppImage manager such
+  as [Gear Lever](https://flathub.org/apps/it.mijorus.gearlever)).
 
 To uninstall: `sudo apt remove maillet`. Your settings in `~/.config/maillet/` are kept.
 
-Requirements: Ubuntu 24.04+, Linux Mint 22+ or Debian 13+ (x86_64).
+### Android
+
+Requires **Android 13 or newer** (see [`android/README.md`](android/README.md)).
+
+- **Obtainium (automatic updates):** import
+  [`obtainium-spexlets.json`](https://bespex.github.io/obtainium-spexlets.json) in
+  [Obtainium](https://obtainium.imranr.dev/) (tracks the `android-v*` releases).
+- **Direct APK:** download `maillet-<version>.apk` from the
+  [releases](https://github.com/bespex/Maillet/releases) named *Maillet Android*, open it on your
+  phone and allow installation from your browser.
+- **F-Droid / IzzyOnDroid:** planned.
+
+> **Google Play Protect:** On first install outside the Play Store, Play Protect may ask for
+> confirmation. You can verify the APK against its `.sha256` file or with
+> `gh attestation verify <file> --owner bespex`.
+
+### First-time setup & sync Desktop ↔ Phone
+
+1. Start **Maillet** from your application menu and add your IMAP/SMTP account under
+   *Settings → Accounts* (see [Setting up accounts](desktop/docs/accounts.md)).
+2. On Android, add the same IMAP/SMTP account. Mailbox state (read, starred, filed) lives on your
+   mail server, and shared Maillet settings and rules sync automatically via IMAP between Maillet
+   Desktop (`0.9.0+`) and Maillet Android (`0.4.0+`).
 
 ## Features
 

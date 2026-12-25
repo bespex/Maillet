@@ -1,0 +1,11 @@
+Maillet ist eine IMAP/SMTP-Mail-App rund um klare Entscheidungen statt eines wachsenden Posteingangs. Sieh Neues auf einen Blick, entscheide jede Mail mit einem Tipp, behalte Wichtiges im Blick und kopiere Einmal-Login-Codes direkt aus dem Eingang.
+
+Funktionen:
+- Schnell entscheiden: erledigen, behalten, ablegen oder Newsletter gebündelt wegräumen.
+- Menschen vor Rauschen: Newsletter und automatische Mails bleiben sauber getrennt.
+- Eingebaute Erkennung für Einmal-Login-Codes (OTP) in deutschen und englischen Mails.
+- Neue Mails schreiben, antworten, allen antworten und weiterleiten – inklusive Anhängen.
+- Gemeinsame Einstellungen synchronisieren sich über deinen IMAP-Server mit Maillet Desktop.
+- Direktes IMAP/SMTP ohne Zwischenserver (mailbox.org, Posteo, Fastmail, Gmail mit App-Passwort, GMX u. a.) – Open Source, kein Tracking, keine Werbung.
+
+Teil von be spex – kleine, fokussierte Apps für deine Arbeitsweise.

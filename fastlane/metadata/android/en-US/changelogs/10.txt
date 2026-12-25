@@ -1,0 +1,3 @@
+- Shared settings and rules sync via your IMAP server with Maillet Desktop 0.9.0+
+- Write new mails, reply, reply all and forward with attachments
+- Quick decisions and one-time login codes right in the inbox

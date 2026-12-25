@@ -1,0 +1,11 @@
+Maillet is an IMAP/SMTP mail app built around clear decisions instead of a piling inbox. See what is new at a glance, decide each mail with one tap, keep what matters and spot one-time login codes right away.
+
+Features:
+- Quick decisions: mark done, keep, file, snooze/pin or clear newsletters in seconds.
+- People before noise: newsletters and automated messages stay cleanly separated.
+- Built-in detection for one-time login codes (OTP) in English and German mail.
+- Write new mails, reply, reply all and forward with attachments.
+- Shared settings and rules sync via your own IMAP server with Maillet Desktop.
+- Direct IMAP/SMTP to your mail providers (mailbox.org, Posteo, Fastmail, Gmail with app password, GMX and others) – no server of ours in between, no tracking, no ads.
+
+Part of be spex – small, focused apps for the way you work.
