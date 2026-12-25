@@ -5,7 +5,6 @@
 //! One request, one text back. Nothing here can send, move or delete a mail.
 
 use std::io;
-use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -36,32 +35,14 @@ impl Running {
     }
 }
 
-fn test_dir() -> Option<PathBuf> {
-    std::env::var_os("SPEX_CONFIG_DIR").filter(|d| !d.is_empty()).map(PathBuf::from)
-}
-
-fn ready_file() -> Option<PathBuf> {
-    Some(test_dir().or_else(|| Some(dirs::config_dir()?.join("bespex")))?.join("ai.json"))
-}
-
-fn socket() -> Option<PathBuf> {
-    match test_dir() {
-        Some(dir) => Some(dir.join("spex.sock")),
-        None => Some(dirs::runtime_dir()?.join("bespex/spex.sock")),
-    }
-}
-
-/// Where a request would go, if an AI is set up in Spex.
-fn read_ready(text: &str) -> Option<Value> {
-    let v: Value = serde_json::from_str(text).ok()?;
-    (v["schema"] == 1 && v["ready"] == true).then(|| json!({ "to": v["name"], "device": v["place"] == "device" }))
-}
-
 #[tauri::command]
 pub fn spex_status() -> Option<Value> {
-    let mut ready = read_ready(&std::fs::read_to_string(ready_file()?).ok()?)?;
-    ready["tasqlet"] = super::links::has_tasqlet().into();
-    Some(ready)
+    let info = bespex_desktop::spex_client::info()?;
+    Some(json!({
+        "to": info.name,
+        "device": info.on_device,
+        "tasqlet": super::links::has_tasqlet(),
+    }))
 }
 
 /// The mail a request is about.
@@ -194,7 +175,7 @@ fn check_quotes(task: &Task, answer: &mut Value) {
 
 /// Connect to Spex; if it does not run, start it and give it a moment.
 async fn connect() -> io::Result<UnixStream> {
-    let path = socket().ok_or(io::ErrorKind::NotFound)?;
+    let path = bespex_desktop::spex_client::socket_path().ok_or(io::ErrorKind::NotFound)?;
     if let Ok(stream) = UnixStream::connect(&path).await {
         return Ok(stream);
     }
@@ -265,7 +246,10 @@ pub async fn spex_cards(cards: Vec<Card>) -> Result<(), String> {
 /// Open the window of Spex with the inbox as what the next request is about. Nothing goes to the AI yet.
 #[tauri::command]
 pub async fn spex_inbox() -> Result<(), String> {
-    hand_over(json!({ "cmd": "about", "app": "maillet", "kind": "inbox" })).await
+    tauri::async_runtime::spawn_blocking(|| bespex_desktop::spex_client::about("maillet", "inbox", None, None))
+        .await
+        .map_err(|_| "not_running".to_string())?
+        .map_err(|e| e.code.unwrap_or_else(|| "not_running".to_string()))
 }
 
 /// Something for the window of Spex; it only shows it, so the answer comes at once.
@@ -289,14 +273,6 @@ mod tests {
 
     fn mail() -> About {
         About { from: "Mira".into(), subject: "Offer".into(), date: "today".into(), text: "Could you look at it\nbefore Friday?".into() }
-    }
-
-    #[test]
-    fn only_a_working_access_counts() {
-        assert_eq!(read_ready(r#"{"schema":1,"ready":true,"place":"cloud","name":"api.example.com"}"#), Some(json!({ "to": "api.example.com", "device": false })));
-        assert_eq!(read_ready(r#"{"schema":1,"ready":false,"place":"cloud","name":"x"}"#), None);
-        assert_eq!(read_ready(r#"{"schema":2,"ready":true}"#), None);
-        assert_eq!(read_ready("nonsense"), None);
     }
 
     #[test]

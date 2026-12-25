@@ -1,10 +1,9 @@
-//! Global shortcut that opens and closes the window as a sidebar (X11; Wayland compositors
-//! do not allow global key grabs – there a desktop shortcut can start Maillet).
+//! Global shortcut that opens and closes the window as a sidebar, using [`bespex_desktop::hotkey`].
 
 use serde::Serialize;
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
 use super::windows;
 
@@ -28,21 +27,13 @@ impl ShortcutStatus {
 }
 
 pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
-    tauri_plugin_global_shortcut::Builder::new()
-        .with_handler(|app, _shortcut, event| {
-            if event.state() == ShortcutState::Pressed {
-                windows::toggle_main_by_key(app.app_handle());
-            }
-        })
-        .build()
+    bespex_desktop::hotkey::plugin(windows::toggle_main_by_key)
 }
 
 /// Replaces the current shortcut (settings: "General"). Empty switches it off.
 pub fn change(app: &AppHandle, keys: &str) -> Result<Status, String> {
     let keys = keys.trim();
-    if !keys.is_empty() {
-        keys.parse::<Shortcut>().map_err(|e| format!("Invalid shortcut: {e}"))?;
-    }
+    bespex_desktop::hotkey::parse(keys).map_err(|_| format!("Invalid shortcut: {keys}"))?;
     let _ = app.global_shortcut().unregister_all();
     register(app, Some(keys.to_string()));
     Ok(app.state::<ShortcutStatus>().get())
@@ -51,13 +42,10 @@ pub fn change(app: &AppHandle, keys: &str) -> Result<Status, String> {
 /// Registers the configured shortcut (or the default) and records the outcome.
 pub fn register(app: &AppHandle, configured: Option<String>) {
     let keys = configured.unwrap_or_else(|| DEFAULT.to_string()).trim().to_string();
-    let error = if keys.is_empty() {
-        None
-    } else {
-        match keys.parse::<Shortcut>() {
-            Err(e) => Some(format!("Invalid shortcut: {e}")),
-            Ok(shortcut) => app.global_shortcut().register(shortcut).err().map(|e| e.to_string()),
-        }
+    let error = match bespex_desktop::hotkey::parse(&keys) {
+        Err(_) => Some(format!("Invalid shortcut: {keys}")),
+        Ok(None) => None,
+        Ok(Some(shortcut)) => app.global_shortcut().register(shortcut).err().map(|e| e.to_string()),
     };
     match &error {
         None if !keys.is_empty() => tracing::info!("Global shortcut {keys} registered"),
@@ -73,8 +61,8 @@ mod tests {
 
     #[test]
     fn test_default_shortcut_parses() {
-        assert!(DEFAULT.parse::<Shortcut>().is_ok());
-        assert!("Super+Shift+F12".parse::<Shortcut>().is_ok());
-        assert!("Ctrl+Alt+".parse::<Shortcut>().is_err());
+        assert!(bespex_desktop::hotkey::parse(DEFAULT).unwrap().is_some());
+        assert!(bespex_desktop::hotkey::parse("Super+Shift+F12").unwrap().is_some());
+        assert!(bespex_desktop::hotkey::parse("Ctrl+Alt+").is_err());
     }
 }
