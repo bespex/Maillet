@@ -1,4 +1,4 @@
-//! Searching on the server: what was typed becomes an IMAP SEARCH or a Graph search (KQL).
+//! Searching on the server: what was typed becomes an IMAP SEARCH.
 
 use serde::Deserialize;
 
@@ -60,20 +60,6 @@ impl Query {
         }
         out
     }
-
-    /// The value of Graph's `$search`, not yet encoded for the address.
-    pub fn kql(&self) -> String {
-        let plain = |w: &String| w.chars().map(|c| if "\"\\():*<>=".contains(c) { ' ' } else { c }).collect::<String>().split_whitespace().map(str::to_string).collect::<Vec<_>>();
-        let mut parts: Vec<String> = vec![];
-        for w in Self::clean(&self.words).iter().flat_map(plain) {
-            parts.push(if self.in_text { w } else { format!("(subject:{w} OR from:{w} OR to:{w} OR cc:{w})") });
-        }
-        parts.extend(Self::clean(&self.from).iter().flat_map(plain).map(|w| format!("from:{w}")));
-        if let Some(day) = self.before.and_then(|d| chrono::DateTime::from_timestamp(d * 86_400, 0)) {
-            parts.push(format!("received<{}", day.format("%Y-%m-%d")));
-        }
-        format!("\"{}\"", parts.join(" AND "))
-    }
 }
 
 #[cfg(test)]
@@ -93,11 +79,5 @@ mod tests {
         assert_eq!(q.imap(Text::Quoted), "CHARSET UTF-8 NOT DELETED TEXT \"Grüße\" TEXT \"x\"");
         assert_eq!(Query { in_text: true, ..words(&["a\r\nA1 LOGOUT"]) }.imap(Text::Quoted), "NOT DELETED TEXT \"aA1 LOGOUT\"");
         assert!(words(&[" ", "\n"]).is_empty() && !words(&["a"]).is_empty());
-    }
-
-    #[test]
-    fn test_kql() {
-        let q = Query { from: vec!["anna".into()], before: Some(20_000), ..words(&["a\"b"]) };
-        assert_eq!(q.kql(), r#""(subject:a OR from:a OR to:a OR cc:a) AND (subject:b OR from:b OR to:b OR cc:b) AND from:anna AND received<2024-10-04""#);
     }
 }

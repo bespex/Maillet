@@ -160,11 +160,19 @@ pub async fn refresh() {
     *CURRENT.write().unwrap() = Arc::new(fresh);
 }
 
+/// Services of the shared list that are no goal of Maillet: neither offered nor filled in. Accounts set up by hand work.
+const LEFT_OUT: [&str; 1] = ["icloud"];
+
 impl ProviderList {
-    /// The provider whose domains contain the part after `@` of `address`.
+    /// What "Add account" offers: every service Maillet can sign in to with a password.
+    pub fn offered(&self) -> impl Iterator<Item = &Provider> {
+        self.providers.iter().filter(|p| p.auth.method != Method::Oauth2 && !LEFT_OUT.contains(&p.id.as_str()))
+    }
+
+    /// The provider whose domains contain the part after `@` of `address`; also one Maillet cannot sign in to, to say so.
     pub fn find(&self, address: &str) -> Option<&Provider> {
         let domain = address.trim().rsplit_once('@')?.1.trim().to_lowercase();
-        self.providers.iter().find(|p| p.domains.contains(&domain))
+        self.providers.iter().find(|p| p.domains.contains(&domain) && !LEFT_OUT.contains(&p.id.as_str()))
     }
 }
 
@@ -184,6 +192,10 @@ mod tests {
         assert!(l.find("x@example.org").is_none());
         assert!(l.find("no-at-sign").is_none());
         assert_eq!(l.find("a@outlook.de").unwrap().auth.method, Method::Oauth2);
+        assert!(l.find("a@icloud.com").is_none());
+        let offered: Vec<&str> = l.offered().map(|p| p.id.as_str()).collect();
+        assert!(offered.contains(&"mailbox-org") && offered.contains(&"gmail"));
+        assert!(!offered.contains(&"outlook") && !offered.contains(&"icloud"));
     }
 
     #[test]

@@ -20,7 +20,7 @@ const LIMIT: usize = 100;
 
 async fn sending_account(state: &AppState, id: &str) -> Result<AccountConfig, String> {
     let account = account_by_id(state, id).await?;
-    if account.is_graph() || !account.smtp.is_set() {
+    if account.is_retired() || !account.smtp.is_set() {
         return Err(t("send.no_smtp", &[]));
     }
     Ok(account)
@@ -332,7 +332,7 @@ pub struct Outgoings {
 pub async fn list_outgoing(state: State<'_, AppState>) -> Result<Vec<Outgoings>, String> {
     let accounts = config::accounts_with_passwords_in(&state.config).await.map_err(err)?;
     let commands = &state.commands;
-    let all = accounts.iter().filter(|a| !a.is_graph() && !a.server.is_empty() && !a.pass.is_empty()).map(|a| async move {
+    let all = accounts.iter().filter(|a| !a.is_retired() && !a.server.is_empty() && !a.pass.is_empty()).map(|a| async move {
         let read = async {
             let [sent, drafts_folder] = commands.find_roles(a, ["sent", "drafts"]).await?;
             let waiting = match &sent {
@@ -373,7 +373,7 @@ pub async fn known_addresses(state: State<'_, AppState>) -> Result<Vec<Known>, S
     let accounts = config::accounts_with_passwords_in(&state.config).await.map_err(err)?;
     let commands = &state.commands;
     let own: Vec<String> = accounts.iter().filter_map(|a| a.sender_address().ok()).map(|a| a.to_lowercase()).collect();
-    let all = accounts.iter().filter(|a| !a.is_graph() && !a.server.is_empty() && !a.pass.is_empty()).map(|a| async move {
+    let all = accounts.iter().filter(|a| !a.is_retired() && !a.server.is_empty() && !a.pass.is_empty()).map(|a| async move {
         let read = async {
             let [sent] = commands.find_roles(a, ["sent"]).await?;
             match sent {

@@ -105,7 +105,8 @@
     <string name="check_now">Check now</string>
     <string name="check_ok">Checked</string>
     <string name="provider_known">%1$s is known: server and ports are filled in.</string>
-    <string name="provider_oauth">This service accepts no password for apps like this, only its own web sign-in (OAuth2), which Maillet cannot do yet.</string>
+    <string name="provider_unsupported">%1$s does not work with Maillet</string>
+    <string name="provider_oauth">This service accepts no password for apps like this, only its own web sign-in (OAuth2), which Maillet does not support.</string>
     <string name="provider_app_password">Use an app password, not your normal password.</string>
     <string name="provider_open_app_password">Create an app password →</string>
     <string name="provider_open_docs">Open the provider\'s help →</string>
@@ -113,7 +114,6 @@
     <string name="notice_account_failed">An account cannot be read</string>
     <string name="pick_hint">Choose your mail service; the servers are filled in for you.</string>
     <string name="pick_other">Other (enter servers myself)</string>
-    <string name="pick_unsupported">needs OAuth2</string>
     <string name="nav_kept">Kept</string>
     <string name="in_focus">In focus</string>
     <string name="act_focus">Take into focus</string>

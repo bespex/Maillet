@@ -28,10 +28,18 @@ data class MailProvider(
 }
 
 data class ProviderList(val updated: String, val providers: List<MailProvider>) {
-    /** The entry for the domain of an address, if the list knows it. */
+    /** What "Add account" offers: services that take a password and are a goal of Maillet (A73). */
+    val offered: List<MailProvider> get() = providers.filter { it.signInSupported && it.id !in LEFT_OUT }
+
+    /** The entry for the domain of an address, if the list knows it; also one Maillet cannot sign in to, to say so. */
     fun find(address: String): MailProvider? {
         val domain = address.substringAfter('@', "").trim().lowercase()
-        return providers.firstOrNull { domain in it.domains }
+        return providers.firstOrNull { domain in it.domains && it.id !in LEFT_OUT }
+    }
+
+    private companion object {
+        /** In the shared list, but neither offered nor filled in; set up by hand such an account works. */
+        val LEFT_OUT = setOf("icloud")
     }
 }
 

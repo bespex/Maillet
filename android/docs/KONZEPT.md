@@ -33,7 +33,7 @@ Nicht vorgesehen, auch nicht später ohne neue Entscheidung: Regelkatalog und lo
 | Senden | SMTP (Port 587 mit STARTTLS oder 465 mit TLS); IMAP selbst kann nicht senden. Nach dem Senden legt die App die Mail per IMAP `APPEND` in „Gesendet“, wo der Dienst das nicht selbst tut (je Dienst zu prüfen) |
 | Sofortige Meldung neuer Mails | IMAP IDLE hält eine offene Verbindung; auf Android lebt sie nur in einem Vordergrunddienst mit dauerhafter Benachrichtigung. Der Dienst ist die bevorzugte Lösung, der Benutzer wählt (A3): „Sofort“ (Dienst mit IDLE) oder Abfragen im Takt (WorkManager, ab 15 Minuten). Push über FCM bräuchte einen eigenen Server und ist ausgeschlossen (A2) |
 | Akku | Eine Verbindung je Konto, nur bei Netz, IDLE-Zeitablauf knapp unter dem Limit des Servers, kein Dauerabfragen; Wiederaufbau über den Netzwechsel statt in kurzem Takt. Wie viel das kostet, zeigt der Machbarkeitstest über einen Tag |
-| Anmeldung | Nur Passwort oder App-Passwort, kein OAuth2 (A4): mailbox.org, Posteo, GMX, Web.de, Fastmail, eigene Server, auch Gmail mit App-Passwort. Microsoft 365 und Outlook.com gehen so nicht |
+| Anmeldung | Nur Passwort oder App-Passwort, kein OAuth2 (A4): mailbox.org, Posteo, GMX, Web.de, Fastmail, eigene Server, auch Gmail mit App-Passwort. Microsoft 365, Outlook.com, iCloud und Proton sind kein Ziel (A73) |
 | Werkzeugkette | vorhanden: Android SDK mit NDK, Java 21, `cargo-ndk`, Rust-Ziele (geprüft für `Tasqlet-Android`); für den Weg aus 3 genügt Gradle |
 
 Ergebnis: machbar. Die Sofort-Meldung ist der teuerste Teil (Akku, Dauerbenachrichtigung).

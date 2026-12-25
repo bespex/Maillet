@@ -76,7 +76,7 @@ function otpScout(kind, value, ruleName) {
 
 ## Example: Outlook on the Web
 
-Microsoft accounts (Outlook.com, Microsoft 365) [can't be added over IMAP](accounts.md#microsoft-outlookcom-microsoft-365). If you read that mail in the browser anyway, a Tampermonkey script can watch the open Outlook tab instead. Outlook adds a new mail to the message list as soon as it arrives, with sender, subject and the start of the text. The script searches the visible text of the page for the mails described in its rules. When it finds one, it sends the code to Maillet and marks the entry in Outlook.
+Microsoft accounts (Outlook.com, Microsoft 365) [can't be added to Maillet](accounts.md#common-providers). If you read that mail in the browser anyway, a Tampermonkey script can watch the open Outlook tab instead. Outlook adds a new mail to the message list as soon as it arrives, with sender, subject and the start of the text. The script searches the visible text of the page for the mails described in its rules. When it finds one, it sends the code to Maillet and marks the entry in Outlook.
 
 This script is in daily use with Atlassian verification mails in Microsoft 365.
 

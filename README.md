@@ -89,7 +89,7 @@ Requirements: Ubuntu 24.04+, Linux Mint 22+ or Debian 13+ (x86_64).
 - **Labels that help** – a code, an invitation or an answer you began is named by a small label with an arrow on the mail.
   Click it to copy the code, to see the appointment and hand it to your calendar, or to write on.
 - **One after the other** – *Done* in an open mail brings up the next one in *In view*; *Undo* stays at hand.
-- **All your mailboxes** – Gmail, iCloud, GMX, your company account, Proton Mail via the Bridge. New mail
+- **All your mailboxes** – mailbox.org, Posteo, Fastmail, Gmail, GMX, your company account and most others with IMAP. New mail
   arrives at once (IMAP IDLE), without polling.
 - **Private by default** – Maillet talks to your mail servers and nobody else. Passwords are kept in the
   system keyring.
@@ -143,7 +143,7 @@ Claude Code: `claude mcp add --scope user maillet -- maillet mcp`.
 
 ## Documentation
 
-- [Setting up accounts](desktop/docs/accounts.md): IMAP settings for common providers, Proton Mail Bridge, connection problems
+- [Setting up accounts](desktop/docs/accounts.md): IMAP settings for common providers, connection problems
 - [Rules](desktop/docs/rules.md): code and link rules, patterns, catalog, sharing rules, why a code wasn't detected
 - [Codes from your browser](desktop/docs/api.md): the local HTTP API for Tampermonkey and other scripts
 - [Configuration files](desktop/docs/configuration.md): where settings, rules and passwords are stored

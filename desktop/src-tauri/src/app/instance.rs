@@ -220,7 +220,7 @@ async fn handle(app: &AppHandle, request: Request) -> Result<Value, Failure> {
             Ok(Value::Null)
         }
         Request::Compose(mut given) => {
-            let can_send = app.state::<AppState>().config.lock().await.accounts.iter().any(|a| !a.disabled && !a.is_graph() && a.smtp.is_set());
+            let can_send = app.state::<AppState>().config.lock().await.accounts.iter().any(|a| !a.disabled && !a.is_retired() && a.smtp.is_set());
             if !can_send {
                 return Err(("no_smtp", "no account can send".into()));
             }

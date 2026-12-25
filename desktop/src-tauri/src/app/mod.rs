@@ -244,8 +244,8 @@ async fn list_mailboxes(state: State<'_, AppState>) -> Result<Vec<Mailbox>, Stri
                 for folder in roles::classify(list, &raw, &a.mailbox, lang) {
                     let (mut count, mut unread) = (None, None);
                     match folder.role.as_deref() {
-                        Some("inbox") => unread = commands.folder_count(a, &folder.path).await.ok().flatten().map(|(_, u)| u),
-                        Some("drafts") => count = commands.folder_count(a, &folder.path).await.ok().flatten().map(|(n, _)| n),
+                        Some("inbox") => unread = commands.folder_count(a, &folder.path).await.ok().map(|(_, u)| u),
+                        Some("drafts") => count = commands.folder_count(a, &folder.path).await.ok().map(|(n, _)| n),
                         _ => {}
                     }
                     let leaf = folder.path.rsplit(['/', '.']).next().unwrap_or("").to_lowercase();
@@ -876,7 +876,7 @@ fn rename_tag(state: State<AppState>, account_id: String, tag: String) -> Result
 async fn test_connection(account: AccountConfig) -> Result<String, String> {
     let account = config::off_thread(move || config::with_stored_password(account)).await.map_err(err)?;
     let mut msg = imap::test_connection(&account).await.map_err(err)?;
-    if !account.is_graph() && account.smtp.is_set() {
+    if account.smtp.is_set() {
         msg = format!("{msg} · {}", crate::mail::smtp::test_connection(&account).await.map_err(err)?);
     }
     Ok(msg)
@@ -891,81 +891,13 @@ fn find_provider(address: String) -> Option<crate::mail::providers::Provider> {
 /// All services of the list, for the choice at the start of "Add account".
 #[tauri::command]
 fn list_providers() -> Vec<crate::mail::providers::Provider> {
-    crate::mail::providers::current().providers.clone()
+    crate::mail::providers::current().offered().cloned().collect()
 }
 
 /// What may stand in the empty inbox on a day (`YYYY-MM-DD`, the local date of the window).
 #[tauri::command]
 fn empty_moments(day: String) -> Result<Vec<crate::mail::moments::Shown>, String> {
     crate::mail::moments::current().on(&day, &crate::base::i18n::language()).map_err(|e| e.to_string())
-}
-
-/// A Microsoft sign-in in progress: client ID, tenant and the device code.
-static GRAPH_LOGIN: std::sync::LazyLock<tokio::sync::Mutex<Option<(String, String, crate::mail::graph::DeviceCode)>>> = std::sync::LazyLock::new(Default::default);
-
-#[derive(serde::Serialize)]
-struct SignInCode {
-    user_code: String,
-    verification_uri: String,
-    message: String,
-}
-
-/// Microsoft sign-in, step 1: the code the user enters in the browser.
-#[tauri::command]
-async fn graph_sign_in_start(client_id: String, tenant: String) -> Result<SignInCode, String> {
-    let client_id = client_id.trim().to_string();
-    if client_id.is_empty() {
-        return Err("Enter the application (client) ID of your app registration".into());
-    }
-    let code = crate::mail::graph::shared().start_device_login(&client_id, &tenant).await.map_err(err)?;
-    let view = SignInCode { user_code: code.user_code.clone(), verification_uri: code.verification_uri.clone(), message: code.message.clone() };
-    *GRAPH_LOGIN.lock().await = Some((client_id, tenant, code));
-    Ok(view)
-}
-
-/// Microsoft sign-in, step 2: waits for the confirmation in the browser, then
-/// creates the account (or renews the sign-in of `account_id`). The refresh
-/// token goes straight to the keyring and never to the window.
-#[tauri::command]
-async fn graph_sign_in_finish(app: AppHandle, label: String, account_id: Option<String>) -> Result<Vec<AccountConfig>, String> {
-    let (client_id, tenant, code) = GRAPH_LOGIN.lock().await.clone().ok_or("No sign-in in progress")?;
-    let graph = crate::mail::graph::shared();
-    let signed = graph.finish_device_login(&client_id, &tenant, &code).await.map_err(err)?;
-    *GRAPH_LOGIN.lock().await = None;
-    let shared = app.state::<AppState>().config.clone();
-    let accounts = match account_id {
-        Some(id) => {
-            {
-                let (id, secret) = (id.clone(), signed.refresh_token.clone());
-                config::off_thread(move || config::store_secret(&id, &secret)).await.map_err(err)?;
-            }
-            graph.forget(&id).await;
-            config::get_accounts(&shared)
-        }
-        None => {
-            let account = AccountConfig {
-                label: if label.trim().is_empty() { signed.email.clone() } else { label.trim().to_string() },
-                server: "graph.microsoft.com".into(),
-                port: 443,
-                user: signed.email.clone(),
-                pass: signed.refresh_token.clone(),
-                mailbox: "INBOX".into(),
-                kind: config::AccountKind::Graph,
-                client_id,
-                tenant,
-                ..Default::default()
-            };
-            async_runtime::spawn_blocking(move || config::add_account(&shared, account)).await.map_err(|e| e.to_string())?.map_err(err)?
-        }
-    };
-    let all = config::accounts_with_passwords_in(&app.state::<AppState>().config).await.map_err(err)?;
-    spawn_watchers(&app, all).await;
-    Ok(accounts)
-}
-
-#[tauri::command]
-async fn graph_sign_in_cancel() {
-    *GRAPH_LOGIN.lock().await = None;
 }
 
 #[tauri::command]
@@ -1198,6 +1130,10 @@ async fn spawn_watchers(app: &AppHandle, accounts: Vec<AccountConfig>) {
     let Some(pipeline) = state.pipeline.get().cloned() else { return };
 
     for account in accounts {
+        if account.is_retired() {
+            status::set(app, &account.id, "error", crate::base::i18n::t("acc.retired", &[]));
+            continue;
+        }
         if account.server.is_empty() || account.user.is_empty() {
             status::set(app, &account.id, "error", crate::base::i18n::t("acc.missing_server", &[]));
             continue;
@@ -1411,7 +1347,7 @@ pub fn run() {
         .manage(spex::Running::default())
         .invoke_handler(tauri::generate_handler![
             list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, get_autostart, set_autostart, set_notify_aside, trash_folder_mail, move_folder_mail, report_blick, set_sender_kind, unsubscribe, search_mails, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_density, set_window_form, trash_mail, set_actions, get_task_mail,
-            get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, find_provider, list_providers, empty_moments, restart_imap,
+            get_accounts, add_account, update_account, remove_account, rename_tag, test_connection, find_provider, list_providers, empty_moments, restart_imap,
             tidy::old_scan, tidy::old_archive, tidy::old_restore, tidy::old_choose, tidy::tidy_old_inbox, compose::send_mail, compose::take_given, compose::cancel_send, compose::start_answer, compose::save_draft, compose::read_draft, compose::discard_draft, compose::add_attachments, compose::pick_attachments, compose::forward_attachments, compose::forget_attachments, compose::known_addresses, compose::list_outgoing, compose::set_expected, compose::set_send_wait, shared_sync::set_settings_account, shared_sync::get_shared_status, shared_sync::get_focus, shared_sync::set_focus,
             contacts::contacts_status, contacts::contacts_providers, contacts::contacts_people, contacts::contacts_connect, contacts::contacts_password, contacts::contacts_take, contacts::contacts_remove, contacts::contacts_read,
             links::has_tasqlet, links::mail_to_task, links::take_wanted, links::find_by_address,

@@ -54,7 +54,7 @@ fn label(a: &AccountConfig) -> String {
 }
 
 fn usable(a: &AccountConfig) -> bool {
-    !a.disabled && !a.is_graph() && !a.server.is_empty() && !a.pass.is_empty()
+    !a.disabled && !a.is_retired() && !a.server.is_empty() && !a.pass.is_empty()
 }
 
 /// The exchange in the background: once at the start, then on [`poke`] and every 2 minutes, read only when a folder

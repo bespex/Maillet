@@ -39,7 +39,6 @@ fun ProviderPicker(providers: List<MailProvider>, onBack: () -> Unit, onPick: (M
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(p.name, color = mq.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    if (!p.signInSupported) Text(stringResource(R.string.pick_unsupported), color = mq.muted, fontSize = 12.sp)
                 }
             }
             Row(

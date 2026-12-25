@@ -49,6 +49,8 @@ Ziel: Gmail läuft im Alltag sauber, und eine Meldung öffnet die richtige Mail 
 - [x] T80 Abruf beschleunigen (Kaltstart Pixel 6, ein Konto: Lesen im Mittel 2,8 s → 0,9 s)
 - [x] T79 Meldungen auch im Hintergrund wieder entfernen
 - [ ] T81 Gmail: Alltag mit einem echten Konto
+- [x] T189 mailbox.org: Alltag mit einem echten Konto (vom Nutzer seit Langem im Einsatz)
+- [x] T191 Outlook, iCloud und Proton aus Maillet nehmen
 
 Prüfung: Ein Tag mit einem echten Gmail-Konto auf Handy und Desktop ohne doppelte, liegengebliebene oder falsch einsortierte Mails; Antippen zeigt die Mail, und eine am Desktop erledigte verliert ihre Meldung am Handy.
 
@@ -403,4 +405,4 @@ Prüfung: Eine Einladung zusagen, die Antwort kommt an und der Termin steht einm
 
 ## Später
 
-- Formatierter Text beim Schreiben, nur wenn die schlichte Mail nicht reicht; Senden über Outlook (Idee I1), Schnellantworten, Delegieren, Antwortschuld (I2).
+- Formatierter Text beim Schreiben, nur wenn die schlichte Mail nicht reicht; Schnellantworten, Delegieren, Antwortschuld (I2).

@@ -9,7 +9,7 @@ use serde::Serialize;
 pub struct Glance {
     pub count: u32,
     pub unread: u32,
-    /// Mails of the last days; `None` where the service does not tell cheaply (Graph).
+    /// Mails of the last days; `None` where the server did not tell.
     pub recent: Option<u32>,
     /// The newest mails, newest first.
     pub latest: Vec<MailSummary>,
@@ -38,7 +38,7 @@ pub struct Finding {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MailAt {
     pub uid: u32,
-    /// 0: unknown (Microsoft Graph, servers that tell none); then it is not checked.
+    /// 0: unknown (servers that tell none); then it is not checked.
     pub validity: u32,
 }
 

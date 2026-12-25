@@ -63,6 +63,15 @@ mod tests {
         }
     }
 
+    /// The parser keeps the last of two equal keys without a word: the other text would be lost.
+    #[test]
+    fn test_no_key_twice() {
+        for (code, _, json) in TABLES {
+            let lines = json.lines().filter(|l| l.trim_start().starts_with('"')).count();
+            assert_eq!(lines, PARSED[code].len(), "{code}: a key stands twice");
+        }
+    }
+
     #[test]
     fn test_lookup_placeholders_and_fallback() {
         set_language("de");

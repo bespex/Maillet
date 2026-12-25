@@ -1460,8 +1460,8 @@ function actButton(a, m) {
   }
   return '';
 }
-// Antworten und Weiterleiten: an jeder Mail eines Kontos, das senden kann (Outlook liest nur).
-const canWrite = acc => { const a = (S.accounts || []).find(x => x.id === acc); return !!a && a.kind !== 'graph'; };
+// Antworten und Weiterleiten: an jeder Mail eines eingerichteten Kontos.
+const canWrite = acc => (S.accounts || []).some(x => x.id === acc);
 const writeRef = (m, key) => key ? `data-key="${key}"` : `data-id="${esc(m.id)}"`;
 const writeButtons = (m, key) => canWrite(m.account_id) ? `<button class="ib sm" data-act="reply" ${writeRef(m, key)} title="${keyTip(t('card.reply'), 'reply')}">${ic('reply', 'sm')}</button><button class="ib sm" data-act="forward" ${writeRef(m, key)} title="${keyTip(t('card.forward'), 'forward')}">${ic('forward', 'sm')}</button>` : '';
 // Knöpfe der Fokus-Karte: Antworten links, Erledigt rechts, beide beschriftet; dazwischen Merken, Ablegen, Löschen
@@ -2678,7 +2678,7 @@ document.addEventListener('input', e => { if (Q && e.target.id === 'sq') { Q.tex
    C ist die offene Mail. Die Felder leben im DOM (#compose) und werden nie neu gezeichnet, solange
    geschrieben wird. Esc legt den Entwurf auf den Server und führt zurück; so geht nichts verloren. */
 let C = null;
-const sendable = () => (S.accounts || []).filter(a => !a.disabled && a.kind !== 'graph' && a.smtp && a.smtp.server);
+const sendable = () => (S.accounts || []).filter(a => !a.disabled && a.smtp && a.smtp.server);
 const accountOf = id => (S.accounts || []).find(a => a.id === id);
 const addrOf = a => a.address || a.user;
 // „Anna <a@b.de>, c@d.de“: an Komma, Semikolon und Zeilenende trennen, nicht in Anführungszeichen;
@@ -2730,7 +2730,7 @@ let starting = false;
 // `draft`: ein Vorschlag von Spex, der über dem Zitat steht.
 async function answer(m, forward = false, chase, draft, everyone = false) {
   if (!m || C || starting) return;
-  if (!canWrite(m.account_id)) { toast(t('send.graph'), true); return; }
+  if (!canWrite(m.account_id)) return;
   if (!sendable().some(a => a.id === m.account_id)) { offerSetup(m.account_id); return; }
   const begun = !forward && !draft && draftFor(m);
   if (begun) { writeOn(begun, everyone); return; }

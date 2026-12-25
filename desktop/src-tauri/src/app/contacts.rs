@@ -523,7 +523,7 @@ fn own_accounts(config: &AppConfig) -> Vec<accounts::Account> {
     let service = |kind: &str, at: String| Service { kind: kind.into(), at };
     let providers = crate::mail::providers::current();
     // Signing in to Microsoft leaves no password that another app could use.
-    let mails = config.accounts.iter().filter(|a| !a.disabled && !a.is_graph()).map(|a| {
+    let mails = config.accounts.iter().filter(|a| !a.disabled && !a.is_retired()).map(|a| {
         let address = a.sender_address().ok();
         let provider = address.as_deref().and_then(|m| providers.find(m)).filter(|p| p.imap.host == a.server).map(|p| p.id.clone());
         let mut services = vec![service("imap", format!("{}:{}", a.server, a.port))];

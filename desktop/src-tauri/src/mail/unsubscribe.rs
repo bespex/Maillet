@@ -130,7 +130,7 @@ pub async fn leave(account: &AccountConfig, offer: &Offer) -> Result<Outcome> {
             Err(e) => failed = Some(e),
         }
     }
-    if let Some(m) = offer.mail.as_ref().filter(|_| !account.is_graph() && account.smtp.is_set()) {
+    if let Some(m) = offer.mail.as_ref().filter(|_| !account.is_retired() && account.smtp.is_set()) {
         let out = Outgoing { to: vec![m.to.clone()], subject: m.subject.clone(), body: m.body.clone(), ..Default::default() };
         match send::send_plain(account, &out).await {
             Ok(()) => return Ok(Outcome::Sent),

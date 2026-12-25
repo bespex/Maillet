@@ -234,8 +234,6 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
 .cat-row .cat-name{flex:1;min-width:0}
 .cat-row .cat-folder{flex:1.3;min-width:0}
 .fixed-pos{width:62px;text-align:center;font-size:12px;opacity:.6}
-.graph-signin{margin:4px 0 14px}
-.graph-signin .g-step{margin:8px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .g-usercode{font:600 18px ui-monospace,monospace;letter-spacing:.12em;padding:2px 10px;border-radius:var(--sx-radius-m);background:var(--sx-bg,#f3f5f9)}
 </style>
 </head>
@@ -283,43 +281,13 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
         <select id="f-provider" onchange="onProviderPick()"></select>
         <div class="hint" id="prov-note" style="display:none;margin-top:8px"></div>
       </div>
-      <div class="grid-2">
-        <div class="form-group">
-          <label data-t="set.accounts.account_type">Account type</label>
-          <select id="f-kind" onchange="onKindChange()">
-            <option value="imap" data-t="set.accounts.imap_gmail_proton_bridge">IMAP – Gmail, Proton Bridge, most providers</option>
-            <option value="graph" data-t="set.accounts.microsoft_365_outlook_com">Microsoft 365 / Outlook.com</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label data-t="set.accounts.display_name">Display name</label>
-          <input id="f-label" placeholder="e.g. Gmail" data-t-ph="set.accounts.e_g_gmail">
-        </div>
-      </div>
       <div class="form-group">
-        <label class="check"><input type="checkbox" id="f-disabled"> <span data-t="set.accounts.disabled">Switched off (stays set up, but is not used)</span></label>
+        <label data-t="set.accounts.display_name">Display name</label>
+        <input id="f-label" placeholder="e.g. Gmail" data-t-ph="set.accounts.e_g_gmail">
       </div>
-      <div id="graph-fields" style="display:none">
-        <div class="grid-2">
-          <div class="form-group">
-            <label data-t="set.accounts.application_client_id">Application (client) ID</label>
-            <input id="f-client-id" class="mono" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off">
-          </div>
-          <div class="form-group">
-            <label data-t="set.nav.accounts">Accounts</label>
-            <select id="f-tenant">
-              <option value="organizations" data-t="set.accounts.work_or_school_microsoft">Work or school (Microsoft 365)</option>
-              <option value="common" data-t="set.accounts.work_school_or_personal">Work, school or personal</option>
-              <option value="consumers" data-t="set.accounts.personal_outlook_com_hotmail">Personal (Outlook.com, Hotmail)</option>
-            </select>
-          </div>
-        </div>
-        <div class="hint" style="margin:-6px 0 12px" data-t-html="set.accounts.maillet_reads_mail_through">Maillet reads mail through Microsoft Graph with your own app registration – see <button class="link" onclick="invoke('open_link', { url: 'https://github.com/bespex/Maillet/blob/main/desktop/docs/outlook.md' })">docs/outlook.md</button>. Whether you may allow it yourself is decided by your organisation: if Microsoft asks for <i>admin approval</i>, it is not allowed without your IT.</div>
-        <div class="graph-signin">
-          <div id="g-signed" class="hint"></div>
-          <button class="btn-primary" id="g-start" onclick="graphSignIn()" data-t="set.accounts.sign_in_with_microsoft">Sign in with Microsoft</button>
-          <div id="g-code" style="display:none"></div>
-        </div>
+      <div class="hint" id="acc-retired" style="display:none" data-t="acc.retired"></div>
+      <div class="form-group" id="disabled-group">
+        <label class="check"><input type="checkbox" id="f-disabled"> <span data-t="set.accounts.disabled">Switched off (stays set up, but is not used)</span></label>
       </div>
       <div id="imap-fields">
       <div class="form-group">
@@ -349,7 +317,6 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
           <label class="check"><input type="checkbox" id="f-invalid-certs"> <span data-t="set.accounts.accept_self_signed_certificate">Accept self-signed certificate</span></label>
         </div>
       </div>
-      <div class="hint" style="margin:-6px 0 12px" data-t-html="set.accounts.proton_mail_bridge_server">Proton Mail Bridge: server <code>127.0.0.1</code>, port <code>1143</code>, STARTTLS, accept self-signed certificate, and the bridge password shown in the Bridge app. Codes arrive up to ~40&nbsp;s late – the Bridge polls Proton only every 20–40&nbsp;s.</div>
       <div class="form-group">
         <label data-t-html="set.accounts.password_system_keyring">Password <small>(system keyring)</small></label>
         <input id="f-pass" type="password" autocomplete="new-password">
@@ -379,7 +346,7 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
         </div>
       </div>
       <div class="form-group">
-        <label data-t="set.accounts.display_name">Your name (recipients see it)</label>
+        <label data-t="set.accounts.sender_name">Your name (recipients see it)</label>
         <input id="f-name" autocomplete="off">
       </div>
       <div class="form-group">
@@ -835,8 +802,7 @@ async function loadProviders() {
   if (!providers.length) providers = await invoke('list_providers').catch(() => [])
   const sel = document.getElementById('f-provider')
   sel.innerHTML = `<option value="">${t('set.accounts.service_other')}</option>` +
-    providers.filter(p => p.auth.method !== 'oauth2').map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') +
-    `<option value="graph">${t('set.accounts.microsoft_365_outlook_com')}</option>`
+    providers.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')
 }
 
 function providerNote(p) {
@@ -884,9 +850,6 @@ function applyLoginRule() {
 function onProviderPick() {
   const v = document.getElementById('f-provider').value
   provAuto = false
-  const kind = document.getElementById('f-kind')
-  if (v === 'graph') { kind.value = 'graph'; provPicked = null; showNote(''); onKindChange(); return }
-  kind.value = 'imap'; onKindChange()
   const p = providers.find(x => x.id === v)
   if (p) applyProvider(p)
   else { provPicked = null; showNote('') }
@@ -900,12 +863,11 @@ async function onUserInput() {
   const p = await invoke('find_provider', { address: v }).catch(() => null)
   const sel = document.getElementById('f-provider')
   if (p && p.auth.method === 'oauth2') {
-    sel.value = 'graph'; document.getElementById('f-kind').value = 'graph'; provPicked = null
-    showNote(`${esc(p.note[lang2()])} ${t('set.accounts.outlook_no_sending')}`)
-    onKindChange(); return
+    sel.value = ''; provPicked = null
+    showNote(t('acc.not_supported', { name: esc(p.name) })); return
   }
   if (p && (!provPicked || provPicked.id !== p.id)) { sel.value = p.id; applyProvider(p) }
-  else if (!p && provPicked) { sel.value = ''; provPicked = null; showNote('') }
+  else if (!p) { sel.value = ''; provPicked = null; showNote('') }
 }
 
 function smtpHead(text) {
@@ -1051,21 +1013,16 @@ async function openAccount(id) {
   document.getElementById('f-mailbox').value = a.mailbox || 'INBOX'
   document.getElementById('f-archive').value = a.archive_folder || ''
   document.getElementById('f-disabled').checked = !!a.disabled
-  document.getElementById('f-kind').value = a.kind || 'imap'
-  document.getElementById('f-kind').disabled = !!id
-  document.getElementById('f-client-id').value = a.client_id || ''
-  document.getElementById('f-client-id').disabled = !!id
-  document.getElementById('f-tenant').value = a.tenant || 'organizations'
-  document.getElementById('f-tenant').disabled = !!id
-  document.getElementById('g-signed').innerHTML = id && a.kind === 'graph' ? t('set.js.signed_in_as', { user: `<b>${esc(a.user)}</b>` }) : ''
-  document.getElementById('g-start').textContent = id ? t('set.js.sign_in_again') : t('set.accounts.sign_in_with_microsoft')
-  resetGraphCode()
-  onKindChange()
+  // A Microsoft account of an earlier version: it can only be read about and removed.
+  const retired = a.kind === 'graph'
+  document.getElementById('acc-retired').style.display = retired ? '' : 'none'
+  for (const x of ['imap-fields', 'disabled-group', 'acc-actions']) document.getElementById(x).style.display = retired ? 'none' : ''
+  document.getElementById('f-label').disabled = retired
   document.getElementById('test-conn').innerHTML = ''
-  document.getElementById('acc-tag-card').style.display = id ? '' : 'none'
-  document.getElementById('acc-old-card').style.display = id ? '' : 'none'
+  document.getElementById('acc-tag-card').style.display = id && !retired ? '' : 'none'
+  document.getElementById('acc-old-card').style.display = id && !retired ? '' : 'none'
   document.getElementById('acc-delete-bar').style.display = id ? '' : 'none'
-  renderSharedCard(id ? a : null)
+  renderSharedCard(id && !retired ? a : null)
   if (id) {
     document.getElementById('f-tag').value = a.tag
     const n = rulesFor(a.tag).length
@@ -1090,51 +1047,7 @@ function onSecurityChange() {
   if (sec === 'ssl' && (port.value === '143' || port.value === '1143')) port.value = '993'
 }
 
-function onKindChange() {
-  const graph = document.getElementById('f-kind').value === 'graph'
-  document.getElementById('graph-fields').style.display = graph ? '' : 'none'
-  document.getElementById('imap-fields').style.display = graph ? 'none' : ''
-  if (graph && !editAccountId && document.getElementById('f-provider').value !== 'graph') document.getElementById('f-provider').value = 'graph'
-  document.getElementById('f-label').placeholder = graph ? t('set.js.eg_work') : t('set.accounts.e_g_gmail')
-  // A new Microsoft account is created by signing in; there is nothing to save before.
-  const newGraph = graph && !editAccountId
-  document.querySelector('#acc-actions .btn-primary').style.display = newGraph ? 'none' : ''
-  document.querySelector('#acc-actions .left').style.display = newGraph ? 'none' : ''
-}
-
-function resetGraphCode() {
-  const box = document.getElementById('g-code')
-  box.style.display = 'none'; box.innerHTML = ''
-  document.getElementById('g-start').disabled = false
-}
-
-// Microsoft sign-in: show the code, open the page, wait for the confirmation.
-async function graphSignIn() {
-  const btn = document.getElementById('g-start'), box = document.getElementById('g-code')
-  btn.disabled = true
-  try {
-    const c = await invoke('graph_sign_in_start', { clientId: document.getElementById('f-client-id').value, tenant: document.getElementById('f-tenant').value })
-    box.style.display = ''
-    box.innerHTML = `<div class="g-step">${t('set.js.g_step1', { link: `<button class="link" id="g-open">${esc(c.verification_uri)}</button>` })}</div>
-      <div class="g-step">${t('set.js.g_step2', { code: `<code class="g-usercode">${esc(c.user_code)}</code>` })} <button class="btn-sm" id="g-copy">${t('set.api.copy')}</button></div>
-      <div class="g-step">${t('set.js.g_step3')} <span class="status connecting" style="display:inline-flex"><span class="dot connecting"></span><span class="msg">${t('set.js.g_waiting')}</span></span> <button class="btn-sm" id="g-cancel">${t('set.accounts.cancel')}</button></div>`
-    document.getElementById('g-open').onclick = () => invoke('open_link', { url: c.verification_uri })
-    document.getElementById('g-copy').onclick = () => invoke('copy_code', { code: c.user_code }).then(() => showToast(t('set.js.code_copied'), 'success'))
-    document.getElementById('g-cancel').onclick = () => { invoke('graph_sign_in_cancel'); resetGraphCode() }
-    invoke('open_link', { url: c.verification_uri }).catch(() => {})
-    accounts = await invoke('graph_sign_in_finish', { label: document.getElementById('f-label').value, accountId: editAccountId })
-    showToast(editAccountId ? t('set.js.signed_in_again') : t('set.js.ms_added'), 'success')
-    closeAccount()
-  } catch (e) {
-    box.style.display = ''
-    box.innerHTML = `<div class="status error"><span class="dot error"></span><span class="msg">${esc(e)}</span></div>`
-    btn.disabled = false
-  }
-}
-
 function accountForm() {
-  const existing = accounts.find(x => x.id === editAccountId)
-  if (existing && existing.kind === 'graph') return { ...existing, label: document.getElementById('f-label').value, disabled: document.getElementById('f-disabled').checked, pass: '' }
   return {
     id: editAccountId || crypto.randomUUID(),
     label: document.getElementById('f-label').value,

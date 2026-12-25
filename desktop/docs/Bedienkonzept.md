@@ -64,7 +64,7 @@ Der Zustand liegt auf dem Server: Der Stern ist das IMAP-Kennzeichen `\Flagged`,
 
 | Begriff | Bedeutung |
 |---|---|
-| **Konto** | Ein Postfach (IMAP oder Outlook/Graph). |
+| **Konto** | Ein Postfach (IMAP). |
 | **Im Blick** | Die Startseite: die Mails im Eingang ohne Stern. |
 | **Im Fokus** | Die oberste Karte auf „Im Blick“, genau eine. Ohne Zutun die älteste Mail; „In den Fokus nehmen“ wählt eine andere. |
 | **Danach** | Die übrigen Mails der Startseite, als Zeilen. |

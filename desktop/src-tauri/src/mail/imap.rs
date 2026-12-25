@@ -68,6 +68,9 @@ async fn with_timeout<T>(fut: impl std::future::Future<Output = Result<T, async_
 }
 
 pub async fn connect(account: &AccountConfig) -> Result<Session> {
+    if account.is_retired() {
+        bail!(crate::base::i18n::t("acc.retired", &[]));
+    }
     tokio::time::timeout(CONNECT_TIMEOUT, connect_inner(account))
         .await
         .with_context(|| format!("Timeout connecting to {}", account.server))?
@@ -122,9 +125,6 @@ async fn connect_inner(account: &AccountConfig) -> Result<Session> {
 
 /// Logs in and opens the mailbox, for the "Test connection" button.
 pub async fn test_connection(account: &AccountConfig) -> Result<String> {
-    if account.is_graph() {
-        return super::graph::shared().test_connection(account).await;
-    }
     let mut session = connect(account).await?;
     let mailbox = session
         .select(encode(&account.mailbox))
@@ -152,9 +152,6 @@ pub struct Watch {
 /// Connects, loads the unread mails and then waits for changes (IDLE).
 /// Returns only on errors; the caller reconnects.
 pub async fn run_watcher(w: &Watch) -> Result<()> {
-    if w.account.is_graph() {
-        return super::graph::shared().run_watcher(w).await;
-    }
     let account = &w.account;
     status::set(&w.app, &account.id, "connecting", crate::base::i18n::t("acc.connecting", &[("server", &account.server)]));
     log::event(&w.app, &account.id, &account.label, "info", format!("Connecting to {}:{}", account.server, account.port));
@@ -432,50 +429,31 @@ impl Commands {
     }
 
     pub async fn content(&self, account: &AccountConfig, at: MailAt) -> Result<MailContent> {
-        if account.is_graph() {
-            return super::graph::shared().content(account, at.uid).await;
-        }
         self.run_on(account, at, Content(at.uid)).await
     }
 
     pub async fn set_seen(&self, account: &AccountConfig, at: MailAt, seen: bool) -> Result<()> {
-        if account.is_graph() {
-            return super::graph::shared().set_seen(account, at.uid, seen).await;
-        }
         self.run_on(account, at, SetSeen(at.uid, seen)).await
     }
 
     /// Marks the mail as read and moves it to the archive folder. Returns the folder.
     pub async fn archive(&self, account: &AccountConfig, at: MailAt) -> Result<String> {
-        if account.is_graph() {
-            let _ = super::graph::shared().set_flagged(account, at.uid, false).await;
-            return super::graph::shared().archive(account, at.uid).await;
-        }
         self.run_on(account, at, Archive(at.uid, account.mailbox.clone(), account.archive_folder.clone())).await
     }
 
     /// Keeps (`\Flagged`, the star in most mail clients) or unkeeps a mail.
     pub async fn set_flagged(&self, account: &AccountConfig, at: MailAt, flagged: bool) -> Result<()> {
-        if account.is_graph() {
-            return super::graph::shared().set_flagged(account, at.uid, flagged).await;
-        }
         self.run_on(account, at, SetFlag(at.uid, "\\Flagged", flagged)).await
     }
 
     /// Reads a mail found by Message-ID in one of `folders` (e.g. after it was archived).
     pub async fn content_by_message_id(&self, account: &AccountConfig, folders: Vec<String>, message_id: &str) -> Result<MailContent> {
-        if account.is_graph() {
-            return super::graph::shared().content_by_message_id(account, message_id).await;
-        }
         self.run(account, ContentById { folders, message_id: message_id.to_string(), mailbox: account.mailbox.clone() }).await
     }
 
     /// Looks for a mail by its Message-ID in all folders, those first where one would look: inbox,
     /// archive, the user's own, and what was thrown away last.
     pub async fn find_mail(&self, account: &AccountConfig, message_id: &str) -> Result<Option<FoundMail>> {
-        if account.is_graph() {
-            return super::graph::shared().find_mail(account, message_id).await;
-        }
         let raw = self.list_folder_infos(account).await?;
         let mut folders = super::roles::classify(&super::roles::current(), &raw, &account.mailbox, "en");
         folders.retain(|f| f.selectable);
@@ -495,9 +473,6 @@ impl Commands {
     /// Mails anywhere in the account, except drafts, spam and the trash; newest first. Also tells whether there
     /// may be more. Folder by folder, so that other commands get their turn; stops once `wanted` says no.
     pub async fn search(&self, account: &AccountConfig, query: &Query, wanted: impl Fn() -> bool) -> Result<(Vec<FoundMail>, bool)> {
-        if account.is_graph() {
-            return super::graph::shared().search(account, query, SEARCH_HITS).await;
-        }
         let raw = self.list_folder_infos(account).await?;
         let everything = raw.iter().any(|f| f.flags.iter().any(|x| x.eq_ignore_ascii_case("\\All")));
         let mut folders = super::roles::classify(&super::roles::current(), &raw, &account.mailbox, "en");
@@ -546,9 +521,6 @@ impl Commands {
     /// with `create`, creates it if missing – at the top level, or below a
     /// "Folders" parent where the server allows no own top-level folders (Proton).
     pub async fn resolve_folder(&self, account: &AccountConfig, name: &str, create: bool) -> Result<Option<String>> {
-        if account.is_graph() {
-            return super::graph::shared().resolve_folder(account, name, create).await;
-        }
         let key = (account.id.clone(), name.to_string());
         if let Some(found) = self.folders.lock().await.get(&key) {
             return Ok(Some(found.clone()));
@@ -562,28 +534,17 @@ impl Commands {
 
     /// All selectable folders of the account (full names).
     pub async fn list_folders(&self, account: &AccountConfig) -> Result<Vec<String>> {
-        if account.is_graph() {
-            return super::graph::shared().list_folders(account).await;
-        }
         self.run(account, ListFolders).await
     }
 
     /// All selectable and structural folders with their delimiter and special-use flags.
     pub async fn list_folder_infos(&self, account: &AccountConfig) -> Result<Vec<RawFolder>> {
-        if account.is_graph() {
-            let names = super::graph::shared().list_folders(account).await?;
-            return Ok(names.into_iter().map(|name| RawFolder { name, delimiter: Some("/".into()), flags: vec![] }).collect());
-        }
         self.run(account, ListFolderInfos).await
     }
 
-    /// How many mails a folder holds and how many of them are unread; `None` where the service
-    /// does not tell cheaply (Graph).
-    pub async fn folder_count(&self, account: &AccountConfig, folder: &str) -> Result<Option<(u32, u32)>> {
-        if account.is_graph() {
-            return Ok(None);
-        }
-        self.run(account, FolderCount(folder.to_string())).await.map(Some)
+    /// How many mails a folder holds and how many of them are unread.
+    pub async fn folder_count(&self, account: &AccountConfig, folder: &str) -> Result<(u32, u32)> {
+        self.run(account, FolderCount(folder.to_string())).await
     }
 
     /// A short mark of `folder` that changes with every mail stored or deleted there: UIDVALIDITY, UIDNEXT and the
@@ -595,9 +556,6 @@ impl Commands {
     /// A folder at a glance: counts, mails of the last `days` days and the newest `latest` mails.
     /// A few small requests, whatever the size of the folder; marks nothing as read.
     pub async fn glance(&self, account: &AccountConfig, folder: &str, days: u32, latest: u32) -> Result<Glance> {
-        if account.is_graph() {
-            return super::graph::shared().glance(account, folder, latest).await;
-        }
         let op = FolderGlance { folder: folder.to_string(), since: imap_date_days_ago(days), latest, account_id: account.id.clone(), label: account.label.clone(), mailbox: account.mailbox.clone() };
         self.run(account, op).await
     }
@@ -656,9 +614,6 @@ impl Commands {
 
     /// The subfolder `child` of `parent` (full name), created on request.
     pub async fn resolve_child(&self, account: &AccountConfig, parent: &str, child: &str, create: bool) -> Result<Option<String>> {
-        if account.is_graph() {
-            return super::graph::shared().resolve_child(account, parent, child, create).await;
-        }
         let key = (account.id.clone(), format!("{parent}\u{0}{child}"));
         if let Some(found) = self.folders.lock().await.get(&key) {
             return Ok(Some(found.clone()));
@@ -672,10 +627,6 @@ impl Commands {
 
     /// Moves a mail of the watched mailbox to `folder`, creating the folder if needed.
     pub async fn move_to_folder(&self, account: &AccountConfig, at: MailAt, folder: &str) -> Result<()> {
-        if account.is_graph() {
-            let _ = super::graph::shared().set_flagged(account, at.uid, false).await;
-            return super::graph::shared().move_to_folder(account, at.uid, folder).await;
-        }
         self.run_on(account, at, MoveUid { uid: at.uid, folder: folder.to_string() }).await
     }
 
@@ -687,9 +638,6 @@ impl Commands {
     /// Mails received in the last `days` days (newest `limit` at most), filtered
     /// on the server. Also tells whether older mails exist.
     pub async fn folder_mails_since(&self, account: &AccountConfig, folder: &str, days: Option<u32>, limit: usize) -> Result<(Vec<MailSummary>, bool)> {
-        if account.is_graph() {
-            return super::graph::shared().folder_mails_since(account, folder, days, limit).await;
-        }
         let since = days.map(imap_date_days_ago);
         self.run(account, FolderMails { folder: folder.to_string(), limit, since, flagged: false, account_id: account.id.clone(), label: account.label.clone(), mailbox: account.mailbox.clone() }).await
     }
@@ -706,36 +654,24 @@ impl Commands {
     /// folders in order – a server may report a move with delay, so the mail
     /// may not be where the window last saw it. Already in the target: done.
     pub async fn move_found(&self, account: &AccountConfig, from: &[String], message_id: &str, to: Option<&str>, keep: bool) -> Result<String> {
-        if account.is_graph() {
-            return super::graph::shared().move_found(account, message_id, to, keep).await;
-        }
         self.run(account, MoveById { from: from.to_vec(), message_id: message_id.to_string(), to: to.map(str::to_string), mailbox: account.mailbox.clone(), archive_folder: account.archive_folder.clone(), keep }).await
     }
 
     /// Opens the command connection ahead of time, or keeps it alive with a
     /// NOOP, so that the first click in the window does not wait for a login.
     pub async fn keep_warm(&self, account: &AccountConfig) -> Result<()> {
-        if account.is_graph() {
-            return super::graph::shared().keep_warm(account).await;
-        }
         self.run(account, Noop).await
     }
 
     /// Moves archived mails (found by Message-ID) back to the watched mailbox
     /// as unread. Returns how many were found and moved.
     pub async fn unarchive(&self, account: &AccountConfig, folder: &str, message_ids: &[String], keep: bool) -> Result<usize> {
-        if account.is_graph() {
-            return super::graph::shared().unarchive(account, message_ids, keep).await;
-        }
         self.run(account, Unarchive { folder: folder.to_string(), message_ids: message_ids.to_vec(), mailbox: account.mailbox.clone(), keep, untouched: false }).await
     }
 
     /// The inbox mails without a star that were received before day `cutoff` (days since 1970-01-01,
     /// UTC), oldest first, and the size of the whole inbox. Read or unread does not matter.
     pub async fn old_inbox(&self, account: &AccountConfig, cutoff: i64) -> Result<(usize, Vec<u32>)> {
-        if account.is_graph() {
-            return super::graph::shared().old_inbox(account, cutoff).await;
-        }
         self.run(account, OldUids { before: imap_date(cutoff) }).await
     }
 
@@ -743,36 +679,23 @@ impl Commands {
     /// unread (unlike [`Self::archive`], which decides a mail). Returns the folder and the Message-IDs
     /// that [`Self::restore_old`] needs to bring the mails back.
     pub async fn archive_old(&self, account: &AccountConfig, uids: &[u32]) -> Result<(String, Vec<String>)> {
-        if account.is_graph() {
-            return super::graph::shared().archive_old(account, uids).await;
-        }
         self.run(account, ArchiveOld { uids: uids.to_vec(), mailbox: account.mailbox.clone(), chosen: account.archive_folder.clone() }).await
     }
 
     /// Brings mails moved by [`Self::archive_old`] back to the inbox, with their read state.
     pub async fn restore_old(&self, account: &AccountConfig, folder: &str, message_ids: &[String]) -> Result<usize> {
-        if account.is_graph() {
-            return super::graph::shared().restore_old(account, message_ids).await;
-        }
         self.run(account, Unarchive { folder: folder.to_string(), message_ids: message_ids.to_vec(), mailbox: account.mailbox.clone(), keep: false, untouched: true }).await
     }
 
     /// Moves a mail of another folder (archive, spam, an own folder, drafts), found by Message-ID, to
     /// the trash. Returns the trash folder, so the move can be undone.
     pub async fn trash_found(&self, account: &AccountConfig, from: &str, message_id: &str) -> Result<String> {
-        if account.is_graph() {
-            return super::graph::shared().trash_by_message_id(account, message_id).await;
-        }
         self.run(account, TrashById { from: from.to_string(), message_id: message_id.to_string(), mailbox: account.mailbox.clone() }).await
     }
 
     /// Moves the mail to the trash (created as `Trash` if the server has none). Returns the folder,
     /// so the move can be undone.
     pub async fn delete(&self, account: &AccountConfig, at: MailAt) -> Result<String> {
-        if account.is_graph() {
-            let _ = super::graph::shared().set_flagged(account, at.uid, false).await;
-            return super::graph::shared().delete(account, at.uid).await;
-        }
         self.run_on(account, at, Delete(at.uid, account.mailbox.clone())).await
     }
 }
@@ -1950,21 +1873,21 @@ mod tests {
         let inbox = folders.iter().find(|f| f.role.as_deref() == Some("inbox")).expect("inbox");
         assert_eq!(inbox.name, "Eingang");
         assert!(folders.iter().any(|f| f.path == "Projekte" && f.role.is_none()), "{folders:?}");
-        let (all, unseen) = cmds.folder_count(&account, "INBOX").await.unwrap().unwrap();
+        let (all, unseen) = cmds.folder_count(&account, "INBOX").await.unwrap();
         assert!(all >= unseen);
-        assert_eq!(cmds.folder_count(&account, "Projekte").await.unwrap(), Some((0, 0)));
+        assert_eq!(cmds.folder_count(&account, "Projekte").await.unwrap(), (0, 0));
         // At a glance: the newest first, nothing gets read by looking.
         let glance = cmds.glance(&account, "INBOX", 7, 2).await.unwrap();
         assert_eq!((glance.count, glance.unread), (all, unseen));
         assert_eq!(glance.recent, Some(all));
         assert_eq!(glance.latest.len(), 2);
         assert!(glance.latest[0].uid > glance.latest[1].uid);
-        assert_eq!(cmds.folder_count(&account, "INBOX").await.unwrap(), Some((all, unseen)));
+        assert_eq!(cmds.folder_count(&account, "INBOX").await.unwrap(), (all, unseen));
         assert_eq!(cmds.glance(&account, "Projekte", 7, 2).await.unwrap().count, 0);
         // Names beyond ASCII: created, listed and opened as plain text.
         assert_eq!(cmds.resolve_folder(&account, "Büro & Köln", true).await.unwrap().as_deref(), Some("Büro & Köln"));
         assert!(cmds.list_folders(&account).await.unwrap().contains(&"Büro & Köln".to_string()));
-        assert_eq!(cmds.folder_count(&account, "Büro & Köln").await.unwrap(), Some((0, 0)));
+        assert_eq!(cmds.folder_count(&account, "Büro & Köln").await.unwrap(), (0, 0));
         // The command connection still has the watched mailbox selected.
         assert!(cmds.folder_mails(&account, "INBOX", 5).await.is_ok());
     }

@@ -1,6 +1,6 @@
 # TODO
 
-<!-- Nächste Kennungen: T189, I7. -->
+<!-- Nächste Kennungen: T192, I7. -->
 
 ## Offene Punkte
 <!-- Fragestellungen, offene Entscheidungen, notwendige Abklärungen -->
@@ -9,12 +9,6 @@
 
 - [ ] T3 Meldung neuer Mails: Ruhezeiten, Neustart des Dienstes nach dem Einschalten des Handys
   - Warum: E6 meldet im Takt oder sofort; offen sind Ruhezeiten (nachts keine Meldung) und der Dienst, der nach einem Neustart erst mit dem nächsten Öffnen der App wieder läuft (Android erlaubt den Start dieser Dienstart beim Hochfahren nicht).
-- [ ] T85 „Mit Google anmelden“ (OAuth2) zusätzlich zum App-Passwort?
-  - Warum: App-Passwörter fehlen bei manchen Konten; Google verlangt für den OAuth2-Zugriff eine Prüfung der App. Vorschlag: erst angehen, wenn Maillet an andere geht.
-  - Siehe: docs/BEWERTUNG-2026-12-22.md#anmeldung-app-passwort-oder-mit-google-anmelden
-- [ ] T86 OAuth2 für Outlook.com und Hotmail (ändert A4)?
-  - Warum: Ohne OAuth2 lässt sich am Handy kein Microsoft-Konto nutzen. Vor dem Bau mit einem Testkonto prüfen, ob IMAP und SMTP gehen.
-  - Siehe: docs/BEWERTUNG-2026-12-22.md#weitere-anbieter
 
 ### Desktop
 
@@ -27,7 +21,7 @@
 ### Android
 
 - [ ] T81 Gmail: Alltag mit einem echten Konto
-  - Warum: Gmail ist der wichtigste Anbieter und an keinem echten Konto belegt.
+  - Warum: Gmail kommt gleich nach den Anbietern mit DAV (A73) und ist an keinem echten Konto belegt.
   - Fertig, wenn: ein Tag auf Handy und Desktop ohne doppelte, liegengebliebene oder falsch einsortierte Mails läuft (Einrichten, „Sofort“, Erledigt mit Rückgängig, Merken, „Antwort erwartet“, Entwurf, Spam und Papierkorb leeren; zusammen mit T25 und T27).
   - Siehe: docs/BEWERTUNG-2026-12-22.md
 - [ ] T82 Gmail: Suchtreffer nur einmal
@@ -42,10 +36,9 @@
   - Warum: Ohne 2-Stufen-Bestätigung gibt es kein App-Passwort, und nach einer Passwortänderung bei Google ist es ungültig.
   - Fertig, wenn: die Kontoseite beides nennt, zum App-Passwort verlinkt und eine abgelehnte Anmeldung verständlich erklärt.
   - Siehe: docs/BEWERTUNG-2026-12-22.md
-- [ ] T87 Passwort-Anbieter an echten Konten prüfen
-  - Warum: GMX, WEB.DE, T-Online und IONOS stehen in der Anbieterliste, keiner ist erprobt.
-  - Fertig, wenn: die geprüften Einträge in der Liste `tested` tragen.
-  - Siehe: docs/BEWERTUNG-2026-12-22.md
+- [ ] T87 Posteo und Fastmail: Einträge der Anbieterliste prüfen
+  - Warum: Beide bieten Mail, Kalender und Kontakte über offene Protokolle; ein Testkonto gibt es nicht.
+  - Fertig, wenn: Server, Anmeldung und Hinweise mit den Anleitungen der Anbieter übereinstimmen. GMX, WEB.DE, T-Online und IONOS bleiben in der Liste, werden vorerst aber nicht geprüft.
 - [ ] T88 Server aus der eigenen Domain ermitteln
   - Warum: Wer eine eigene Domain bei IONOS, STRATO oder anderen hat, trägt die Server heute von Hand ein.
   - Fertig, wenn: die Adresse genügt, um IMAP und SMTP vorzuschlagen (Autoconfig, MX).
@@ -155,14 +148,14 @@
   - Fertig, wenn: wie bei Android gegen echte Server geprüft (Gmail und ein IONOS-/Fastmail-Konto, Android-T25): Stern an der gesendeten Kopie auch dort, wo der Dienst selbst ablegt, „ANTWORT DA“ in Im Blick, Ende des Sterns mit der Entscheidung über die Antwort.
 - [ ] T120 Bedienkonzept und Doku nachziehen
   - Stand: `desktop/docs/Bedienkonzept.md`, `desktop/docs/Aktionen.md` und `desktop/IDEAS.md` sind am 2026-12-13 nachgezogen; README, Paketbeschreibung und die Bilder Im Blick, Gemerkt und Code-Popup am 2026-12-19. Offen sind `desktop/docs/Aktionen.md` §8 (beschreibt Schalter je Aktion, gebaut ist nur „Löschen erlauben“) und der Kommentar zu den Aktionen in `desktop/dist/app.html`.
-  - Fertig, wenn: auch `desktop/docs/accounts.md`, `desktop/docs/outlook.md`, die übrigen Bilder (`desktop/docs/screenshots/make.py`) (`desktop/docs/screenshots/make.py`, Bild des Aufgaben-Boards) dem Stand entsprechen; die Abweichung von Abschnitt 3.3 des gemeinsamen Konzepts (T104) ist im Kit eingetragen.
+  - Fertig, wenn: auch `desktop/docs/accounts.md`, die übrigen Bilder (`desktop/docs/screenshots/make.py`) (`desktop/docs/screenshots/make.py`, Bild des Aufgaben-Boards) dem Stand entsprechen; die Abweichung von Abschnitt 3.3 des gemeinsamen Konzepts (T104) ist im Kit eingetragen.
 - [ ] T121 Praxistest Popup und Seitenleiste
   - Warum: Version 0.8.0 ist veröffentlicht; der Praxistest in Popup und Seitenleiste (Tray links und rechts) steht noch aus, dazu der Verweis „Desktop-Vorlage“ in `android/CLAUDE.md`.
   - Fertig, wenn: beide Fensterarten im Alltag geprüft sind.
 - [ ] T133 Gemeinsame Einstellungen im Ordner „Maillet“ auf dem Server
   - Warum: Kategorien und Einteilungs-Korrekturen liegen nur in der Einstellungsdatei dieses Rechners; das Handy braucht sie (A53, Android-T37).
-  - Fertig, wenn: der Desktop die Einstellungs-Mail im Ordner „Maillet“ liest und schreibt wie Android, die bisherigen Kategorien und Korrekturen beim ersten Start dorthin übernimmt und nie Zugangsdaten darin stehen. Bei Outlook-Konten (Graph) klären, ob der Weg gleich geht.
-  - Stand 2026-12-16: gebaut wie Android-A61 (`desktop/src-tauri/src/base/shared.rs`, `desktop/src-tauri/src/app/shared_sync.rs`), Tests grün; Graph-Konten bleiben vorerst außen vor; offen ist die Probe an einem echten Konto.
+  - Fertig, wenn: der Desktop die Einstellungs-Mail im Ordner „Maillet“ liest und schreibt wie Android, die bisherigen Kategorien und Korrekturen beim ersten Start dorthin übernimmt und nie Zugangsdaten darin stehen.
+  - Stand 2026-12-16: gebaut wie Android-A61 (`desktop/src-tauri/src/base/shared.rs`, `desktop/src-tauri/src/app/shared_sync.rs`), Tests grün; offen ist die Probe an einem echten Konto.
 - [ ] T135 Signatur je Konto
   - Warum: Fehlt; sichtbar im Text, über dem Zitat, gespeichert in T133.
   - Fertig, wenn: dieselbe Signatur am Desktop und am Handy steht.
@@ -267,7 +260,7 @@
   - Fertig, wenn: jede Probe durchgegangen und Auffälliges als eigene Aufgabe eingetragen ist.
   - [ ] Suche: Suchen mit jedem Filter liefert die passenden Mails, Esc führt zurück (mit Demodaten geprüft, Praxistest offen).
   - [ ] Begriffe und Merken: Ein Tag Alltag ohne `Tasks`-Ordner und ohne Pin; Altbestand aus `Tasks` bleibt sichtbar, bis er erledigt ist; Wörter wie in Android.
-  - [ ] Ordnerrollen und Postfächer: Dieselben Konten zeigen am Desktop und in Android dieselben Namen (Gmail, IONOS, Fastmail, Proton Bridge geprüft).
+  - [ ] Ordnerrollen und Postfächer: Dieselben Konten zeigen am Desktop und in Android dieselben Namen (mailbox.org und Gmail geprüft).
   - [ ] Mail-Dienste aus der Anbieterliste: Je ein Konto bei einem Dienst mit `password` und einem mit `app-password` ist ohne Handeingabe von Servern eingerichtet; IMAP und SMTP werden geprüft.
   - [ ] Senden im Kern: Tests gegen den lokalen SMTP-Testserver laufen; eine Mail geht an ein echtes Postfach und liegt danach in „Gesendet“.
   - [ ] Ehrlicher Eingang: Eine Mail, die zehn Tage unentschieden liegt, steht noch da; ein großer Testeingang ist nach „Ins Archiv“ bis auf die letzten 14 Tage und Gemerktes leer; die Tray-Zahl ist null genau bei „Alles entschieden.“
@@ -287,12 +280,12 @@
 - I5 Gmails Kategorien (Werbung, Soziales) für „Nebenbei“ nutzen
   - Gmail teilt schon ein; über die IMAP-Erweiterung `X-GM-RAW` abfragbar.
 - I6 Weitere Einträge in der Anbieterliste (freenet, AOL, Vodafone, mail.de, Zoho)
-  - Nur Daten, kein neuer Code; die Anmeldeart vorher prüfen.
+  - Nur Daten, kein neuer Code; die Anmeldeart vorher prüfen, keine Dienste mit App-Registrierung (A73).
 
 ### Desktop
 
 - I1 Schreiben ausbauen (Android-T14)
-  - Erledigt: Anhänge und Vorschläge aus „Gesendet“; CardDAV und Postausgang sind T147 und T148. Offen als Idee: Senden über Outlook/Microsoft Graph (`Mail.Send`, neu anmelden).
+  - Erledigt: Anhänge und Vorschläge aus „Gesendet“; CardDAV und Postausgang sind T147 und T148.
 - I2 Antworten ausbauen (aus den früheren Ideen B5, B6, B11; die Frage „eigener Editor“ ist mit P7/P8 entschieden)
   - Schnellantworten: Textbausteine mit Platzhaltern, per Kürzel wählbar; ein Baustein kann eine Folgeaktion haben („Bin dran“ merkt, „Erledigt“ archiviert).
   - Delegieren: Mail weiterleiten und im selben Schritt „Warte auf: Name“ merken.

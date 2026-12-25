@@ -11,8 +11,6 @@ use crate::base::config::{self, AccountConfig};
 
 /// Mails moved per call: small enough for a steady progress and a quick stop.
 const CHUNK: usize = 200;
-/// Microsoft Graph moves one mail per request.
-const CHUNK_GRAPH: usize = 25;
 
 /// Days since 1970-01-01 (UTC) of today.
 fn today() -> i64 {
@@ -60,8 +58,7 @@ pub struct OldChunk {
 pub async fn old_archive(state: State<'_, AppState>, account_id: String, cutoff: i64) -> Result<OldChunk, String> {
     let account = account_by_id(&state, &account_id).await?;
     let (_, old) = state.commands.old_inbox(&account, cutoff).await.map_err(err)?;
-    let size = if account.is_graph() { CHUNK_GRAPH } else { CHUNK };
-    let chunk = &old[..old.len().min(size)];
+    let chunk = &old[..old.len().min(CHUNK)];
     if chunk.is_empty() {
         return Ok(OldChunk { moved: 0, left: 0, undo: OldMoved { account_id, folder: String::new(), message_ids: vec![] } });
     }

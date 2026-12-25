@@ -94,13 +94,14 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
         address = v
         if (existing != null || chosen != null) return
         val p = list.find(v)
-        if (p != null) apply(p, v)
+        if (p != null && p.signInSupported) apply(p, v)
+        else if (p != null) { imapHost = ""; smtpHost = "" }
         else guessServers(v)?.let { g -> imapHost = g.imapHost; smtpHost = g.smtpHost; imapPort = g.imapPort.toString(); smtpPort = g.smtpPort.toString(); user = "" }
     }
 
     val ok = address.contains('@') && imapHost.isNotBlank() && smtpHost.isNotBlank() && (password.isNotEmpty() || existing != null)
     if (picking) {
-        ProviderPicker(list.providers, onDone, onPick = { p -> chosen = p; if (p != null) apply(p, address); picking = false })
+        ProviderPicker(list.offered, onDone, onPick = { p -> chosen = p; if (p != null) apply(p, address); picking = false })
         return
     }
     SubFrame(stringResource(if (existing == null) R.string.add_account else R.string.edit_account), onDone) {
@@ -190,11 +191,11 @@ private fun ProviderCard(p: MailProvider) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val warn = !p.signInSupported
     Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).background(if (warn) mq.amberSoft else mq.accentSoft).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.provider_known, p.name), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = if (warn) mq.amber else mq.accent, fontSize = 15.sp)
+        Text(stringResource(if (warn) R.string.provider_unsupported else R.string.provider_known, p.name), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = if (warn) mq.amber else mq.accent, fontSize = 15.sp)
         if (warn) Text(stringResource(R.string.provider_oauth), color = mq.amber, fontSize = 14.sp)
         else if (p.method == "app-password") Text(stringResource(R.string.provider_app_password), fontSize = 14.sp)
-        p.note()?.let { Text(it, fontSize = 14.sp) }
-        (p.appPasswordLink ?: p.docsLink)?.let { link ->
+        if (!warn) p.note()?.let { Text(it, fontSize = 14.sp) }
+        if (!warn) (p.appPasswordLink ?: p.docsLink)?.let { link ->
             Text(
                 stringResource(if (p.appPasswordLink != null) R.string.provider_open_app_password else R.string.provider_open_docs), color = mq.accent,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, fontSize = 14.sp,

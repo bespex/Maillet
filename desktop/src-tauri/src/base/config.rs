@@ -32,8 +32,7 @@ pub enum Security {
 pub enum AccountKind {
     #[default]
     Imap,
-    /// Microsoft 365 / Outlook.com via Microsoft Graph. `pass` holds the
-    /// OAuth refresh token, `server` is `graph.microsoft.com`.
+    /// Microsoft 365 / Outlook.com, up to 0.10. Only still read, so that such an account can be named and removed.
     Graph,
 }
 
@@ -79,19 +78,13 @@ pub struct AccountConfig {
     pub archive_folder: String,
     #[serde(default, skip_serializing_if = "is_imap")]
     pub kind: AccountKind,
-    /// Graph only: the app registration (client ID) used to sign in.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub client_id: String,
-    /// Graph only: `organizations`, `common`, `consumers` or a tenant ID.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub tenant: String,
     /// Sender address when the login name is not one (e.g. iCloud). Empty = the login name.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub address: String,
     /// The user's name as recipients see it. Empty = the address alone.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub display_name: String,
-    /// Outgoing server; not set for Graph accounts (they only read and decide).
+    /// Outgoing server.
     #[serde(default, skip_serializing_if = "is_unset")]
     pub smtp: SmtpConfig,
     /// Fixed on creation, kept on rename; assigns rules to this account.
@@ -145,8 +138,6 @@ impl Default for AccountConfig {
             disabled: false,
             archive_folder: String::new(),
             kind: AccountKind::Imap,
-            client_id: String::new(),
-            tenant: String::new(),
             address: String::new(),
             display_name: String::new(),
             smtp: SmtpConfig::default(),
@@ -317,7 +308,7 @@ pub fn load_config() -> Result<AppConfig> {
 /// Folder names stored as the server writes them (`Entw&APw-rfe`, up to 0.7.3) become plain text.
 fn readable_folders(config: &mut AppConfig) {
     use crate::mail::utf7::decode;
-    for a in config.accounts.iter_mut().filter(|a| !a.is_graph()) {
+    for a in config.accounts.iter_mut().filter(|a| !a.is_retired()) {
         a.mailbox = decode(&a.mailbox);
         a.archive_folder = decode(&a.archive_folder);
     }
@@ -390,14 +381,10 @@ fn is_imap(kind: &AccountKind) -> bool {
 }
 
 impl AccountConfig {
-    pub fn is_graph(&self) -> bool {
+    /// Of a kind Maillet no longer reads: listed with a note, never connected.
+    pub fn is_retired(&self) -> bool {
         self.kind == AccountKind::Graph
     }
-}
-
-/// Saves a renewed secret (Graph: the rotated refresh token) of an account.
-pub fn store_secret(account_id: &str, secret: &str) -> Result<()> {
-    store_password(account_id, secret)
 }
 
 fn keyring_entry(account_id: &str) -> Result<Entry> {
@@ -887,7 +874,7 @@ pub async fn accounts_with_passwords_in(config: &SharedConfig) -> Result<Vec<Acc
     let mut accounts = config.lock().await.accounts.clone();
     accounts.retain(|a| !a.disabled);
     off_thread(move || {
-        for account in &mut accounts {
+        for account in accounts.iter_mut().filter(|a| !a.is_retired()) {
             account.pass = load_password(&account.id).unwrap_or_default();
         }
         Ok(accounts)

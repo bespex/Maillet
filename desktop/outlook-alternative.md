@@ -122,5 +122,4 @@ Tipp: `Tasks/In Progress` klein halten (z. B. höchstens drei Mails) – sonst i
 ## Später zu Maillet wechseln
 
 Die Ordner sind dieselben, die Maillet verwendet (`Tasks`, `Tasks/In Progress`, `Tasks/Done`, erledigte
-neue Mails im Archiv). Gibt die IT Maillet später frei (siehe `docs/outlook.md`), übernimmt Maillet
-die vorhandenen Aufgaben ohne Umbau.
+neue Mails im Archiv). Direkt mit Microsoft 365 verbindet sich Maillet nicht (A73).
