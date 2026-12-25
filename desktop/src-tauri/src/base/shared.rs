@@ -222,11 +222,10 @@ pub fn track(known: Option<&Entries>, current: &BTreeMap<String, Value>, manages
 pub fn focus(global: &Entries) -> Option<Value> {
     let e = global.get(FOCUS)?;
     let from = e.v.get("id")?.as_str().and(e.v.get("from").and_then(Value::as_str)).unwrap_or_default().to_lowercase();
-    if let Some(s) = global.get(&format!("sender/addr:{from}")) {
-        if s.v.get("box").and_then(Value::as_str) == Some("aside") && s.t >= e.t {
+    if let Some(s) = global.get(&format!("sender/addr:{from}"))
+        && s.v.get("box").and_then(Value::as_str) == Some("aside") && s.t >= e.t {
             return None;
         }
-    }
     e.v.get("id").is_some().then(|| e.v.clone())
 }
 
@@ -449,11 +448,10 @@ pub async fn run<S: SettingsStore>(
     }
     // "home" changes only by a new choice, never by its absence; its label goes with it.
     let mut global = track(known.global.as_ref(), &current.global, |k| manages_global(k) && k != HOME && k != HOME_LABEL, now);
-    if current.chosen {
-        if let Some(h) = current.global.get(HOME) {
+    if current.chosen
+        && let Some(h) = current.global.get(HOME) {
             global.insert(HOME.into(), Entry { v: h.clone(), t: now.into() });
         }
-    }
     let chosen = global.get(HOME).is_some_and(|e| e.t == now);
     let mut found: Vec<(usize, Vec<(u32, Doc)>)> = vec![];
     for (i, s) in stores.iter().enumerate() {

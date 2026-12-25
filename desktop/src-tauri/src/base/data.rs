@@ -73,11 +73,10 @@ pub async fn load<T: Dataset>(source: &Source) -> T {
     let fetched = match fetch(source.path).await {
         Ok(json) => match T::parse(&json) {
             Ok(_) => {
-                if let Some(d) = dir.as_deref() {
-                    if let Err(e) = std::fs::write(d.join(source.cache), &json) {
+                if let Some(d) = dir.as_deref()
+                    && let Err(e) = std::fs::write(d.join(source.cache), &json) {
                         tracing::warn!("{}: cache not written: {e}", source.path);
                     }
-                }
                 Some(json)
             }
             Err(e) => {

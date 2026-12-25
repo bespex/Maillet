@@ -336,13 +336,13 @@ fn match_prefix(url: &str, prefix: &str, depth: u8) -> Option<String> {
 /// HTML is searched first since its `href`s hold the untruncated links.
 fn find_link(body: &MailBody, prefix: &str) -> Option<String> {
     let html = body.html.replace("&amp;", "&");
-    let found = [html.as_str(), body.text.as_str()].into_iter().find_map(|src| {
+    
+    [html.as_str(), body.text.as_str()].into_iter().find_map(|src| {
         URL_RE
             .find_iter(src)
             .map(|m| m.as_str().trim_end_matches(['.', ',', ';', ':', '!', '?']))
             .find_map(|url| match_prefix(url, prefix, 3))
-    });
-    found
+    })
 }
 
 impl CompiledRule {

@@ -2654,7 +2654,6 @@ dependencies = [
  "dbus-secret-service",
  "dirs",
  "futures-util",
- "gdkx11",
  "gtk",
  "keyring",
  "ksni",
@@ -2679,7 +2678,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
- "x11-dl",
 ]
 
 [[package]]

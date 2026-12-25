@@ -266,11 +266,10 @@ pub async fn read(app: &AppHandle, id: &str) -> Option<Answer> {
         // Archived meanwhile, or brought back: look in the others too.
         let mut folders = vec![];
         for folder in [folder, Folder::Inbox, Folder::Archive] {
-            if let Ok(Some(path)) = path(state, &account, folder).await {
-                if !folders.contains(&path) {
+            if let Ok(Some(path)) = path(state, &account, folder).await
+                && !folders.contains(&path) {
                     folders.push(path);
                 }
-            }
         }
         let content = state.commands.content_by_message_id(&account, folders, mid).await.map_err(offline)?;
         let known = state.store.snapshot().mails.into_iter().find(|m| m.message_id.as_deref() == Some(mid));

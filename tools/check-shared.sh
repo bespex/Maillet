@@ -15,4 +15,5 @@ check desktop/src-tauri/data/code-words-v1.json android/mailcore/src/main/resour
 check desktop/src-tauri/src/features/otp/code-cases.json android/mailcore/src/test/resources/code-cases.json
 check desktop/src-tauri/src/mail/unsubscribe-cases.json android/mailcore/src/test/resources/unsubscribe-cases.json
 check desktop/src-tauri/src/mail/invite-cases.json android/mailcore/src/test/resources/invite-cases.json
+check desktop/src-tauri/src/mail/classify-cases.json android/mailcore/src/test/resources/classify-cases.json
 exit $status

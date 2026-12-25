@@ -32,10 +32,9 @@ pub fn from_old_identifiers(new: &str, old: &[&str]) {
         if target.exists() {
             continue;
         }
-        if let Some(source) = old.iter().map(|o| base.join(o)).find(|p| p.is_dir()) {
-            if let Err(e) = fs::rename(&source, &target) {
+        if let Some(source) = old.iter().map(|o| base.join(o)).find(|p| p.is_dir())
+            && let Err(e) = fs::rename(&source, &target) {
                 eprintln!("{}: could not move {} to {}: {e}", new, source.display(), target.display());
             }
-        }
     }
 }

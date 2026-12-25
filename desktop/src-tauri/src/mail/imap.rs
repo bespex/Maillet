@@ -1004,11 +1004,11 @@ impl AsyncOp<Vec<(u32, String)>> for ReadSettings {
 pub(crate) fn settings_text(raw: &[u8]) -> Option<String> {
     use mail_parser::MimeHeaders;
     let msg = mail_parser::MessageParser::default().parse(raw)?;
-    let text = msg
+    
+    msg
         .attachments()
         .find(|p| p.attachment_name() == Some(crate::base::shared::FILE) || p.content_type().is_some_and(|c| c.c_type.eq_ignore_ascii_case("application") && c.subtype().is_some_and(|t| t.eq_ignore_ascii_case("json"))))
-        .map(|p| String::from_utf8_lossy(p.contents()).to_string());
-    text
+        .map(|p| String::from_utf8_lossy(p.contents()).to_string())
 }
 
 struct DeleteUids {
@@ -1144,12 +1144,11 @@ impl AsyncOp<bool> for FindMessageId {
             let uids = with_timeout(s.uid_search(format!("NOT DELETED HEADER Message-ID \"{id}\""))).await?;
             if self.remove {
                 for uid in &uids {
-                    if let Some(trash) = &trash {
-                        if !gmail_sent(s, *uid, &self.folder, &self.mailbox).await? {
+                    if let Some(trash) = &trash
+                        && !gmail_sent(s, *uid, &self.folder, &self.mailbox).await? {
                             move_to(s, *uid, trash).await?;
                             continue;
                         }
-                    }
                     let _: Vec<_> = with_timeout(s.uid_store(uid.to_string(), "+FLAGS.SILENT (\\Deleted)")).await?.try_collect().await?;
                     // Servers without UIDPLUS refuse this; the mail is marked as deleted, which hides it.
                     if let Ok(gone) = with_timeout(s.uid_expunge(uid.to_string())).await {

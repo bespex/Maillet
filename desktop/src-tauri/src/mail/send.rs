@@ -383,11 +383,10 @@ pub async fn save_draft(commands: &Commands, account: &AccountConfig, out: &Outg
 async fn store_draft(commands: &Commands, account: &AccountConfig, out: &Outgoing, built: &Built) -> Result<String> {
     let drafts = commands.role_folder(account, "drafts").await?;
     commands.append(account, &drafts, "(\\Seen \\Draft)", &built.raw).await.context("The draft could not be saved on the server")?;
-    if let Some(old) = out.draft.as_deref().filter(|d| !d.trim().is_empty()) {
-        if let Err(e) = commands.remove_message_id(account, &drafts, old).await {
+    if let Some(old) = out.draft.as_deref().filter(|d| !d.trim().is_empty())
+        && let Err(e) = commands.remove_message_id(account, &drafts, old).await {
             tracing::warn!("[{}] the replaced draft stays: {e:#}", account.label);
         }
-    }
     Ok(drafts)
 }
 

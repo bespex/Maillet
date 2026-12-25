@@ -461,4 +461,27 @@ Content-Type: text/html; charset=utf-8\r\n\r\n";
         assert_eq!(tidy_text("\n\n  \nStart"), "Start");
     }
 
+    #[test]
+    fn test_classification_cases_shared_with_android() {
+        let cases: serde_json::Value = serde_json::from_str(include_str!("classify-cases.json")).unwrap();
+        for c in cases.as_array().unwrap() {
+            let name = c["name"].as_str().unwrap();
+            let mut raw = format!("From: {}\r\nSubject: Test\r\n", c["from"].as_str().unwrap());
+            for (key, hdr) in [
+                ("list_unsubscribe", "List-Unsubscribe"),
+                ("list_id", "List-Id"),
+                ("precedence", "Precedence"),
+                ("auto_submitted", "Auto-Submitted"),
+            ] {
+                if let Some(v) = c[key].as_str() {
+                    raw.push_str(&format!("{hdr}: {v}\r\n"));
+                }
+            }
+            raw.push_str("\r\n");
+            let s = summarize(&ORIGIN, raw.as_bytes(), b"x");
+            assert_eq!(s.why, c["why"].as_str(), "{name}");
+            assert_eq!(s.bulk, c["why"].is_string(), "{name}");
+        }
+    }
+
 }

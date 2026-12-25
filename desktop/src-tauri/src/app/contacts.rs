@@ -82,14 +82,13 @@ impl Contacts {
     /// What the last run knew, without network and keyring.
     pub fn load(config: &AppConfig) -> Self {
         let mut inner = Inner { login: config.contacts.clone(), ..Inner::default() };
-        if let Some((login, saved)) = inner.login.as_ref().zip(read_saved()) {
-            if saved.address == login.access.address && saved.user == login.access.user {
+        if let Some((login, saved)) = inner.login.as_ref().zip(read_saved())
+            && saved.address == login.access.address && saved.user == login.access.user {
                 inner.contacts = saved.cards.contacts();
                 inner.people = people(&inner.contacts);
                 inner.cards = saved.cards;
                 inner.read_at = Some(saved.read_at);
             }
-        }
         let kept = config::config_dir().ok().map(|d| d.join(PROVIDERS));
         Self { inner: Mutex::new(inner), wake: Condvar::new(), providers: Providers::load(kept) }
     }

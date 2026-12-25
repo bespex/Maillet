@@ -121,11 +121,10 @@ impl Dataset for ProviderList {
                     bail!("{}: server {:?}:{} is invalid", p.id, s.host, s.port);
                 }
             }
-            if let Some(n) = &p.note {
-                if n.de.is_empty() || n.en.is_empty() {
+            if let Some(n) = &p.note
+                && (n.de.is_empty() || n.en.is_empty()) {
                     bail!("{}: note needs both languages", p.id);
                 }
-            }
             for u in [&p.links.app_password, &p.links.docs].into_iter().flatten() {
                 if !is_https(u) {
                     bail!("{}: link {u:?} must be https", p.id);

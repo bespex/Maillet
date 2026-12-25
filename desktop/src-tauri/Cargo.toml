@@ -1,7 +1,7 @@
 [package]
 name = "maillet"
 version = "0.10.1"
-edition = "2021"
+edition = "2024"
 rust-version = "1.90"
 description = "Mail inbox in your tray: new mails and login codes at a glance – by be-spex"
 authors = ["Bert Speckels <skrrytch@speckels.net>"]
@@ -50,10 +50,13 @@ lettre = { version = "0.11.26", default-features = false, features = ["smtp-tran
 [target.'cfg(target_os = "linux")'.dependencies]
 # Checking whether the keyring is locked (the backend of `keyring`), see base/config.rs
 dbus-secret-service = "4"
-# Activating the popup window on X11 (focus-stealing prevention), see app/windows.rs
 gtk = "0.19"
-gdkx11 = "0.19"
-x11-dl = "2.21"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

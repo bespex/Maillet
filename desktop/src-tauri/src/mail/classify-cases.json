@@ -1,0 +1,18 @@
+[
+  {"name": "plain person mail", "from": "anna@example.org", "list_unsubscribe": null, "list_id": null, "precedence": null, "auto_submitted": null, "why": null},
+  {"name": "newsletter via List-Unsubscribe", "from": "news@shop.example", "list_unsubscribe": "<https://shop.example/unsub>", "list_id": null, "precedence": null, "auto_submitted": null, "why": "newsletter"},
+  {"name": "List-Unsubscribe beats List-Id and noreply", "from": "noreply@shop.example", "list_unsubscribe": "<https://shop.example/unsub>", "list_id": "<news.shop.example>", "precedence": "bulk", "auto_submitted": "auto-generated", "why": "newsletter"},
+  {"name": "mailing list via List-Id", "from": "alice@lists.example", "list_unsubscribe": null, "list_id": "<dev.lists.example>", "precedence": null, "auto_submitted": null, "why": "list"},
+  {"name": "mailing list via Precedence: list", "from": "alice@lists.example", "list_unsubscribe": null, "list_id": null, "precedence": "List", "auto_submitted": null, "why": "list"},
+  {"name": "bulk via Precedence: bulk", "from": "info@service.example", "list_unsubscribe": null, "list_id": null, "precedence": "bulk", "auto_submitted": null, "why": "bulk"},
+  {"name": "bulk via Precedence: junk", "from": "info@service.example", "list_unsubscribe": null, "list_id": null, "precedence": "JUNK", "auto_submitted": null, "why": "bulk"},
+  {"name": "auto-generated mail", "from": "jira@company.example", "list_unsubscribe": null, "list_id": null, "precedence": null, "auto_submitted": "auto-generated", "why": "auto"},
+  {"name": "auto-replied out-of-office", "from": "bob@company.example", "list_unsubscribe": null, "list_id": null, "precedence": null, "auto_submitted": "auto-replied", "why": "auto"},
+  {"name": "Auto-Submitted: no is a person", "from": "bob@company.example", "list_unsubscribe": null, "list_id": null, "precedence": null, "auto_submitted": "no", "why": null},
+  {"name": "noreply sender", "from": "noreply@bank.example", "list_unsubscribe": null, "list_id": null, "precedence": null, "auto_submitted": null, "why": "noreply"},
+  {"name": "no-reply mixed case", "from": "No-Reply@bank.example", "list_unsubscribe": null, "list_id": null, "precedence": null, "auto_submitted": null, "why": "noreply"},
+  {"name": "do_not_reply sender", "from": "do_not_reply@shop.example", "list_unsubscribe": null, "list_id": null, "precedence": null, "auto_submitted": null, "why": "noreply"},
+  {"name": "mailer-daemon sender", "from": "MAILER-DAEMON@mx.example", "list_unsubscribe": null, "list_id": null, "precedence": null, "auto_submitted": null, "why": "noreply"},
+  {"name": "bounce address with suffix", "from": "bounces+42@mailer.example", "list_unsubscribe": null, "list_id": null, "precedence": null, "auto_submitted": null, "why": "noreply"},
+  {"name": "person with noreply inside local part", "from": "jana.noreply.fan@firma.example", "list_unsubscribe": null, "list_id": null, "precedence": null, "auto_submitted": null, "why": null}
+]

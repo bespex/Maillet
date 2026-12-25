@@ -864,16 +864,13 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
         val mm = m as MimeMessage
         fun header(n: String) = mm.getHeader(n)?.firstOrNull()?.trim()
         val from = (mm.from?.firstOrNull() as? InternetAddress)?.let { Person(it.personal, it.address ?: "") }
-        val precedence = header("Precedence")?.lowercase()
-        val auto = header("Auto-Submitted")?.lowercase()
-        val why = when {
-            header("List-Unsubscribe") != null -> "newsletter"
-            header("List-Id") != null || precedence == "list" -> "list"
-            precedence == "bulk" || precedence == "junk" -> "bulk"
-            auto != null && auto != "no" -> "auto"
-            from?.address?.substringBefore('@')?.lowercase()?.let { NOREPLY.matches(it) } == true -> "noreply"
-            else -> null
-        }
+        val why = classifyBulk(
+            from = from?.address,
+            listUnsubscribe = header("List-Unsubscribe"),
+            listId = header("List-Id"),
+            precedence = header("Precedence"),
+            autoSubmitted = header("Auto-Submitted"),
+        )
         return MailSummary(
             folder = f.fullName,
             uid = f.getUID(m),
@@ -942,6 +939,26 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
 
         /** The role of a folder: see [FolderRoles]. */
         fun roleOf(fullName: String, attributes: List<String>): FolderRole? = FolderRoles.roleOf(fullName, attributes)
+
+        /** Why a mail counts as bulk/automatic (`newsletter`, `list`, `bulk`, `auto`, `noreply`) or `null` for a person. */
+        fun classifyBulk(
+            from: String?,
+            listUnsubscribe: String?,
+            listId: String?,
+            precedence: String?,
+            autoSubmitted: String?,
+        ): String? {
+            val prec = precedence?.trim()?.lowercase()
+            val auto = autoSubmitted?.trim()?.lowercase()
+            return when {
+                listUnsubscribe != null -> "newsletter"
+                listId != null || prec == "list" -> "list"
+                prec == "bulk" || prec == "junk" -> "bulk"
+                auto != null && auto != "no" -> "auto"
+                isNoReply(from) -> "noreply"
+                else -> null
+            }
+        }
     }
 }
 

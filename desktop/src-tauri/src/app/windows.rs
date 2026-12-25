@@ -393,47 +393,13 @@ fn activate_x11(w: &WebviewWindow) {
 
 #[cfg(target_os = "linux")]
 fn request_activation(w: &WebviewWindow) {
-    let window = w.clone();
-    let _ = w.run_on_main_thread(move || {
-        use gtk::prelude::{Cast, WidgetExt};
-        let Ok(gtk_window) = window.gtk_window() else { return };
-        let Some(gdk_window) = gtk_window.window() else { return };
-        let Ok(x11_window) = gdk_window.downcast::<gdkx11::X11Window>() else { return };
-        send_active_window(x11_window.xid());
-    });
+    if let Ok(title) = w.title() {
+        bespex_desktop::platform::activate_window(&title);
+    }
 }
 
 #[cfg(not(target_os = "linux"))]
 fn activate_x11(_w: &WebviewWindow) {}
-
-#[cfg(target_os = "linux")]
-fn send_active_window(xid: u64) {
-    use x11_dl::xlib;
-    let Ok(x) = xlib::Xlib::open() else { return };
-    // SAFETY: plain Xlib calls on a display opened and closed here.
-    unsafe {
-        let display = (x.XOpenDisplay)(std::ptr::null());
-        if display.is_null() {
-            return;
-        }
-        let root = (x.XDefaultRootWindow)(display);
-        let atom = (x.XInternAtom)(display, c"_NET_ACTIVE_WINDOW".as_ptr(), xlib::False);
-        let mut event: xlib::XEvent = std::mem::zeroed();
-        event.client_message = xlib::XClientMessageEvent {
-            type_: xlib::ClientMessage,
-            serial: 0,
-            send_event: xlib::True,
-            display,
-            window: xid as xlib::Window,
-            message_type: atom,
-            format: 32,
-            data: xlib::ClientMessageData::from([2, xlib::CurrentTime as i64, 0, 0, 0]),
-        };
-        (x.XSendEvent)(display, root, xlib::False, xlib::SubstructureRedirectMask | xlib::SubstructureNotifyMask, &mut event);
-        (x.XFlush)(display);
-        (x.XCloseDisplay)(display);
-    }
-}
 
 /// Pin or unpin: pinned, the popup stays open when another window gets the focus and the sidebar is
 /// kept above other windows (as in Tasqlet); unpinned, other windows may cover the sidebar.
