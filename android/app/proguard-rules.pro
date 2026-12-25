@@ -6,5 +6,7 @@
 -keep class org.eclipse.angus.activation.** { *; }
 -dontwarn java.beans.**
 -dontwarn javax.security.sasl.**
+-dontwarn javax.security.auth.callback.**
 -dontwarn javax.naming.**
 -dontwarn java.awt.**
+-dontwarn org.graalvm.nativeimage.**
