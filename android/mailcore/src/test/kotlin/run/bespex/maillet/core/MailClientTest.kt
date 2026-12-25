@@ -98,6 +98,67 @@ class MailClientTest {
     fun aMailingListIsBulkLikeOnTheDesktop() {
         deliver("club@verein.example", "Training", "Dienstag", "List-Id" to "<mitglieder.verein.example>")
         assertTrue(client.list("INBOX").single().bulk, "List-Id marks bulk mail")
+        assertEquals("list", client.list("INBOX").single().why)
+    }
+
+    @Test
+    fun aNewsletterTellsHowToLeaveIt() {
+        // The second line came with the mail: only the one the own provider put above it counts.
+        fun mail(first: String, second: String) = deliverRaw("""
+            Authentication-Results: mx.home.example; dkim=$first header.d=shop.example
+            Authentication-Results: mx.home.example; dkim=$second header.d=shop.example
+            From: News <news@shop.example>
+            Subject: $first
+            List-Unsubscribe: <https://shop.example/u>,
+             <mailto:me@test.example?subject=off>
+            List-Unsubscribe-Post: List-Unsubscribe=One-Click
+
+            Hello
+        """)
+        mail("pass", "fail"); mail("fail", "pass")
+        val (failed, passed) = client.list("INBOX").sortedBy { it.subject }
+        assertEquals("newsletter", passed.why)
+        assertEquals("https://shop.example/u", passed.unsubscribe?.oneClick)
+        assertEquals(null, failed.unsubscribe?.oneClick)
+        assertEquals(Unsubscribe.Outcome.Sent, Unsubscribe.leave(failed.unsubscribe!!) { client.send(it, saveCopy = false) })
+        assertEquals("unsubscribe", client.read("INBOX", client.list("INBOX").single { it.subject == "off" }.uid).text?.trim())
+        assertTrue(client.listFolders().none { it.role == FolderRole.SENT }, "no copy is kept")
+    }
+
+    @Test
+    fun anInvitationAndTheDraftThatAnswersIt() {
+        fun mail(id: String, method: String) = deliverRaw("""
+            Message-ID: <$id@x.example>
+            From: Mira <mira@x.example>
+            Subject: $id
+            MIME-Version: 1.0
+            Content-Type: multipart/alternative; boundary=b
+
+            --b
+            Content-Type: text/plain
+
+            Hello
+            --b
+            Content-Type: text/calendar; charset=utf-8; method=$method
+
+            BEGIN:VCALENDAR
+            METHOD:$method
+            BEGIN:VEVENT
+            DTSTART:20270112T173000Z
+            SUMMARY:Elternabend
+            END:VEVENT
+            END:VCALENDAR
+            --b--
+        """)
+        mail("asked", "REQUEST"); mail("answered", "REPLY")
+        val mails = client.list("INBOX").associateBy { it.subject }
+        assertEquals("request", mails.getValue("asked").invite)
+        assertEquals(null, mails.getValue("answered").invite)
+        val body = client.read("INBOX", mails.getValue("asked").uid)
+        assertEquals("Elternabend", body.invite?.title)
+        assertEquals("Hello", body.text?.trim())
+        client.saveDraft(Outgoing(to = listOf("mira@x.example"), subject = "Re: asked", text = "Gern", inReplyTo = mails.getValue("asked").messageId))
+        assertEquals("<asked@x.example>", client.followUps("Wartet", "Tasks").drafts.single().inReplyTo)
     }
 
     private fun deliverRaw(text: String) =
@@ -457,6 +518,41 @@ class MailClientTest {
             deliver("a@x.example", "Fresh", "x")
             assertTrue(got.await(10, TimeUnit.SECONDS), "IDLE reports the new mail")
             assertEquals(listOf("Fresh"), subjects)
+        } finally {
+            watcher.stop()
+        }
+    }
+
+    @Test
+    fun tellsWhichAnnouncedMailsWereDecidedElsewhere() {
+        listOf("read", "deleted", "starred", "read later", "waiting").forEach { deliver("a@x.example", it, "x") }
+        val uid = client.list("INBOX").associate { it.subject to it.uid }
+        val told = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>().apply { addAll(uid.values) }
+        val gone = java.util.concurrent.LinkedBlockingQueue<Set<Long>>()
+        val connected = CountDownLatch(1)
+        val watcher = IdleWatcher(
+            client, askSeconds = 1, onNew = {}, onState = { if (it is IdleWatcher.State.Connected) connected.countDown() },
+            announced = { told.toSet() }, onDecided = { told -= it; gone += it },
+        )
+        // Decided while there was no connection.
+        client.setSeen("INBOX", uid.getValue("read"), true)
+        watcher.start()
+        try {
+            assertTrue(connected.await(10, TimeUnit.SECONDS))
+            assertEquals(setOf(uid.getValue("read")), gone.poll(10, TimeUnit.SECONDS))
+            // While it waits in IDLE, by another client.
+            MailClient(account).use { other ->
+                other.delete("INBOX", uid.getValue("deleted"))
+                assertEquals(setOf(uid.getValue("deleted")), gone.poll(10, TimeUnit.SECONDS))
+                other.setFlagged("INBOX", uid.getValue("starred"), true)
+                assertEquals(setOf(uid.getValue("starred")), gone.poll(10, TimeUnit.SECONDS))
+                // Long after the last event: GreenMail tells of this only when asked.
+                Thread.sleep(2500)
+                other.setSeen("INBOX", uid.getValue("read later"), true)
+                assertEquals(setOf(uid.getValue("read later")), gone.poll(10, TimeUnit.SECONDS))
+            }
+            assertNull(gone.poll(1500, TimeUnit.MILLISECONDS), "the waiting mail keeps its notification")
+            assertEquals(setOf(uid.getValue("waiting")), client.undecided("INBOX", uid.values.toSet()))
         } finally {
             watcher.stop()
         }

@@ -370,7 +370,7 @@ fun FolderScreen(model: MailModel, place: Place, onOpen: (Item) -> Unit, onBack:
         }
         if (list.isEmpty() && errors.isEmpty()) Text(pluralStringResource(R.plurals.n_mails, 0, num(0)), color = mq.muted, fontSize = 17.sp, modifier = Modifier.padding(top = 24.dp))
         list.groupBy { dayGroup(it.mail.date) }.entries.forEachIndexed { i, (day, part) ->
-            Label(stringResource(day), top = if (i == 0) 0.dp else 24.dp, extra = if (i == 0) ({ DensitySwitch(model) }) else null)
+            Label(stringResource(day), top = if (i == 0) 0.dp else 24.dp)
             val drop: (String) -> Unit = { gone -> mails = mails?.filter { m -> m.key != gone } }
             when (place.role) {
                 FolderRole.INBOX -> MailList(model, part, onOpen, byDay = true) { inboxSwipes(model, it, drop) }

@@ -11,4 +11,8 @@ check desktop/src-tauri/data/empty-moments-v1.json android/app/src/main/assets/e
 check desktop/src-tauri/data/mail-providers-v1.json android/app/src/main/assets/mail-providers.json
 check desktop/src-tauri/data/folder-roles-v1.json android/app/src/main/assets/folder-roles.json
 check desktop/src-tauri/src/base/settings-merge-cases.json android/mailcore/src/test/resources/settings-merge-cases.json
+check desktop/src-tauri/data/code-words-v1.json android/mailcore/src/main/resources/run/bespex/maillet/core/code-words.json
+check desktop/src-tauri/src/features/otp/code-cases.json android/mailcore/src/test/resources/code-cases.json
+check desktop/src-tauri/src/mail/unsubscribe-cases.json android/mailcore/src/test/resources/unsubscribe-cases.json
+check desktop/src-tauri/src/mail/invite-cases.json android/mailcore/src/test/resources/invite-cases.json
 exit $status

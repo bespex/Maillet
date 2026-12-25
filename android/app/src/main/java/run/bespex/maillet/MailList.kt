@@ -85,11 +85,12 @@ fun MailList(
     val accounts by model.accounts.collectAsState()
     val density = minOf(chosen, most)
     val keys = items.map { it.key }
-    LaunchedEffect(keys, density) { if (density != Density.COMPACT) model.loadPreviews(items) }
+    LaunchedEffect(keys, density) { // One line shows no text, but it does name a code: that stands in the text of a mail that speaks of one or came just now.
+        if (density != Density.COMPACT) model.loadPreviews(items) else model.loadPreviews(items.filter { mayHoldCode(it) }) }
     val line = timeWidth() + 12.dp
     val cell = @Composable { item: Item ->
         key(item.key) {
-            val row = @Composable { MailRow(item, density, previews[item.key].orEmpty(), accounts.size > 1, age, byDay, quiet, item.key in seenNow) { onOpen(item) } }
+            val row = @Composable { MailRow(item, density, previews[item.key].orEmpty(), accounts.size > 1, age, byDay, quiet, seenNow[item.key] ?: item.mail.seen, chipOf(item, roleOf(model, item), previews[item.key].orEmpty())?.takeIf { quiet || it !is Chip.Why }?.let { c -> ({ FindingChip(model, item, c) }) }) { onOpen(item) } }
             if (swipes == null) row() else swipes(item).let { SwipeRow(it.right, it.left, joined = true) { Box(Modifier.background(mq.page)) { row() } } }
         }
     }
@@ -103,14 +104,16 @@ fun MailList(
  * state without colour; the sender is never bold.
  */
 @Composable
-private fun MailRow(item: Item, density: Density, preview: String, showAccount: Boolean, age: Boolean, byDay: Boolean, quiet: Boolean, seenNow: Boolean, onOpen: () -> Unit) {
+private fun MailRow(item: Item, density: Density, preview: String, showAccount: Boolean, age: Boolean, byDay: Boolean, quiet: Boolean, seen: Boolean, chip: (@Composable () -> Unit)?, onOpen: () -> Unit) {
     val ctx = LocalContext.current
     val m = item.mail
-    val unread = !m.seen && !seenNow && !item.outgoing
+    val unread = !seen && !item.outgoing
     val unreadText = stringResource(R.string.unread)
     val subject = m.subject.ifBlank { stringResource(R.string.no_subject) }
     val (stamp, clock) = if (age) ageText(ctx, m.date) to null else listTime(ctx, m.date, byDay)
     val ink = if (unread) mq.ink else mq.muted
+    // With large type a chip beside the subject would leave nothing of it: it moves below.
+    val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.25f
     val base = Modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable(onClick = onOpen).semantics { if (unread) stateDescription = unreadText }
     Row(base) {
         // Short of the row's ends, so that the strokes of unread neighbours stay apart.
@@ -129,17 +132,18 @@ private fun MailRow(item: Item, density: Density, preview: String, showAccount: 
                 }
             }
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                if (compact) {
+                if (compact) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         buildAnnotatedString {
                             withStyle(SpanStyle(color = mq.muted)) { append(who(item)) }
                             append(" · ")
                             withStyle(SpanStyle(fontFamily = if (quiet) FontFamily.Default else MailFont, color = ink)) { append(subject) }
                         },
-                        fontSize = if (quiet) 14.sp else 14.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        fontSize = if (quiet) 14.sp else 14.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     )
-                    return@Column
+                    if (!large) chip?.invoke()
                 }
+                if (compact) { if (large) chip?.invoke(); return@Column }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(who(item).uppercase(), color = mq.muted, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (showAccount) Text("· ${item.account.label}", color = mq.muted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 96.dp))
@@ -154,31 +158,14 @@ private fun MailRow(item: Item, density: Density, preview: String, showAccount: 
                 )
                 if (density == Density.FULL && preview.isNotEmpty()) Text(preview, color = muted, fontSize = if (quiet) 13.sp else 13.5.sp, lineHeight = 19.sp, maxLines = if (quiet) 1 else 2, overflow = TextOverflow.Ellipsis)
                 if (item.kind == Kind.WAIT || item.kind == Kind.TASK || item.answerTo != null) Box(Modifier.padding(top = 5.dp)) { Tag(item) }
+                chip?.invoke()
             }
         }
     }
 }
 
-private val DensityMarks = mapOf(
+internal val DensityMarks = mapOf(
     Density.COMPACT to "M4 6h16M4 10h16M4 14h16M4 18h16",
     Density.NORMAL to "M4 6h16M4 10h10M4 15h16M4 19h10",
     Density.FULL to "M4 5h4v4H4zM12 5h8M12 9h6M4 15h4v4H4zM12 15h8M12 19h6",
 )
-
-/** The three densities, in the head of a list; the choice holds for every list. */
-@Composable
-fun DensitySwitch(model: MailModel) {
-    val density by model.density.collectAsState()
-    val tick = rememberTick()
-    Row {
-        Density.entries.forEach { d ->
-            val on = d == density
-            val name = stringResource(when (d) { Density.COMPACT -> R.string.density_compact; Density.NORMAL -> R.string.density_normal; Density.FULL -> R.string.density_full })
-            Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) mq.accentSoft else androidx.compose.ui.graphics.Color.Transparent)
-                    .clickable(role = Role.RadioButton) { tick(); model.setDensity(d) }.semantics { contentDescription = name; selected = on },
-                contentAlignment = Alignment.Center,
-            ) { SymbolIcon(pathMark(DensityMarks.getValue(d)), if (on) mq.accent else mq.muted, size = 22.dp) }
-        }
-    }
-}

@@ -48,11 +48,13 @@ import androidx.compose.ui.unit.sp
 data class InView(val news: List<Item>, val noise: List<Item>, val old: List<Item>)
 
 fun inView(items: List<Item>, focusKey: String?): InView {
+    // An answer that was waited for is never bulk mail, even if a ticket system or a noreply address sent it (as on the desktop).
+    fun aside(i: Item) = i.kind == Kind.NOISE && i.answerTo == null
     // The wish may point at a mail that looks like noise: it goes to the front all the same.
     val wanted = items.firstOrNull { it.isWish(focusKey) && (it.kind == Kind.NEW || it.kind == Kind.NOISE) }
-    val news = items.filter { it.kind == Kind.NEW || it === wanted }
+    val news = items.filter { it.kind == Kind.NEW || it === wanted || (it.kind == Kind.NOISE && !aside(it)) }
         .sortedWith(compareByDescending<Item> { it === wanted }.thenByDescending { it.answerTo != null }.thenBy { it.mail.date })
-    return InView(news, items.filter { it.kind == Kind.NOISE && it !== wanted }.sortedByDescending { it.mail.date }, items.filter { it.kind == Kind.OLD }.sortedByDescending { it.mail.date })
+    return InView(news, items.filter { aside(it) && it !== wanted }.sortedByDescending { it.mail.date }, items.filter { it.kind == Kind.OLD }.sortedByDescending { it.mail.date })
 }
 
 /**
@@ -94,7 +96,7 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
                 if (onlyAside) {
                     AsideNote()
                     SecondaryButton(clearAll, model::clearAside)
-                    Label(stringResource(R.string.label_aside), v.noise.size) { DensitySwitch(model) }
+                    Label(stringResource(R.string.label_aside), v.noise.size)
                     AsideList(model, v.noise, onOpen, Density.FULL)
                 } else {
                     // Next to mail from people it stays short: one line each.
@@ -146,17 +148,21 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
             news.firstOrNull()?.let { h ->
                 key(h.key) {
                     val filing = remember { mutableStateOf(false) }
+                    val previews by model.previews.collectAsState()
+                    LaunchedEffect(h.key) { model.loadPreviews(listOf(h)) }
+                    val chip = chipOf(h, null, previews[h.key].orEmpty())
                     // Right brings it forward: done. Left puts it away: keep.
                     SwipeRow(doneAction(model, h), keepAction(model, h), RoundedCornerShape(28.dp), plain = true) {
                         MailHero(
-                            h, { onOpen(h) },
+                            h, previews[h.key].orEmpty(), { onOpen(h) },
                             menu = { MailMenu(model, h, false, { model.decide(h, Act.KEEP) }, { filing.value = true }, onCompose, {}, inFocus = true) },
+                            chip = chip?.let { c -> ({ FindingChip(model, h, c) }) },
                         ) { ActionBar(model, h, false, { model.decide(h, Act.KEEP) }, {}, onCompose, Modifier.padding(top = 14.dp), filing) }
                     }
                 }
             }
             if (news.size > 1) {
-                Label(stringResource(R.string.label_next), news.size - 1) { DensitySwitch(model) }
+                Label(stringResource(R.string.label_next), news.size - 1)
                 MailList(model, news.drop(1), onOpen) { rowSwipes(model, it) }
             }
             // The older mails of the inbox are not loaded here: the inbox under "Postfächer" shows them, page by page.

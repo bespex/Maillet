@@ -30,13 +30,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import run.bespex.maillet.core.MailSummary
 
-/** The mark of a row: what the mail is here (NEU, ANTWORT DA, AUFGABE for the old task folder, WARTET), in words and colour. */
+/** The mark of a row: what the mail is here (ANTWORT DA, AUFGABE for the old task folder, WARTET), in words and colour. */
 @Composable
 fun Tag(item: Item) {
     if (item.kind == Kind.WAIT) { WaitState(item); return }
     val (text, fg, bg) = when {
         item.kind == Kind.NEW && item.answerTo != null -> Triple(stringResource(R.string.tag_answer), mq.accent, mq.accentSoft)
-        item.kind == Kind.NEW -> Triple(stringResource(R.string.tag_new), mq.accent, mq.accentSoft)
         item.kind == Kind.TASK -> Triple(stringResource(R.string.tag_task), mq.amber, mq.amberSoft)
         else -> return
     }
@@ -86,7 +85,7 @@ fun who(item: Item): String = when {
 
 /** The mail of the moment as a large card (the first of the new ones). */
 @Composable
-fun MailHero(item: Item, onOpen: () -> Unit, menu: @Composable () -> Unit = {}, actions: @Composable () -> Unit = {}) {
+fun MailHero(item: Item, preview: String, onOpen: () -> Unit, menu: @Composable () -> Unit = {}, chip: (@Composable () -> Unit)? = null, actions: @Composable () -> Unit = {}) {
     val ctx = LocalContext.current
     val m = item.mail
     val shape = RoundedCornerShape(28.dp)
@@ -113,10 +112,13 @@ fun MailHero(item: Item, onOpen: () -> Unit, menu: @Composable () -> Unit = {}, 
             }
         }
         Text(m.subject.ifBlank { stringResource(R.string.no_subject) }, fontFamily = MailFont, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 29.sp, modifier = Modifier.padding(top = 14.dp))
+        // Enough of the text to decide without opening the mail.
+        if (preview.isNotEmpty()) Text(preview, color = mq.muted, fontSize = 15.sp, lineHeight = 21.sp, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
         if (m.hasAttachments) Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Ic("clip", mq.muted, 18.dp)
             Text(stringResource(R.string.has_attachments), color = mq.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
         }
+        chip?.let { Box(Modifier.padding(top = 6.dp)) { it() } }
         actions()
     }
     // "Mehr" at the top right, over the card, so that its tap area does not make the top line higher (A60).

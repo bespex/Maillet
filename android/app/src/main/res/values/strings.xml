@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Maillet</string>
-    <string name="tag_new">NEW</string>
     <string name="tag_answer">ANSWER</string>
     <string name="tag_task">TASK</string>
     <string name="tag_wait">WAITING</string>
@@ -346,4 +345,66 @@
         <item quantity="one">%1$d account could not be read</item>
         <item quantity="other">%1$d accounts could not be read</item>
     </plurals>
+    <string name="ch_problem">Problems</string>
+    <string name="act_working">Working on it …</string>
+    <string name="act_not_done">Not done: %1$s</string>
+    <string name="send_failed">Sending did not work: %1$s The draft is under “Drafts”. To be safe, look under “Sent” before you send it again.</string>
+    <string name="send_maybe">The app was closed while this mail was being sent. Look under “Sent” before you send it again. The draft is under “Drafts”.</string>
+    <string name="send_too_late">This mail could not be sent for a whole day. It is under “Drafts”.</string>
+    <string name="send_no_account">The account of this mail is no longer set up on this phone.</string>
+    <string name="ch_code">One-time codes</string>
+    <string name="ch_code_hint">Codes for signing in and confirming, as soon as the mail is there</string>
+    <string name="code_from">Code from %1$s</string>
+    <string name="act_copy_code">Copy</string>
+    <string name="notify_codes">When a one-time code for signing in arrives, the notification shows it at once, with “Copy”, for aside mail too. Never on the lock screen.</string>
+    <string name="notify_codes_poll">With checking every so often, codes often come too late. Choose “At once” if you need them right away.</string>
+    <string name="found_newsletter">Newsletter</string>
+    <string name="found_list">Mailing list</string>
+    <string name="found_bulk">Bulk mail</string>
+    <string name="found_auto">Automatic</string>
+    <string name="found_own">Sorted by you</string>
+    <string name="why_newsletter">Aside, because the mail offers a way to unsubscribe, as newsletters do.</string>
+    <string name="why_list">Aside, because the mail came through a mailing list.</string>
+    <string name="why_bulk">Aside, because the mail went to many people.</string>
+    <string name="why_auto">Aside, because a program sent the mail.</string>
+    <string name="why_noreply">Aside, because the sender takes no replies.</string>
+    <string name="why_own">Aside, because you put the sender there.</string>
+    <string name="unsub">Unsubscribe</string>
+    <string name="unsub_again">Unsubscribe again</string>
+    <string name="unsub_page">Open the unsubscribe page</string>
+    <string name="unsub_on">Unsubscribe request sent on %1$s</string>
+    <string name="unsub_sent">Unsubscribe request sent to %1$s</string>
+    <string name="unsub_opened">Unsubscribe page of %1$s opened</string>
+    <string name="unsub_failed">Could not unsubscribe: %1$s</string>
+    <string name="unsub_leave">Leave them</string>
+    <plurals name="found_done">
+        <item quantity="one">Mark this mail done</item>
+        <item quantity="other">Mark all %1$d of its mails done</item>
+    </plurals>
+    <plurals name="unsub_ask">
+        <item quantity="one">Mark its one mail under “Aside” done too?</item>
+        <item quantity="other">Mark its %1$d mails under “Aside” done too?</item>
+    </plurals>
+    <string name="found_code">Code</string>
+    <string name="found_code_x">Code %1$s</string>
+    <string name="found_draft">Draft</string>
+    <string name="found_request">Invitation</string>
+    <string name="found_publish">Appointment</string>
+    <string name="found_cancel">Cancelled event</string>
+    <string name="code_old">From %1$s, probably expired</string>
+    <string name="act_copy_done">Copy and done</string>
+    <string name="draft_begun">Answer begun on %1$s</string>
+    <string name="invite_calendar">Add to calendar</string>
+    <string name="invite_reading">Reading the appointment …</string>
+    <string name="invite_none">This mail holds no appointment Maillet can read.</string>
+    <string name="invite_cancelled">The event was cancelled.</string>
+    <string name="invite_repeats">Repeats</string>
+    <string name="invite_by">From %1$s</string>
+    <string name="invite_no_app">No calendar app found</string>
+    <plurals name="invite_more">
+        <item quantity="one">And one more event in the file</item>
+        <item quantity="other">And %1$d more events in the file</item>
+    </plurals>
+    <string name="act_unread">Mark as unread</string>
+    <string name="set_density">Mails in lists</string>
 </resources>

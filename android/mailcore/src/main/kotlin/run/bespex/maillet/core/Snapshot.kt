@@ -45,6 +45,7 @@ data class Snapshot(val read: Instant, val hidden: Int, val unloaded: Int, val e
             put("references", JSONArray(m.references)); m.from?.let { put("from", person(it)) }; put("to", people(m.to)); put("subject", m.subject)
             m.date?.let { put("date", it.toEpochMilli()) }; put("seen", m.seen); put("flagged", m.flagged); put("bulk", m.bulk)
             put("hasAttachments", m.hasAttachments); put("cc", people(m.cc)); put("replyTo", people(m.replyTo)); m.validity?.let { put("validity", it) }
+            m.why?.let { put("why", it) }; m.unsubscribe?.let { put("unsubscribe", offer(it)) }; m.invite?.let { put("invite", it) }
         }
 
         private fun mail(o: JSONObject): MailSummary {
@@ -56,7 +57,14 @@ data class Snapshot(val read: Instant, val hidden: Int, val unloaded: Int, val e
                 date = if (o.isNull("date")) null else Instant.ofEpochMilli(o.getLong("date")), seen = o.getBoolean("seen"), flagged = o.getBoolean("flagged"),
                 bulk = o.getBoolean("bulk"), hasAttachments = o.getBoolean("hasAttachments"), cc = people("cc"), replyTo = people("replyTo"),
                 validity = if (o.isNull("validity")) null else o.getLong("validity"),
+                why = o.text("why"), unsubscribe = o.optJSONObject("unsubscribe")?.let(::offer), invite = o.text("invite"),
             )
         }
+
+        private fun offer(u: Unsubscribe.Offer) = JSONObject().apply {
+            u.oneClick?.let { put("oneClick", it) }; u.web?.let { put("web", it) }
+            u.mail?.let { put("mail", JSONObject().put("to", it.to).put("subject", it.subject).put("body", it.body)) }
+        }
+        private fun offer(o: JSONObject) = Unsubscribe.Offer(o.text("oneClick"), o.optJSONObject("mail")?.let { Unsubscribe.LeaveMail(it.getString("to"), it.getString("subject"), it.getString("body")) }, o.text("web"))
     }
 }

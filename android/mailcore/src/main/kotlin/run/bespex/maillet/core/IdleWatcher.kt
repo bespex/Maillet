@@ -14,14 +14,20 @@ import kotlin.math.min
  * (2 s up to 5 min). [catchUp]: after every (re)connect the newest so many mails are reported too, so that nothing that came
  * while the connection was down is lost (0: only what arrives during IDLE). [keepAliveMinutes]: a NOOP before servers and
  * networks close an idle connection; it only runs while the CPU is awake, a sleeping phone calls [ping] from outside.
+ * [announced] names the mails (by UID) the user was told about; those that are decided elsewhere, on another device, go to
+ * [onDecided]: asked when the server reports a change, after every (re)connect and with [ping]. Some servers keep to themselves
+ * that a mail was read until they are asked, so as long as there are such mails it also asks every [askSeconds].
  */
 class IdleWatcher(
     private val client: MailClient,
     private val folder: String = "INBOX",
     private val keepAliveMinutes: Long = 20,
     private val catchUp: Int = 0,
+    private val askSeconds: Long = 60,
     private val onNew: (List<MailSummary>) -> Unit,
     private val onState: (State) -> Unit = {},
+    private val announced: () -> Set<Long> = { emptySet() },
+    private val onDecided: (Set<Long>) -> Unit = {},
 ) {
     sealed interface State {
         data object Connected : State
@@ -32,6 +38,7 @@ class IdleWatcher(
     @Volatile private var current: jakarta.mail.Store? = null
     @Volatile private var open: IMAPFolder? = null
     private var worker: Thread? = null
+    private val checking = AtomicBoolean(false)
 
     fun start() {
         stopped.set(false)
@@ -57,8 +64,24 @@ class IdleWatcher(
         thread(name = "maillet-idle-ping", isDaemon = true) {
             ok = runCatching { f.doCommand { p -> p.noop(); null } }.isSuccess
             done.countDown()
+            // Not every server reports a mail read elsewhere by itself.
+            if (ok) checkAnnounced(f)
         }
         return done.await(timeoutMillis, TimeUnit.MILLISECONDS) && ok
+    }
+
+    /** Looks a moment later, so that many changes at once make one question, and not on the thread that reports them. */
+    private fun checkAnnounced(f: IMAPFolder) {
+        if (!checking.compareAndSet(false, true)) return
+        thread(name = "maillet-idle-decided", isDaemon = true) {
+            try { Thread.sleep(SETTLE_MILLIS) } catch (_: InterruptedException) {}
+            // From here on a new change asks again.
+            checking.set(false)
+            runCatching {
+                val uids = announced()
+                if (uids.isNotEmpty()) (uids - client.undecided(f, uids)).takeIf { it.isNotEmpty() }?.let(onDecided)
+            }
+        }
     }
 
     private fun loop() {
@@ -85,8 +108,13 @@ class IdleWatcher(
                     f.fetch(e.messages, client.summaryProfile())
                     onNew(e.messages.map { client.summarize(f, it) })
                 }
+                // Decided while it was being announced.
+                checkAnnounced(f)
             }
+
+            override fun messagesRemoved(e: MessageCountEvent) = checkAnnounced(f)
         })
+        f.addMessageChangedListener { checkAnnounced(f) }
         open = f
         if (catchUp > 0) {
             val count = f.messageCount
@@ -96,6 +124,7 @@ class IdleWatcher(
                 runCatching { onNew(messages.map { client.summarize(f, it) }) }
             } else runCatching { onNew(emptyList()) }
         }
+        checkAnnounced(f)
         connected()
         onState(State.Connected)
         // A call from another thread ends the IDLE; the loop below starts it again.
@@ -104,12 +133,20 @@ class IdleWatcher(
                 while (!stopped.get()) { Thread.sleep(keepAliveMinutes * 60_000); runCatching { f.doCommand { p -> p.noop(); null } } }
             } catch (_: InterruptedException) {}
         }
+        val asking = thread(name = "maillet-idle-asking", isDaemon = true) {
+            try {
+                while (!stopped.get()) { Thread.sleep(askSeconds * 1000); checkAnnounced(f) }
+            } catch (_: InterruptedException) {}
+        }
         try {
             while (!stopped.get()) f.idle()
         } finally {
             open = null
             keepAlive.interrupt()
+            asking.interrupt()
             runCatching { store.close() }
         }
     }
+
+    private companion object { const val SETTLE_MILLIS = 500L }
 }

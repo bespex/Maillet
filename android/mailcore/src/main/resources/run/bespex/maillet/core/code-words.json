@@ -1,0 +1,15 @@
+{
+  "about": "Words by which Maillet finds one-time codes without a rule; the same file in the desktop and the Android app (tools/check-shared.sh). Regular expressions that Rust and Java read alike, matched without regard to case: no \\b and no look-around, and \\z for the end, as $ means something else in Java. In sure and weak, group 1 is the word itself.",
+  "sure": "(?:^|[^a-zäöüß0-9])((?:bestätigungs|sicherheits|verifizierungs|verifikations|anmelde|login|einmal|zugangs|zugriffs|authentifizierungs|prüf|freischalt|aktivierungs|registrierungs|identifikations)[- ]?(?:code|pin|tan|passcode|passwort|kennwort)|(?:verification|security|log[- ]?in|sign[- ]?in|authentication|authorization|access|activation|one[- ]?time|single[- ]use|two[- ]factor|2fa|mfa|temporary|temporäre[rns]?)(?: [a-zäöüß0-9.-]+)?[- ](?:code|pin|password|passcode)|passcode|otp|(?:m|push|sms|chip)-?tan|(?:pin|code)[- ](?:für die|zur|for|to) (?:your |ihre |deine )?(?:bestätigung|anmeldung|verify|verification|sign|log))(?:\\z|[^a-zäöüß0-9])",
+  "weak": "(?:^|[^a-zäöüß0-9])((?:[a-zäöüß0-9]+-)?(?:code|pin|tan))(?:\\z|[^a-zäöüß0-9])",
+  "context": "verif|log[- ]?in|sign[- ]?in|signing in|anmeld|einlogg|authenti|two-factor|zwei-faktor|zwei-schritt|two-step|2fa|identit|passwor[dt]|(?:expires|valid|gültig|läuft|ablauf).{0,30}(?:min|stunde|hour)|bestätigen sie|bestätige dein|confirm your",
+  "hint": "code|pin|otp|tan|passwor|kennwort|verif|bestätig|anmeld|log[- ]?in|sign[- ]?in|einmal|one[- ]time|sicherheit|security|authent|zugang|zugriff|access|confirm",
+  "link": "^(?: [^\\s:]+){0,1}\\s*(?:is|ist|lautet|:|=|→|–|-)?\\s*:?\\s*\\z",
+  "link_after": "^\\s*(?:is|ist|–|-|:|=|lautet)[^.!?\\n]{0,40}\\z",
+  "advert": "rabatt|gutschein|coupon|promo|voucher|discount|% off|gewinnspiel|geschenkkarte|gift card|abhol|packstation|paketshop|parcel|pick[- ]?up|buchung|booking|reservi|reservation|check-in|qr-code|barcode",
+  "meeting": "meeting[- ]?id|einwahl|dial[- ]?in|webinar|join (?:the |zoom )?meeting|besprechungs-id|an besprechung teilnehmen",
+  "number_before": "(?:[0-9][.,:/-]|[0-9] |[+#€$£/&=]|(?:nr|no|num|number|nummer|order|bestellung|auftrag|rechnung|invoice|ticket|case|vorgang|tel|telefon|phone|mobil|fax|iban|konto|endet auf|ending in|endend auf|plz|postfach|eur|usd|id|az|version|seit|since|©)[.:]? ?)\\z",
+  "number_after": "^(?:[.,:/-][0-9]| [0-9]| ?(?:€|\\$|£|%|eur|usd|chf|uhr|min|std|stunden|hours|tage|days|jahre|years|km|gb|mb|punkte|points|kunden|mitarbeiter|views|follower)(?:\\z|[^a-zäöüß]))",
+  "other_code": "(?:zip|post|postal|area|country|error|fehler|exit|status|qr|bar|source|quell|dress|product|produkt|key|color|farb|tax|swift|bic|sort|tracking|teilnahme|teilnehmer|kunden|customer|referral|empfehlungs|invite|einladungs)[ -](?:code|pin)\\z",
+  "entry": "(?:enter|use|type in|eingeben|verwende|verwenden sie|nutze|nutzen sie|gib|geben sie) ?\\z"
+}

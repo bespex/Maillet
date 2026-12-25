@@ -51,11 +51,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** What is on top of the main places; the model keeps the open ones. A mail being written carries what is written so far. */
 internal sealed interface Layer {
-    data class Reader(val item: Item) : Layer
+    /** [inRow]: opened out of "Im Blick", so "done" goes on to the next mail there; [follows]: it came up that way. */
+    data class Reader(val item: Item, val inRow: Boolean = false, val follows: Boolean = false) : Layer
     data class Compose(val seed: Seed, val writing: Writing = Writing()) : Layer
     data class Folder(val place: Place) : Layer
     data class Setup(val account: Account?) : Layer
@@ -79,6 +83,8 @@ class MainActivity : ComponentActivity() {
             }
             MailletTheme(theme) { App(model) { finish() } }
         }
+        // What went wrong while the app was closed, or in the background just now.
+        lifecycleScope.launch { repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { Problems.told.collect { Problems.take(applicationContext)?.let { model.problem.value = it } } } }
         // Not again after a turn of the screen: what the intent asked for is open by then.
         if (savedInstanceState == null) take(intent, first = true)
     }
@@ -207,7 +213,14 @@ private fun App(model: MailModel, leave: () -> Unit = {}) {
         scope?.let { sc -> SearchScreen(model, sc, { push(Layer.Reader(it)) }) { scope = null } }
         androidx.compose.runtime.CompositionLocalProvider(LocalOpenSearch provides openSearch) {
             when (val top = layers.lastOrNull()) {
-                is Layer.Reader -> ReaderScreen(model, top.item, { model.layers.value = (model.layers.value - top) + Layer.Compose(it) }, ::pop)
+                // Keyed: the next mail starts at its top.
+                is Layer.Reader -> androidx.compose.runtime.key(top.item.key) {
+                    ReaderScreen(model, top.item, { model.layers.value = (model.layers.value - top) + Layer.Compose(it) }, ::pop) {
+                        val next = if (top.inRow) model.nextAfter(top.item) else null
+                        model.decide(top.item, Act.DONE)
+                        if (next == null) pop() else model.layers.value = model.layers.value - top + Layer.Reader(next, inRow = true, follows = true)
+                    }
+                }
                 // Keyed: another mail on top starts with fields and focus of its own.
                 is Layer.Compose -> androidx.compose.runtime.key(top.writing.id) {
                     ComposeScreen(model, top) { model.layers.value = model.layers.value - top; if (model.outside && top.seed.prefill != null) closing = true }
@@ -219,8 +232,9 @@ private fun App(model: MailModel, leave: () -> Unit = {}) {
         }
         val ask by model.askNotify.collectAsState()
         if (ask && layers.none { it is Layer.Setup }) NotifyAsk(model) { model.askNotify.value = false }
-        // Above an open folder too, but never over a mail that is read or written.
-        UndoBar(model, visible = layers.lastOrNull().let { it == null || it is Layer.Folder })
+        LeftNote(model) { gone -> (layers.lastOrNull() as? Layer.Reader)?.let { if (it.item.key in gone) pop() } }
+        // Above an open folder too, but not over a mail that is read or written; only the mail that came up after "done" lets the last one be taken back.
+        UndoBar(model, visible = layers.lastOrNull().let { it == null || it is Layer.Folder || (it is Layer.Reader && it.follows) })
     }
     }
 }
@@ -233,7 +247,7 @@ private fun Views(
 ) {
     androidx.compose.runtime.CompositionLocalProvider(LocalOpenSearch provides openSearch) {
         when (tab) {
-            Tab.FOCUS -> FocusScreen(model, onOpen = { push(Layer.Reader(it)) }, onCompose = { push(Layer.Compose(it)) }, onAddAccount = { push(Layer.Setup(null)) }, onOlder = {
+            Tab.FOCUS -> FocusScreen(model, onOpen = { push(Layer.Reader(it, inRow = true)) }, onCompose = { push(Layer.Compose(it)) }, onAddAccount = { push(Layer.Setup(null)) }, onOlder = {
                 // The inbox of every account, under "Postfächer": there the older mails load page by page.
                 val inboxes = model.active().map { it to run.bespex.maillet.core.FolderInfo("INBOX", run.bespex.maillet.core.FolderRole.INBOX) }
                 if (inboxes.isNotEmpty()) { onTab(Tab.BOXES); push(Layer.Folder(Place(inboxes))) }

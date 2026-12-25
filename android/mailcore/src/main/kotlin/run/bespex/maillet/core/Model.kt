@@ -59,11 +59,17 @@ data class MailSummary(
     val replyTo: List<Person> = emptyList(),
     /** The UIDVALIDITY of the folder [uid] belongs to: under another one the number means another mail. */
     val validity: Long? = null,
+    /** What in its headers makes it bulk: `newsletter`, `list`, `bulk`, `auto` or `noreply`. */
+    val why: String? = null,
+    /** The ways out of the newsletter it offers. */
+    val unsubscribe: Unsubscribe.Offer? = null,
+    /** An appointment comes along: `request`, `publish` or `cancel`, see [Invite]. */
+    val invite: String? = null,
 )
 
 data class Attachment(val fileName: String, val contentType: String, val size: Int, val partIndex: Int)
 
-data class MailBody(val text: String?, val html: String?, val attachments: List<Attachment>)
+data class MailBody(val text: String?, val html: String?, val attachments: List<Attachment>, val invite: Invite? = null)
 
 data class Outgoing(
     val to: List<String>,

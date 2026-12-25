@@ -25,7 +25,7 @@ Eine Liste, drei Bereiche, jede Zeile mit Kennzeichen (Farbe am linken Rand **un
 
 | Bereich | Inhalt | Kennzeichen |
 |---|---|---|
-| **Neu** (oben, braucht Entscheidung) | neue Mails; **Antworten auf vorgemerkte Mails** stehen vorn | NEU, ANTWORT DA |
+| **Neu** (oben, braucht Entscheidung) | neue Mails; **Antworten auf vorgemerkte Mails** stehen vorn | ANTWORT DA |
 | **Aufgaben** | Mails im Aufgaben-Ordner; „Entwurf liegt bereit“, wenn eine Antwort begonnen ist | AUFGABE |
 | **Wartet auf Antwort** (unten, leise, eingeklappt) | gesendete, vorgemerkte Mails ohne Antwort | WARTET |
 
@@ -57,7 +57,7 @@ Nur Zahlen, keine Mails (A35); was in einem Ordner liegt, zeigt erst das Tippen:
   auch die Ordner aller Konten zusammen. Mit einem Konto entfällt die Auswahl.
 - **Meine Ordner** stehen beim Konto, als Liste mit Anzahl, eine Ebene je Schritt; am Ende „Neuer Ordner“.
 - **Ordner offen:** die neuesten 100 Mails, nach Tagen gegliedert.
-- **Zeilen in allen Listen** in drei Dichten (Kompakt, Normal, Ausführlich), umzuschalten im Kopf der Liste.
+- **Zeilen in allen Listen** in drei Dichten (Kompakt, Normal, Ausführlich), zu wählen in den Einstellungen unter „Anzeige“.
 - Der **Verbindungszustand** der Konten steht nicht hier, sondern in den **Einstellungen** (oben „Konten“: Punkt,
   Text, „Neu anmelden“; dazu „Meldung neuer Mails“ mit „Jetzt prüfen“). Hat ein Konto einen Fehler, trägt das
   **Einstellungs-Symbol einen roten Punkt**, auf jeder Ansicht.

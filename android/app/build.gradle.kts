@@ -37,6 +37,9 @@ android {
 
     buildFeatures { compose = true }
 
+    // The cases shared with the desktop, to be judged by the regular expressions of Android as well.
+    sourceSets.getByName("androidTest").assets.srcDir("../mailcore/src/test/resources")
+
     packaging {
         resources {
             // Jakarta Mail and Activation bring the same licence and service files.

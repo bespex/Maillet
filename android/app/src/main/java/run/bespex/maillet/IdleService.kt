@@ -81,6 +81,8 @@ class IdleService : Service() {
                     }
                 }
             },
+            announced = { Notifier.announced(applicationContext, a.id) },
+            onDecided = { uids -> Notifier.decided(applicationContext, a.id, uids) },
         )
         w.start()
         return Watch(a, c, w)

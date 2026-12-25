@@ -44,6 +44,11 @@ internal object Preview {
             }
         }
 
+    private val BLOCK = Regex("(?i)</?(?:br|p|div|tr|td|th|li|h[1-6]|table|hr|pre|blockquote|section|ul|ol)\\b[^>]*>")
+
+    /** The text of a whole HTML mail, with the line breaks of its blocks. */
+    fun lines(html: String): String = strip(html.replace(HIDDEN, " ").replace(Regex("\\s+"), " ").replace(BLOCK, "\n"))
+
     private fun codePoint(n: Int?) = if (n != null && Character.isValidCodePoint(n)) String(Character.toChars(n)) else " "
 
     private val LINK = Regex("[<(\\[]?https?://\\S+")

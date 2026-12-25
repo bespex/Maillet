@@ -211,6 +211,7 @@ internal fun ComposeScreen(model: MailModel, layer: Layer.Compose, onClose: () -
             runCatching { if (to.isBlank()) toFocus.requestFocus() else focus.requestFocus() }
             return@LaunchedEffect
         }
+        if (seed.mode == Mode.DRAFT && item != null) model.holdBack(item)
         if (seed.mode == Mode.DRAFT && item != null) w.draft = item.mail.folder to item.mail.uid
         // A mail begun elsewhere (T43): a mailto: link or something shared.
         seed.prefill?.let { p ->
@@ -286,7 +287,7 @@ internal fun ComposeScreen(model: MailModel, layer: Layer.Compose, onClose: () -
         w.initial = outgoing()
         w.seeded = true
         ready = true
-        runCatching { if (seed.mode == Mode.REPLY || seed.mode == Mode.CHASE || (seed.mode == Mode.FORWARD && to.isNotBlank())) focus.requestFocus() else toFocus.requestFocus() }
+        runCatching { if (seed.mode == Mode.REPLY || seed.mode == Mode.CHASE || ((seed.mode == Mode.FORWARD || seed.mode == Mode.DRAFT) && to.isNotBlank())) focus.requestFocus() else toFocus.requestFocus() }
     }
 
     fun isEmpty() = files.isEmpty() && to.isBlank() && cc.isBlank() && bcc.isBlank() && subject.isBlank() && text.isBlank()

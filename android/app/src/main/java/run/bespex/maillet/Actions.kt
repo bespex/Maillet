@@ -75,12 +75,13 @@ fun roleOf(model: MailModel, item: Item): run.bespex.maillet.core.FolderRole? {
  * The common decisions as symbols (A38): reply, keep (the star), file, (when switched on) delete with a second tap, and "done" always
  * at the right end. What makes no sense where the mail lies is missing: no "done" in the archive, no star and no delete in the
  * trash. [kept] says the mail is starred; [onKeep] sets or takes away the star (A30). "Mehr" stands at the top ([MailMenu]).
- * [filing] opens the folder picker; pass it to open the picker from elsewhere too.
+ * [onDone] is what "done" does. [filing] opens the folder picker; pass it to open the picker from elsewhere too.
  */
 @Composable
 fun ActionBar(
     model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> Unit, onDecided: () -> Unit, onCompose: (Seed) -> Unit,
     modifier: Modifier = Modifier, filing: MutableState<Boolean> = remember { mutableStateOf(false) }, vertical: Boolean = false,
+    onDone: () -> Unit = { model.decide(item, Act.DONE); onDecided() },
 ) {
     var sure by remember { mutableStateOf(false) }
     val glide = LocalGlide.current
@@ -104,7 +105,7 @@ fun ActionBar(
             ) else ActionIcon("trash", stringResource(R.string.act_delete)) { sure = true }
         }
         if (waiting) ActionIcon("check", stringResource(R.string.act_stop_waiting), mq.ok) { model.endWaiting(item); onDecided() }
-        else if (role != FolderRole.ARCHIVE) ActionIcon("check", stringResource(R.string.act_done), mq.ok) { glide(1f) { model.decide(item, Act.DONE); onDecided() } }
+        else if (role != FolderRole.ARCHIVE) ActionIcon("check", stringResource(R.string.act_done), mq.ok) { glide(1f, onDone) }
         }
     }
     // Wide (A64), the actions stand in a column at the right edge, under the thumb.

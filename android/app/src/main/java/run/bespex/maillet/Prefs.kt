@@ -99,6 +99,11 @@ class Prefs(context: Context) {
         get() = p.getString("senderBoxes", null)?.let { s -> runCatching { org.json.JSONObject(s).let { o -> o.keys().asSequence().associateWith { o.getString(it) } } }.getOrNull() }.orEmpty()
         set(v) = p.edit().putString("senderBoxes", org.json.JSONObject(v).toString()).apply()
 
+    /** Where this phone has asked to be unsubscribed: address → when. Only to tell it again, so it stays here. */
+    var unsubscribed: Map<String, Long>
+        get() = p.getString("unsubscribed", null)?.let { s -> runCatching { org.json.JSONObject(s).let { o -> o.keys().asSequence().associateWith { o.getLong(it) } } }.getOrNull() }.orEmpty()
+        set(v) = p.edit().putString("unsubscribed", org.json.JSONObject(v).toString()).apply()
+
     /** The mailbox id of the settings account (A61), as this phone last knew it. */
     var settingsHome: String?
         get() = p.getString("settingsHome", null)

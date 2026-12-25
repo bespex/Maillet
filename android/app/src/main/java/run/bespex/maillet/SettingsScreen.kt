@@ -186,6 +186,21 @@ private fun DisplayPart(model: MailModel) {
             }
         }
     }
+    val density by model.density.collectAsState()
+    Column(Modifier.fillMaxWidth().ruled(mq.line).padding(horizontal = 6.dp, vertical = 16.dp)) {
+        Text(stringResource(R.string.set_density), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        Density.entries.forEach { d ->
+            val on = d == density
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).background(if (on) mq.accentSoft else androidx.compose.ui.graphics.Color.Transparent)
+                    .selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { model.setDensity(d) }.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SymbolIcon(pathMark(DensityMarks.getValue(d)), if (on) mq.accent else mq.muted, size = 22.dp)
+                Text(stringResource(when (d) { Density.COMPACT -> R.string.density_compact; Density.NORMAL -> R.string.density_normal; Density.FULL -> R.string.density_full }), color = if (on) mq.accent else mq.ink, fontSize = 15.sp)
+            }
+        }
+    }
     SwitchRow(stringResource(R.string.set_images), stringResource(R.string.set_images_hint), images) { images = it; model.prefs.imagesAlways = it }
 }
 
@@ -216,6 +231,10 @@ private fun NotifyPart(model: MailModel) {
         Stepper("+") { if (poll < 240) { poll += 15; model.prefs.pollMinutes = poll; Background.apply(ctx, model.prefs) } }
     }
     if (mode != "off") SwitchRow(stringResource(R.string.set_aside), stringResource(R.string.set_aside_hint), aside) { aside = it; model.prefs.notifyAside = it }
+    if (mode != "off") Text(
+        stringResource(R.string.notify_codes) + if (mode == "poll") " " + stringResource(R.string.notify_codes_poll) else "",
+        color = mq.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 14.dp),
+    )
     SecondaryButton(stringResource(if (checking) R.string.checking else R.string.check_now), {
         if (checking) return@SecondaryButton
         checking = true; checked = null

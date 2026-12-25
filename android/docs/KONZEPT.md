@@ -23,7 +23,7 @@ Oberfläche und ein sparsamer Umgang mit dem Akku (A5).
 | Mehrere Konten | je Konto IMAP- und SMTP-Server, Anmeldung mit Passwort oder App-Passwort (A4) |
 | Aufgaben, Postfächer (Ordner) | wie am Desktop; die Aufgabenablage ist ein Ordner auf dem Server, kein eigener Abgleich nötig |
 
-Nicht vorgesehen, auch nicht später ohne neue Entscheidung: Anmeldecodes (OTP), Regelkatalog, lokale API (A6).
+Nicht vorgesehen, auch nicht später ohne neue Entscheidung: Regelkatalog und lokale API (A6). Einmal-Codes zeigt das Handy seit A67 in der Meldung, ohne Regeln.
 
 ## 2. Prüfung der Machbarkeit
 

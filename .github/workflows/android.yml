@@ -8,6 +8,10 @@ on:
       - "android/**"
       - "desktop/src-tauri/data/**"
       - "desktop/src-tauri/src/base/settings-merge-cases.json"
+      - "desktop/src-tauri/src/features/otp/code-cases.json"
+      - "desktop/src-tauri/src/mail/unsubscribe-cases.json"
+      - "desktop/src-tauri/src/mail/invite-cases.json"
+      - "desktop/src-tauri/data/code-words-v1.json"
       - "tools/check-shared.sh"
       - ".github/workflows/android.yml"
   pull_request:
@@ -15,6 +19,10 @@ on:
       - "android/**"
       - "desktop/src-tauri/data/**"
       - "desktop/src-tauri/src/base/settings-merge-cases.json"
+      - "desktop/src-tauri/src/features/otp/code-cases.json"
+      - "desktop/src-tauri/src/mail/unsubscribe-cases.json"
+      - "desktop/src-tauri/src/mail/invite-cases.json"
+      - "desktop/src-tauri/data/code-words-v1.json"
       - "tools/check-shared.sh"
       - ".github/workflows/android.yml"
 

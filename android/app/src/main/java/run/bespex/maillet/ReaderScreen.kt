@@ -67,7 +67,7 @@ import java.io.File
 
 /** Reading one mail: head, then the text (plain, or HTML in a WebView without script and, unless allowed, without network). */
 @Composable
-fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack: () -> Unit) {
+fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack: () -> Unit, onDone: () -> Unit = { model.decide(item, Act.DONE); onBack() }) {
     BackHandler(onBack = onBack)
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -98,7 +98,7 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
     var kept by remember(item.key) { mutableStateOf(m.flagged) }
     val filing = remember(item.key) { mutableStateOf(false) }
     val keep: (Boolean) -> Unit = { model.keep(item, it); kept = it }
-    val tagged = item.kind == Kind.NEW || item.kind == Kind.TASK || item.kind == Kind.WAIT
+    val tagged = (item.kind == Kind.NEW && item.answerTo != null) || item.kind == Kind.TASK || item.kind == Kind.WAIT
     val headPart = @Composable {
         Column(Modifier.padding(horizontal = 20.dp)) {
             // Stands out by weight and face, not by size: an ordinary subject fits in one or two lines.
@@ -107,6 +107,14 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
             MailHead(item, headOpen) { headOpen = !headOpen }
             // A borrowed name always shows; whether the sender is a contact only with the head open.
             if (!item.outgoing) SenderMark(m, full = headOpen)
+            // The list may have changed since the mail was opened: a begun answer is saved or thrown away meanwhile.
+            val now by model.focus.collectAsState()
+            val previews by model.previews.collectAsState()
+            val live = item.copy(begun = now.items.firstOrNull { it.key == item.key }?.begun)
+            val code by androidx.compose.runtime.produceState<String?>(null, body) {
+                value = body?.let { b -> withContext(Dispatchers.Default) { run.bespex.maillet.core.Codes.findIn(m.subject, b) } }
+            }
+            chipOf(live, roleOf(model, item), previews[item.key].orEmpty(), body, code)?.let { FindingChip(model, live, it, body, onBack) }
             item.answerTo?.let {
                 Text(stringResource(R.string.answer_to, it.subject), color = mq.accent, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(16.dp)).background(mq.accentSoft).padding(14.dp))
             }
@@ -158,9 +166,9 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
     if (LocalWide.current) {
         Row(Modifier.fillMaxSize().background(mq.page)) {
             SubRail(null, onBack) {
-                if (body != null) ActionBar(model, item, kept, keep, onBack, { onCompose(it) }, Modifier.weight(1f).padding(vertical = 4.dp), filing = filing, vertical = true)
+                if (body != null) ActionBar(model, item, kept, keep, onBack, { onCompose(it) }, Modifier.weight(1f).padding(vertical = 4.dp), filing = filing, vertical = true, onDone = onDone)
                 else Box(Modifier.weight(1f))
-                MailMenu(model, item, kept, keep, { filing.value = true }, onCompose, onBack)
+                MailMenu(model, item, kept, keep, { filing.value = true }, onCompose, onBack, onDone = onDone)
             }
             // The mail no wider than a line can be read comfortably (rule 12); the rest stays margin on both sides.
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
@@ -177,13 +185,13 @@ fun ReaderScreen(model: MailModel, item: Item, onCompose: (Seed) -> Unit, onBack
         // The same head as every sub view: arrow and logo lead back, the menu stands at the right (A36).
         HeadRow(onBack, Modifier.padding(start = 16.dp, end = 8.dp, bottom = 10.dp)) {
             Box(Modifier.weight(1f))
-            // What the mail is (NEU, ANTWORT DA …) beside the menu, not on a line of its own.
-            if (item.kind == Kind.NEW || item.kind == Kind.TASK || item.kind == Kind.WAIT) Box(Modifier.heightIn(min = LOGO_BOX).padding(end = 4.dp), contentAlignment = Alignment.Center) { Tag(item) }
-            Box(Modifier.heightIn(min = LOGO_BOX), contentAlignment = Alignment.Center) { MailMenu(model, item, kept, keep, { filing.value = true }, onCompose, onBack) }
+            // What the mail is (ANTWORT DA …) beside the menu, not on a line of its own.
+            if (tagged) Box(Modifier.heightIn(min = LOGO_BOX).padding(end = 4.dp), contentAlignment = Alignment.Center) { Tag(item) }
+            Box(Modifier.heightIn(min = LOGO_BOX), contentAlignment = Alignment.Center) { MailMenu(model, item, kept, keep, { filing.value = true }, onCompose, onBack, onDone = onDone) }
         }
         headPart()
         bodyPart(this)
-        if (body != null) ActionBar(model, item, kept, keep, onBack, { onCompose(it) }, Modifier.navigationBarsPadding().padding(bottom = 4.dp), filing = filing)
+        if (body != null) ActionBar(model, item, kept, keep, onBack, { onCompose(it) }, Modifier.navigationBarsPadding().padding(bottom = 4.dp), filing = filing, onDone = onDone)
     }
 }
 
@@ -272,7 +280,7 @@ private val REMOTE = Regex("(?i)(<img[^>]+src\\s*=\\s*[\"']?https?:|url\\(\\s*[\
  * a draft only goes on or away. Every move can be taken back.
  */
 @Composable
-fun MailMenu(model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> Unit, onFile: () -> Unit, onCompose: (Seed) -> Unit, onBack: () -> Unit, inFocus: Boolean = false) {
+fun MailMenu(model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> Unit, onFile: () -> Unit, onCompose: (Seed) -> Unit, onBack: () -> Unit, inFocus: Boolean = false, onDone: () -> Unit = { model.decide(item, Act.DONE); onBack() }) {
     var open by remember { mutableStateOf(false) }
     val role = roleOf(model, item)
     Box {
@@ -303,7 +311,7 @@ fun MailMenu(model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> U
             gap()
             // The mail leaves the inbox; "done" for a waiting mail ends the waiting and moves nothing.
             if (waiting) entry("check", R.string.act_stop_waiting) { model.endWaiting(item); onBack() }
-            else if (role != FolderRole.ARCHIVE) entry("check", R.string.act_done) { model.decide(item, Act.DONE); onBack() }
+            else if (role != FolderRole.ARCHIVE) entry("check", R.string.act_done, onDone)
             entry("folder", R.string.act_file, onFile)
             if (delete) entry("trash", R.string.act_delete) { model.decide(item, Act.TRASH); onBack() }
             // The mail stays where it is.
@@ -312,6 +320,9 @@ fun MailMenu(model: MailModel, item: Item, kept: Boolean, onKeep: (Boolean) -> U
             if (star || focus) gap()
             if (star) entry("star", if (kept) R.string.act_unkeep else R.string.act_keep) { onKeep(!kept) }
             if (focus) entry("focus", R.string.act_focus) { model.takeIntoFocus(item); onBack() }
+            // Opened is read; this takes it back. On the card only when there is something to take back.
+            val readNow by model.seenNow.collectAsState()
+            if (!item.outgoing && (!inFocus || readNow[item.key] ?: item.mail.seen)) entry("eyeoff", R.string.act_unread) { model.markUnread(item); onBack() }
             // The user's word about the sender, as on the desktop (A61).
             val sender = item.mail.from?.address
             if (!item.outgoing && !sender.isNullOrBlank() && item.kind in setOf(Kind.NEW, Kind.NOISE, Kind.KEPT, Kind.OLD)) {

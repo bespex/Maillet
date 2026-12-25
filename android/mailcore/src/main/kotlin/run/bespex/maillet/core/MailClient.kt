@@ -20,7 +20,9 @@ import jakarta.mail.internet.MimeUtility
 import org.eclipse.angus.mail.imap.IMAPFolder
 import org.eclipse.angus.mail.imap.protocol.BODY
 import org.eclipse.angus.mail.imap.protocol.FetchResponse
+import org.eclipse.angus.mail.imap.protocol.IMAPResponse
 import org.eclipse.angus.mail.imap.protocol.UID
+import org.eclipse.angus.mail.iap.ProtocolException
 import java.util.Date
 import java.util.Properties
 
@@ -195,8 +197,8 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
     /** The inbox as "Im Blick" shows it: the newest [mails], the starred ones, the old inbox, and how many of either are not among them. */
     class Inbox(val mails: List<MailSummary>, val kept: List<MailSummary>, val older: List<MailSummary>, val hidden: Int, val unloaded: Int)
 
-    /** What waits elsewhere: [waiting] for an answer (in [sent] and the old wait folder), [tasks] of the old task folder, UIDs of the [nudges]. */
-    class FollowUps(val sent: String?, val waiting: List<MailSummary>, val tasks: List<MailSummary>, val nudges: Set<Long>)
+    /** What waits elsewhere: the newest [drafts], [waiting] for an answer (in [sent] and the old wait folder), [tasks] of the old task folder, UIDs of the [nudges]. */
+    class FollowUps(val sent: String?, val waiting: List<MailSummary>, val tasks: List<MailSummary>, val nudges: Set<Long>, val drafts: List<MailSummary> = emptyList())
 
     /** Mails of the inbox by UID, valid for [knownValidity]: what a mail says does not change, only its flags are asked for again. */
     private val known = HashMap<Long, MailSummary>()
@@ -269,7 +271,8 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
             }
         }
         val waiting = starred + (named(waitFolder)?.let { list(it.name, 50) } ?: emptyList())
-        return FollowUps(sent, waiting, named(taskFolder)?.let { list(it.name, 100) } ?: emptyList(), nudges)
+        val drafts = all.firstOrNull { it.role == FolderRole.DRAFTS }?.let { list(it.name, 50) } ?: emptyList()
+        return FollowUps(sent, waiting, named(taskFolder)?.let { list(it.name, 100) } ?: emptyList(), nudges, drafts)
     }
 
     /** Before [before], without a star, not deleted: the old inbox. */
@@ -372,6 +375,29 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
             }
         }
         out
+    }
+
+    /** Which of the mails [uids] of [folder] still wait for a decision: there, unread and without a star. */
+    @Synchronized
+    fun undecided(folder: String, uids: Set<Long>): Set<Long> = if (uids.isEmpty()) emptySet() else withFolder(folder, Folder.READ_ONLY) { undecided(it, uids) }
+
+    /** The same over a folder that is open already; asks the server, whatever this side remembers of the mails. */
+    internal fun undecided(f: IMAPFolder, uids: Set<Long>): Set<Long> {
+        val out = HashSet<Long>()
+        f.doCommand { p ->
+            val r = p.command("UID SEARCH UID ${uids.sorted().joinToString(",")} UNSEEN UNFLAGGED UNDELETED", null)
+            // Without a clear answer nothing may count as decided.
+            if (!r.last().isOK) throw ProtocolException("UID SEARCH refused")
+            for (i in r.indices) {
+                val a = r[i] as? IMAPResponse ?: continue
+                if (!a.keyEquals("SEARCH")) continue
+                while (true) { val n = a.readLong(); if (n == -1L) break; out += n }
+                r[i] = null
+            }
+            p.notifyResponseHandlers(r)
+            null
+        }
+        return out intersect uids
     }
 
     /** Where the text of a mail stands: its IMAP section and how it is written. */
@@ -524,6 +550,7 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
             attachments = parts.attachments.mapIndexed { i, p ->
                 Attachment(decodeName(p.fileName) ?: "attachment-${i + 1}", p.contentType.substringBefore(';').trim(), p.size, i)
             },
+            invite = runCatching { calendarPart(m)?.inputStream?.use { Invite.parse(it.readBytes()) } }.getOrNull(),
         )
     }
 
@@ -635,7 +662,7 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
 
     /** Removes a mail for good (a draft that has been sent or discarded). */
     @Synchronized
-    fun delete(folder: String, uid: Long) = withFolder(folder, Folder.READ_WRITE) { f ->
+    fun delete(folder: String, uid: Long, validity: Long? = null) = withFolder(folder, Folder.READ_WRITE, validity) { f ->
         f.getMessageByUID(uid)?.let { m -> m.setFlag(Flags.Flag.DELETED, true); f.expunge(arrayOf(m)) }
         Unit
     }
@@ -643,7 +670,7 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
     /** Reads a draft back into something that can be edited. */
     @Synchronized
     fun readDraft(folder: String, uid: Long, validity: Long? = null): Outgoing = withFolder(folder, Folder.READ_ONLY, validity) { f ->
-        val m = f.getMessageByUID(uid) as MimeMessage
+        val m = f.getMessageByUID(uid) as? MimeMessage ?: throw MailGone(folder, uid)
         fun list(t: Message.RecipientType) = (m.getRecipients(t) ?: emptyArray()).map { (it as InternetAddress).address }
         Outgoing(
             to = list(Message.RecipientType.TO), cc = list(Message.RecipientType.CC), bcc = list(Message.RecipientType.BCC), subject = m.subject ?: "",
@@ -816,7 +843,7 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
         add(FetchProfile.Item.FLAGS)
         add(FetchProfile.Item.CONTENT_INFO)
         add(UIDFolder.FetchProfileItem.UID)
-        listOf("Message-ID", "In-Reply-To", "References", "List-Unsubscribe", "List-Id", "Precedence", "Auto-Submitted", "Reply-To").forEach(::add)
+        listOf("Message-ID", "In-Reply-To", "References", "List-Unsubscribe", "List-Id", "Precedence", "Auto-Submitted", "Reply-To", "List-Unsubscribe-Post", "Authentication-Results").forEach(::add)
     }
 
     internal fun summarize(f: IMAPFolder, m: Message): MailSummary {
@@ -825,8 +852,14 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
         val from = (mm.from?.firstOrNull() as? InternetAddress)?.let { Person(it.personal, it.address ?: "") }
         val precedence = header("Precedence")?.lowercase()
         val auto = header("Auto-Submitted")?.lowercase()
-        val bulk = header("List-Unsubscribe") != null || header("List-Id") != null || precedence in setOf("bulk", "list", "junk") ||
-            (auto != null && auto != "no") || from?.address?.substringBefore('@')?.lowercase()?.let { NOREPLY.matches(it) } == true
+        val why = when {
+            header("List-Unsubscribe") != null -> "newsletter"
+            header("List-Id") != null || precedence == "list" -> "list"
+            precedence == "bulk" || precedence == "junk" -> "bulk"
+            auto != null && auto != "no" -> "auto"
+            from?.address?.substringBefore('@')?.lowercase()?.let { NOREPLY.matches(it) } == true -> "noreply"
+            else -> null
+        }
         return MailSummary(
             folder = f.fullName,
             uid = f.getUID(m),
@@ -839,13 +872,25 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
             date = (mm.sentDate ?: mm.receivedDate)?.toInstant(),
             seen = m.isSet(Flags.Flag.SEEN),
             flagged = m.isSet(Flags.Flag.FLAGGED),
-            bulk = bulk,
+            bulk = why != null,
+            why = why,
+            // Of several findings the topmost is the one the own provider wrote.
+            unsubscribe = header("List-Unsubscribe")?.let { Unsubscribe.offer(from?.address.orEmpty(), it, header("List-Unsubscribe-Post"), header("Authentication-Results")) },
             hasAttachments = runCatching { mm.isMimeType("multipart/mixed") }.getOrDefault(false),
             cc = (mm.getRecipients(Message.RecipientType.CC) ?: emptyArray()).filterIsInstance<InternetAddress>().map { Person(it.personal, it.address ?: "") },
             replyTo = runCatching { mm.getHeader("Reply-To")?.let { mm.replyTo.toList() } }.getOrNull().orEmpty()
                 .filterIsInstance<InternetAddress>().map { Person(it.personal, it.address ?: "") },
             validity = f.uidValidity,
+            // The parts and their heads are known from the structure the server sent; nothing more is read.
+            invite = runCatching { calendarPart(mm)?.let { p -> Invite.method(ContentType(p.contentType).getParameter("method")) } }.getOrNull(),
         )
+    }
+
+    /** The calendar file of a mail, wherever it stands in it. */
+    private fun calendarPart(p: Part): Part? = when {
+        p.isMimeType("multipart/*") -> (p.content as Multipart).let { mp -> (0 until mp.count).firstNotNullOfOrNull { calendarPart(mp.getBodyPart(it)) } }
+        p.isMimeType("text/calendar") || p.isMimeType("application/ics") || decodeName(p.fileName)?.endsWith(".ics", ignoreCase = true) == true -> p
+        else -> null
     }
 
     private class Collected(var text: String? = null, var html: String? = null, val attachments: MutableList<Part> = mutableListOf())

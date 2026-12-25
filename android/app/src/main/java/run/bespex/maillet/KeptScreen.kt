@@ -78,11 +78,11 @@ fun KeptScreen(model: MailModel, onOpen: (Item) -> Unit, onAddAccount: () -> Uni
                 }
             }
             val toDo = @androidx.compose.runtime.Composable {
-                Label(stringResource(R.string.label_to_do), v.toDo.size) { DensitySwitch(model) }
+                Label(stringResource(R.string.label_to_do), v.toDo.size)
                 MailList(model, v.toDo, onOpen, age = true) { Swipes(right = doneAction(model, it)) }
             }
             val waiting = @androidx.compose.runtime.Composable {
-                Label(stringResource(R.string.label_waiting), v.waiting.size, extra = if (v.toDo.isEmpty()) ({ DensitySwitch(model) }) else null)
+                Label(stringResource(R.string.label_waiting), v.waiting.size)
                 MailList(model, v.waiting, onOpen, most = Density.NORMAL) { Swipes(right = endWaitAction(model, it)) }
             }
             // Wide (A64), both lists stand side by side; alone, a list uses the whole width (in two columns of its own).

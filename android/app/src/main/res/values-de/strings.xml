@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Maillet</string>
-    <string name="tag_new">NEU</string>
     <string name="tag_answer">ANTWORT DA</string>
     <string name="tag_task">AUFGABE</string>
     <string name="tag_wait">WARTET</string>
@@ -348,4 +347,66 @@
         <item quantity="one">%1$d Konto nicht lesbar</item>
         <item quantity="other">%1$d Konten nicht lesbar</item>
     </plurals>
+    <string name="ch_problem">Probleme</string>
+    <string name="act_working">Wird erledigt …</string>
+    <string name="act_not_done">Nicht erledigt: %1$s</string>
+    <string name="send_failed">Senden hat nicht geklappt: %1$s Der Entwurf liegt unter „Entwürfe“. Sieh zur Sicherheit unter „Gesendet“ nach, bevor du ihn noch einmal sendest.</string>
+    <string name="send_maybe">Die App wurde beendet, während diese Mail gesendet wurde. Sieh unter „Gesendet“ nach, bevor du sie noch einmal sendest. Der Entwurf liegt unter „Entwürfe“.</string>
+    <string name="send_too_late">Diese Mail konnte einen Tag lang nicht gesendet werden. Sie liegt unter „Entwürfe“.</string>
+    <string name="send_no_account">Das Konto dieser Mail ist auf diesem Handy nicht mehr eingerichtet.</string>
+    <string name="ch_code">Einmal-Codes</string>
+    <string name="ch_code_hint">Codes zum Anmelden und Bestätigen, sobald die Mail da ist</string>
+    <string name="code_from">Code von %1$s</string>
+    <string name="act_copy_code">Kopieren</string>
+    <string name="notify_codes">Kommt ein Einmal-Code zum Anmelden, zeigt die Meldung ihn gleich an, mit „Kopieren“, auch bei Nebenbei-Mails. Nie auf dem Sperrbildschirm.</string>
+    <string name="notify_codes_poll">Mit „Abfragen“ kommen Codes oft zu spät. Nimm „Sofort“, wenn du sie gleich brauchst.</string>
+    <string name="found_newsletter">Newsletter</string>
+    <string name="found_list">Verteiler</string>
+    <string name="found_bulk">Massenmail</string>
+    <string name="found_auto">Automatisch</string>
+    <string name="found_own">Von dir einsortiert</string>
+    <string name="why_newsletter">Nebenbei, weil die Mail eine Abmeldung anbietet, wie Newsletter es tun.</string>
+    <string name="why_list">Nebenbei, weil die Mail über einen Verteiler kam.</string>
+    <string name="why_bulk">Nebenbei, weil die Mail an viele ging.</string>
+    <string name="why_auto">Nebenbei, weil ein Programm die Mail verschickt hat.</string>
+    <string name="why_noreply">Nebenbei, weil der Absender keine Antworten annimmt.</string>
+    <string name="why_own">Nebenbei, weil du den Absender dorthin gestellt hast.</string>
+    <string name="unsub">Abbestellen</string>
+    <string name="unsub_again">Noch einmal abbestellen</string>
+    <string name="unsub_page">Abmeldeseite öffnen</string>
+    <string name="unsub_on">Abmeldung gesendet am %1$s</string>
+    <string name="unsub_sent">Abmeldung an %1$s gesendet</string>
+    <string name="unsub_opened">Abmeldeseite von %1$s geöffnet</string>
+    <string name="unsub_failed">Abmelden ging nicht: %1$s</string>
+    <string name="unsub_leave">Liegen lassen</string>
+    <plurals name="found_done">
+        <item quantity="one">Diese Mail erledigen</item>
+        <item quantity="other">Alle %1$d Mails davon erledigen</item>
+    </plurals>
+    <plurals name="unsub_ask">
+        <item quantity="one">Auch die eine Mail davon unter „Nebenbei“ erledigen?</item>
+        <item quantity="other">Auch die %1$d Mails davon unter „Nebenbei“ erledigen?</item>
+    </plurals>
+    <string name="found_code">Code</string>
+    <string name="found_code_x">Code %1$s</string>
+    <string name="found_draft">Entwurf</string>
+    <string name="found_request">Einladung</string>
+    <string name="found_publish">Termin</string>
+    <string name="found_cancel">Terminabsage</string>
+    <string name="code_old">Vom %1$s, vermutlich abgelaufen</string>
+    <string name="act_copy_done">Kopieren und erledigen</string>
+    <string name="draft_begun">Angefangene Antwort vom %1$s</string>
+    <string name="invite_calendar">In den Kalender</string>
+    <string name="invite_reading">Termin wird gelesen …</string>
+    <string name="invite_none">In dieser Mail steht kein Termin, den Maillet lesen kann.</string>
+    <string name="invite_cancelled">Der Termin ist abgesagt.</string>
+    <string name="invite_repeats">Wiederholt sich</string>
+    <string name="invite_by">Von %1$s</string>
+    <string name="invite_no_app">Keine Kalender-App gefunden</string>
+    <plurals name="invite_more">
+        <item quantity="one">Und ein weiterer Termin in der Datei</item>
+        <item quantity="other">Und %1$d weitere Termine in der Datei</item>
+    </plurals>
+    <string name="act_unread">Als ungelesen markieren</string>
+    <string name="set_density">Mails in Listen</string>
 </resources>
