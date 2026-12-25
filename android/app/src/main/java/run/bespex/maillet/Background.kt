@@ -26,6 +26,12 @@ class PollWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
 object Background {
     private const val WORK = "poll"
 
+    fun schedulePoll(c: Context, prefs: Prefs = Prefs(c)) {
+        val req = PeriodicWorkRequestBuilder<PollWorker>(prefs.pollMinutes.toLong(), TimeUnit.MINUTES)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+        WorkManager.getInstance(c).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, req)
+    }
+
     fun apply(c: Context, prefs: Prefs = Prefs(c), reload: Boolean = false) {
         val wm = WorkManager.getInstance(c)
         when (prefs.notifyMode) {
@@ -35,9 +41,7 @@ object Background {
             }
             "poll" -> {
                 c.stopService(Intent(c, IdleService::class.java))
-                val req = PeriodicWorkRequestBuilder<PollWorker>(prefs.pollMinutes.toLong(), TimeUnit.MINUTES)
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
-                wm.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, req)
+                schedulePoll(c, prefs)
             }
             else -> {
                 wm.cancelUniqueWork(WORK)

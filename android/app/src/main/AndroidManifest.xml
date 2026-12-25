@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- IDLE keeps one connection open; the service keeps it alive with the screen off (E2 test). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Holds the CPU awake for the short check of the IDLE connections that an alarm starts. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -52,7 +52,7 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
-        <service android:name=".IdleService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".IdleService" android:exported="false" android:foregroundServiceType="remoteMessaging" />
         <receiver android:name=".MailActionReceiver" android:exported="false" />
     </application>
 </manifest>

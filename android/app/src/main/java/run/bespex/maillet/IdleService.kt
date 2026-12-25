@@ -7,11 +7,13 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
+import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import run.bespex.maillet.core.IdleWatcher
 import run.bespex.maillet.core.MailClient
 import kotlin.concurrent.thread
@@ -54,7 +56,8 @@ class IdleService : Service() {
         val n = NotificationCompat.Builder(this, Notifier.CHANNEL_SERVICE).setSmallIcon(R.drawable.ic_stat_mail)
             .setContentTitle(getString(R.string.service_title)).setContentText(getString(R.string.service_text))
             .setOngoing(true).setContentIntent(open).build()
-        startForeground(1000, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING else 0
+        ServiceCompat.startForeground(this, 1000, n, type)
         when {
             intent?.action == ACTION_CHECK && running.isNotEmpty() -> { check(); return START_STICKY }
             running.isNotEmpty() && intent?.getBooleanExtra("reload", false) != true -> return START_STICKY
@@ -142,6 +145,14 @@ class IdleService : Service() {
     private fun close(list: List<Watch>) {
         if (list.isEmpty()) return
         thread(name = "maillet-stop", isDaemon = true) { list.forEach { runCatching { it.watcher.stop() }; runCatching { it.client.close() } } }
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Log.w(TAG, "foreground service timed out (type=$fgsType), falling back to polling")
+        cancelAlarm()
+        stopWatching()
+        if (Prefs(this).notifyMode == "push") Background.schedulePoll(applicationContext)
+        stopSelf(startId)
     }
 
     override fun onDestroy() {

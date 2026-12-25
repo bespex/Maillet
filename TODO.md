@@ -108,8 +108,9 @@
 - [ ] T69 Stille Fehlschläge sichtbar machen
   - Warum: Geteiltes ohne eingerichtetes Konto geht verloren; meldet der Dienst einen Kontofehler bei geschlossener App, erfährt man es erst in der App. Erledigt am 2026-12-25: Scheitert ein Knopf der Meldung, kommt sie mit dem Grund zurück (A66).
   - Fertig, wenn: Geteiltes die Kontoeinrichtung übersteht und ein dauerhafter Kontofehler sich meldet.
-- [ ] T70 Diensttyp für „Sofort“ klären
-  - Warum: Der Dienst läuft als `dataSync`; ab Android 15 dürfen solche Dienste zusammen höchstens sechs Stunden je Tag laufen, danach beendet sie das System (Wissen über die Plattform, nicht gemessen).
+- [~] T70 Diensttyp für „Sofort“ klären
+  - Warum: Der Dienst lief als `dataSync`; ab Android 15 dürfen solche Dienste zusammen höchstens sechs Stunden je Tag laufen, danach beendet sie das System.
+  - Stand 2026-12-25: auf `remoteMessaging` umgestellt (A75), `onTimeout` fällt sauber auf `PollWorker` zurück; offen ist der Lauf über mehr als sechs Stunden auf einem Handy mit Android 15 oder neuer (zusammen mit T11).
   - Fertig, wenn: ein passender Typ gewählt ist (`specialUse` oder `remoteMessaging`), `onTimeout` sauber auf Abfragen zurückfällt und T11 auf einem Handy mit Android 15 oder neuer über mehr als sechs Stunden läuft; Ergebnis in `android/docs/ENTSCHEIDUNGEN.md`.
 - [ ] T72 Hinweis auf eine neue Version
   - Warum: Die App wird als APK verteilt und erfährt von Updates nichts, auch nicht von Sicherheitskorrekturen.
