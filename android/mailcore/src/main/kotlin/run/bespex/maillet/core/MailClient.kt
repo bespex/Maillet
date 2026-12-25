@@ -660,12 +660,24 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
         return name to findByMessageId(name, msg.messageID)
     }
 
-    /** Removes a mail for good (a draft that has been sent or discarded). */
+    /** Removes a mail for good (a draft that has been sent or discarded); with Gmail it goes to the trash, see [gmailTrash]. */
     @Synchronized
-    fun delete(folder: String, uid: Long, validity: Long? = null) = withFolder(folder, Folder.READ_WRITE, validity) { f ->
-        f.getMessageByUID(uid)?.let { m -> m.setFlag(Flags.Flag.DELETED, true); f.expunge(arrayOf(m)) }
-        Unit
+    fun delete(folder: String, uid: Long, validity: Long? = null) {
+        val trash = gmailTrash(folder)
+        withFolder(folder, Folder.READ_WRITE, validity) { f ->
+            val m = f.getMessageByUID(uid) ?: return@withFolder
+            if (trash != null) f.moveMessages(arrayOf(m), store().getFolder(trash))
+            else { m.setFlag(Flags.Flag.DELETED, true); f.expunge(arrayOf(m)) }
+        }
     }
+
+    /**
+     * The trash of a Gmail account, null anywhere else. Gmail has labels, not folders: a mail expunged from one stays in "All
+     * Mail" for ever. Only from the trash does it go away (after 30 days). A draft and the mail sent from it are two mails here
+     * (each is built with a `Message-ID` of its own), so the sent one is not touched.
+     */
+    private fun gmailTrash(folder: String): String? =
+        if ((store() as org.eclipse.angus.mail.imap.IMAPStore).hasCapability("X-GM-EXT-1")) folderFor(FolderRole.TRASH)?.takeIf { it != folder } else null
 
     /** Reads a draft back into something that can be edited. */
     @Synchronized
@@ -800,14 +812,16 @@ class MailClient(private val account: AccountSettings, private val trace: java.i
         appendTo(folder, msg, seen = true)
     }
 
-    /** Deletes the settings mails with these UIDs for good. */
+    /** Deletes the settings mails with these UIDs for good; with Gmail they go to the trash, see [gmailTrash]. */
     @Synchronized
     fun deleteSettings(uids: List<Long>) {
         if (uids.isEmpty()) return
         val folder = resolveFolder(SharedSettings.FOLDER, false) ?: return
+        val trash = gmailTrash(folder)
         withFolder(folder, Folder.READ_WRITE) { f ->
             val msgs = uids.mapNotNull { f.getMessageByUID(it) }.toTypedArray()
             if (msgs.isEmpty()) return@withFolder
+            if (trash != null) { f.moveMessages(msgs, store().getFolder(trash)); return@withFolder }
             f.setFlags(msgs, Flags(Flags.Flag.DELETED), true)
             runCatching { f.expunge(msgs) }.onFailure { f.expunge() }
         }

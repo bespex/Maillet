@@ -26,10 +26,15 @@ pub fn transport(account: &AccountConfig) -> Result<AsyncSmtpTransport<Tokio1Exe
     Ok(builder.build())
 }
 
+/// Why Google refused the sign-in, if that is what went wrong.
+pub fn refused(account: &AccountConfig, e: &lettre::transport::smtp::Error) -> Option<anyhow::Error> {
+    super::google::refused(&account.smtp.server, e.is_permanent(), &e.to_string())
+}
+
 /// Connects and signs in without sending anything.
 pub async fn test_connection(account: &AccountConfig) -> Result<String> {
     let t = transport(account)?;
-    let ok = t.test_connection().await.with_context(|| format!("SMTP {}:{} failed", account.smtp.server, account.smtp.port))?;
+    let ok = t.test_connection().await.map_err(|e| refused(account, &e).unwrap_or_else(|| e.into())).with_context(|| format!("SMTP {}:{} failed", account.smtp.server, account.smtp.port))?;
     if !ok {
         bail!("SMTP server {} did not answer", account.smtp.server);
     }

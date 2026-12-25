@@ -109,7 +109,8 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
         Header(stringResource(if (existing == null) R.string.add_account else R.string.edit_account), null, onDone, below = { HeadHint(stringResource(R.string.setup_hint)) })
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Field(address, ::onAddress, stringResource(R.string.f_address), KeyboardType.Email)
-            provider?.let { p -> ProviderCard(p) }
+            // An address of one's own at Google (Workspace) is known by the server only.
+            if (Errors.isGoogle(imapHost)) GoogleCard() else provider?.let { p -> ProviderCard(p) }
             Field(password, { password = it }, stringResource(if (existing == null) R.string.f_password else R.string.f_password_keep), KeyboardType.Password, secret = true)
             Field(name, { name = it }, stringResource(R.string.f_name))
             Field(label, { label = it }, stringResource(R.string.f_label))
@@ -137,7 +138,7 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
                     val r = withContext(Dispatchers.IO) {
                         runCatching { MailClient(settings()).use { it.testConnection(); it.testSmtp() } }
                     }
-                    result = r.fold({ true to ctx.getString(R.string.check_ok_both) }, { false to Errors.text(ctx, it) })
+                    result = r.fold({ true to ctx.getString(R.string.check_ok_both) }, { false to Errors.text(ctx, it, imapHost) })
                     busy = false
                 }
             })
@@ -185,22 +186,37 @@ private fun Field(value: String, onChange: (String) -> Unit, label: String, type
     )
 }
 
+/** Google has no app passwords before the 2-Step Verification is on, and drops them when the password changes. */
+@Composable
+private fun GoogleCard() {
+    Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).background(mq.accentSoft).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.google_title), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = mq.accent, fontSize = 15.sp)
+        Text(stringResource(R.string.google_two_step_text), fontSize = 14.sp)
+        CardLink(stringResource(R.string.google_two_step), "https://support.google.com/accounts/answer/185839")
+        Text(stringResource(R.string.google_app_password_text), fontSize = 14.sp)
+        CardLink(stringResource(R.string.provider_open_app_password), "https://myaccount.google.com/apppasswords")
+        Text(stringResource(R.string.google_changed), color = mq.muted, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun CardLink(text: String, link: String) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Text(
+        text, color = mq.accent, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, fontSize = 14.sp,
+        modifier = Modifier.clickable { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }.padding(vertical = 6.dp),
+    )
+}
+
 /** What the list knows about the service of the address: its name, what to do first, and where to get an app password. */
 @Composable
 private fun ProviderCard(p: MailProvider) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
     val warn = !p.signInSupported
     Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).background(if (warn) mq.amberSoft else mq.accentSoft).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(if (warn) R.string.provider_unsupported else R.string.provider_known, p.name), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = if (warn) mq.amber else mq.accent, fontSize = 15.sp)
         if (warn) Text(stringResource(R.string.provider_oauth), color = mq.amber, fontSize = 14.sp)
         else if (p.method == "app-password") Text(stringResource(R.string.provider_app_password), fontSize = 14.sp)
         if (!warn) p.note()?.let { Text(it, fontSize = 14.sp) }
-        if (!warn) (p.appPasswordLink ?: p.docsLink)?.let { link ->
-            Text(
-                stringResource(if (p.appPasswordLink != null) R.string.provider_open_app_password else R.string.provider_open_docs), color = mq.accent,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, fontSize = 14.sp,
-                modifier = Modifier.clickable { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }.padding(vertical = 6.dp),
-            )
-        }
+        if (!warn) (p.appPasswordLink ?: p.docsLink)?.let { CardLink(stringResource(if (p.appPasswordLink != null) R.string.provider_open_app_password else R.string.provider_open_docs), it) }
     }
 }

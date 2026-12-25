@@ -110,6 +110,11 @@
     <string name="provider_app_password">Nimm ein App-Passwort, nicht dein normales Passwort.</string>
     <string name="provider_open_app_password">App-Passwort anlegen →</string>
     <string name="provider_open_docs">Hilfe des Anbieters öffnen →</string>
+    <string name="google_title">Gmail braucht zwei Schritte</string>
+    <string name="google_two_step_text">1. Schalte bei Google die Bestätigung in zwei Schritten ein. Vorher gibt es kein App-Passwort.</string>
+    <string name="google_two_step">Bestätigung in zwei Schritten →</string>
+    <string name="google_app_password_text">2. Lege ein App-Passwort für Maillet an und trage es unten ein, nicht dein Google-Passwort.</string>
+    <string name="google_changed">Änderst du später dein Google-Passwort, brauchst du ein neues App-Passwort.</string>
     <string name="search">Suche</string>
     <string name="notice_account_failed">Ein Konto ist nicht lesbar</string>
     <string name="pick_hint">Wähle deinen Mail-Dienst; die Server trägst du nicht selbst ein.</string>
@@ -335,6 +340,7 @@
     <string name="push_failed">Sofort-Meldungen: keine Verbindung (%1$s)</string>
     <string name="mail_gone">Diese Mail liegt nicht mehr im Eingang.</string>
     <string name="err_auth">Der Server hat die Anmeldung abgelehnt: Passwort oder App-Passwort stimmt nicht.</string>
+    <string name="err_auth_google">Google hat die Anmeldung abgelehnt. Wahrscheinlich ist es kein App-Passwort, oder es gilt nicht mehr, zum Beispiel weil du dein Google-Passwort geändert hast. Lege ein neues App-Passwort an und trage es beim Konto ein.</string>
     <string name="err_no_network">Keine Verbindung zum Server: Netz prüfen, ebenso Servername und Port.</string>
     <string name="err_timeout">Der Server antwortet nicht (Zeitüberschreitung). Gleich noch einmal versuchen.</string>
     <string name="err_tls">Die gesicherte Verbindung ist fehlgeschlagen: Sicherheitseinstellung und Zertifikat des Servers prüfen.</string>

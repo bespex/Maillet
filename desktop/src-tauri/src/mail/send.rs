@@ -405,7 +405,7 @@ async fn deliver(account: &AccountConfig, built: &Built) -> Result<(), (String, 
             let text = e.to_string();
             // A clear answer of the server, or no connection in the first place: not sent.
             let sure = e.is_permanent() || e.is_transient() || e.is_tls() || e.is_client() || text.starts_with("Connection error");
-            Err((text, !sure))
+            Err((super::smtp::refused(account, &e).map_or(text, |r| r.to_string()), !sure))
         }
     }
 }

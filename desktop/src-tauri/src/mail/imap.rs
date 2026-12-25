@@ -120,7 +120,10 @@ async fn connect_inner(account: &AccountConfig) -> Result<Session> {
     async_imap::Client::new(tls_stream)
         .login(&account.user, &account.pass)
         .await
-        .map_err(|(e, _)| anyhow::anyhow!("Login failed for {}: {e}", account.label))
+        .map_err(|(e, _)| {
+            let refused = matches!(e, async_imap::error::Error::No(_));
+            super::google::refused(&account.server, refused, &e.to_string()).unwrap_or_else(|| anyhow::anyhow!("Login failed for {}: {e}", account.label))
+        })
 }
 
 /// Logs in and opens the mailbox, for the "Test connection" button.
@@ -586,7 +589,7 @@ impl Commands {
         self.run(account, ReadSettings { folder: folder.to_string(), scope: scope.to_string(), mailbox: account.mailbox.clone() }).await
     }
 
-    /// Deletes these mails of `folder` for good.
+    /// Deletes these mails of `folder` for good (Gmail: into the trash, see [`gmail_trash`]).
     pub async fn delete_uids(&self, account: &AccountConfig, folder: &str, uids: &[u32]) -> Result<()> {
         self.run(account, DeleteUids { folder: folder.to_string(), uids: uids.to_vec(), mailbox: account.mailbox.clone() }).await
     }
@@ -596,7 +599,8 @@ impl Commands {
         self.run(account, FindMessageId { folder: folder.to_string(), message_id: message_id.to_string(), remove: false, mailbox: account.mailbox.clone() }).await
     }
 
-    /// Removes the mail with this Message-ID from `folder` for good (used for the finished draft).
+    /// Removes the mail with this Message-ID from `folder` for good (used for the finished draft; Gmail: into the
+    /// trash, see [`gmail_trash`]).
     pub async fn remove_message_id(&self, account: &AccountConfig, folder: &str, message_id: &str) -> Result<()> {
         self.run(account, FindMessageId { folder: folder.to_string(), message_id: message_id.to_string(), remove: true, mailbox: account.mailbox.clone() }).await.map(|_| ())
     }
@@ -1019,7 +1023,11 @@ impl AsyncOp<()> for DeleteUids {
         }
         let set = self.uids.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
         let result = async {
+            let trash = gmail_trash(s, &self.folder, &self.mailbox).await?;
             with_timeout(s.select(encode(&self.folder))).await.with_context(|| format!("Failed to open '{}'", self.folder))?;
+            if let Some(trash) = trash {
+                return move_set(s, &set, &trash).await;
+            }
             let _: Vec<_> = with_timeout(s.uid_store(&set, "+FLAGS.SILENT (\\Deleted)")).await?.try_collect().await?;
             // Servers without UIDPLUS refuse this; the mails are marked as deleted, which hides them.
             if let Ok(gone) = with_timeout(s.uid_expunge(&set)).await {
@@ -1131,10 +1139,17 @@ impl AsyncOp<bool> for FindMessageId {
     async fn call(&self, s: &mut Session) -> Result<bool> {
         let id = self.message_id.trim_matches(['<', '>']).replace('"', "");
         let result = async {
+            let trash = if self.remove { gmail_trash(s, &self.folder, &self.mailbox).await? } else { None };
             with_timeout(s.select(encode(&self.folder))).await.with_context(|| format!("Failed to open '{}'", self.folder))?;
             let uids = with_timeout(s.uid_search(format!("NOT DELETED HEADER Message-ID \"{id}\""))).await?;
             if self.remove {
                 for uid in &uids {
+                    if let Some(trash) = &trash {
+                        if !gmail_sent(s, *uid, &self.folder, &self.mailbox).await? {
+                            move_to(s, *uid, trash).await?;
+                            continue;
+                        }
+                    }
                     let _: Vec<_> = with_timeout(s.uid_store(uid.to_string(), "+FLAGS.SILENT (\\Deleted)")).await?.try_collect().await?;
                     // Servers without UIDPLUS refuse this; the mail is marked as deleted, which hides it.
                     if let Ok(gone) = with_timeout(s.uid_expunge(uid.to_string())).await {
@@ -1472,6 +1487,28 @@ impl AsyncOp<String> for Delete {
         move_to(s, self.0, &trash).await?;
         Ok(trash)
     }
+}
+
+/// The trash of a Gmail account, None anywhere else. Gmail has labels, not folders: a mail expunged from
+/// one stays in "All Mail" for ever. Only from the trash does it go away (after 30 days).
+async fn gmail_trash(s: &mut Session, folder: &str, mailbox: &str) -> Result<Option<String>> {
+    if !with_timeout(s.capabilities()).await?.has_str("X-GM-EXT-1") {
+        return Ok(None);
+    }
+    Ok(find_folder(s, &[NameAttribute::Trash], &super::roles::current().names_of("trash"), mailbox).await?.filter(|t| t != folder))
+}
+
+/// Whether Gmail holds this mail of `folder` in Sent as well. A draft leaves with its own Message-ID, so Gmail may
+/// keep the draft and the sent mail as one; in the trash both would be gone. Leaves `folder` selected.
+async fn gmail_sent(s: &mut Session, uid: u32, folder: &str, mailbox: &str) -> Result<bool> {
+    let Some(sent) = find_folder(s, &[NameAttribute::Sent], &super::roles::current().names_of("sent"), mailbox).await? else { return Ok(false) };
+    let fetched: Vec<_> = with_timeout(s.uid_fetch(uid.to_string(), "(UID X-GM-MSGID)")).await?.try_collect().await?;
+    // Without a clear answer the mail counts as sent: then only the draft's label goes.
+    let Some(id) = fetched.iter().find_map(|f| f.gmail_msg_id().copied()) else { return Ok(true) };
+    with_timeout(s.select(encode(&sent))).await?;
+    let found = with_timeout(s.uid_search(format!("X-GM-MSGID {id}"))).await;
+    with_timeout(s.select(encode(folder))).await?;
+    Ok(!found?.is_empty())
 }
 
 /// The trash folder, created as `Trash` if the server has none: deleting never expunges.
@@ -1935,6 +1972,47 @@ mod tests {
         assert_eq!(imap_date(20_402), "10-Nov-2025");
         assert_eq!(imap_date(19_782), "29-Feb-2024");
         assert_eq!(imap_date(20_768), "11-Nov-2026");
+    }
+
+    /// Needs the test server and `tests/dovecot/gmail.py` before it: `cargo test gmail_keeps -- --ignored`
+    #[tokio::test]
+    #[ignore]
+    async fn test_gmail_keeps_nothing_deleted_for_good() {
+        let account = AccountConfig {
+            id: "g".into(),
+            label: "Test".into(),
+            server: "127.0.0.1".into(),
+            port: 31994,
+            allow_invalid_certs: true,
+            user: "test@maillet.example".into(),
+            pass: "testpass".into(),
+            ..Default::default()
+        };
+        let cmds = Commands::default();
+        let mut s = connect(&account).await.unwrap();
+        for f in ["Drafts", "Sent", "Trash", "Maillet"] {
+            ensure_folder(&mut s, f).await.unwrap();
+        }
+        let raw = |id: &str| format!("Message-ID: <{id}@x>\r\nFrom: a@b.example\r\nSubject: {id}\r\n\r\nText\r\n").into_bytes();
+        let has = |f: &'static str, id: &'static str| { let (c, a) = (&cmds, &account); async move { c.has_message_id(a, f, &format!("{id}@x")).await.unwrap() } };
+        for (folder, id) in [("Drafts", "dropped"), ("Drafts", "left"), ("Sent", "left"), ("Maillet", "old"), ("Maillet", "new")] {
+            cmds.append(&account, folder, "(\\Seen)", &raw(id)).await.unwrap();
+        }
+        // A discarded draft goes to the trash.
+        cmds.remove_message_id(&account, "Drafts", "dropped@x").await.unwrap();
+        assert!(!has("Drafts", "dropped").await && has("Trash", "dropped").await);
+        // One that was sent is the same mail as the copy in Sent: that must not end in the trash.
+        cmds.remove_message_id(&account, "Drafts", "left@x").await.unwrap();
+        assert!(!has("Drafts", "left").await && has("Sent", "left").await && !has("Trash", "left").await);
+        // Old settings mails, and only those.
+        s.select("Maillet").await.unwrap();
+        let old: Vec<u32> = s.uid_search("HEADER Message-ID \"old@x\"").await.unwrap().into_iter().collect();
+        cmds.delete_uids(&account, "Maillet", &old).await.unwrap();
+        assert!(!has("Maillet", "old").await && has("Trash", "old").await && has("Maillet", "new").await);
+        // Any other server deletes for good.
+        let plain = AccountConfig { id: "p".into(), port: 31993, ..account.clone() };
+        cmds.remove_message_id(&plain, "Maillet", "new@x").await.unwrap();
+        assert!(!has("Maillet", "new").await && !has("Trash", "new").await);
     }
 
     /// Needs a running Proton Mail Bridge: `cargo test -- --ignored`

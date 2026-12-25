@@ -39,6 +39,8 @@ An account watches exactly one folder. If your provider or a server-side filter 
 
 The list of services (mailbox.org, Posteo, Fastmail, Gmail, Yahoo, GMX, WEB.DE, T-Online, IONOS, Strato) is in the [Data repository](https://github.com/bespex/Data/tree/main/mail-providers) and is what *Add account* uses. Many providers don't allow IMAP with your normal password. They require an **app password**: a separate password you create in the provider's security settings, usually only after turning on two-factor authentication. Maillet shows the note and the link for each service.
 
+**Gmail** takes two steps: turn on [2-Step Verification](https://support.google.com/accounts/answer/185839), then create an [app password](https://myaccount.google.com/apppasswords). Changing your Google password revokes all app passwords, so you need a new one afterwards.
+
 **Not supported:** Outlook.com, Hotmail and Microsoft 365. Microsoft only allows its own sign-in for registered apps, no password for mail programs. Accounts set up with Maillet 0.10 or earlier show a note and can be removed; the mail itself stays at Microsoft.
 
 Providers change their settings now and then. If a connection fails, check your provider's help page for the current settings.

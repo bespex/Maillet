@@ -42,9 +42,9 @@ Status: in Arbeit
 Ziel: Gmail läuft im Alltag sauber, und eine Meldung öffnet die richtige Mail und verschwindet, wenn die Mail erledigt ist.
 
 - [~] T27 Gesendete Mails bei Gmail nicht doppelt ablegen
-- [ ] T82 Gmail: Suchtreffer nur einmal
-- [ ] T83 Gmail: endgültig Gelöschtes bleibt nicht in „Alle Nachrichten“
-- [ ] T84 Gmail: durch die Einrichtung führen
+- [x] T82 Gmail: Suchtreffer nur einmal
+- [x] T83 Gmail: endgültig Gelöschtes bleibt nicht in „Alle Nachrichten“
+- [x] T84 Gmail: durch die Einrichtung führen
 - [x] T78 Antippen der Meldung zeigt immer die Mail
 - [x] T80 Abruf beschleunigen (Kaltstart Pixel 6, ein Konto: Lesen im Mittel 2,8 s → 0,9 s)
 - [x] T79 Meldungen auch im Hintergrund wieder entfernen

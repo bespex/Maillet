@@ -110,6 +110,11 @@
     <string name="provider_app_password">Use an app password, not your normal password.</string>
     <string name="provider_open_app_password">Create an app password →</string>
     <string name="provider_open_docs">Open the provider\'s help →</string>
+    <string name="google_title">Gmail takes two steps</string>
+    <string name="google_two_step_text">1. Turn on 2-Step Verification at Google. There is no app password without it.</string>
+    <string name="google_two_step">2-Step Verification →</string>
+    <string name="google_app_password_text">2. Create an app password for Maillet and enter it below, not your Google password.</string>
+    <string name="google_changed">If you change your Google password later, you need a new app password.</string>
     <string name="search">Search</string>
     <string name="notice_account_failed">An account cannot be read</string>
     <string name="pick_hint">Choose your mail service; the servers are filled in for you.</string>
@@ -333,6 +338,7 @@
     <string name="push_failed">Instant notifications: no connection (%1$s)</string>
     <string name="mail_gone">This mail is no longer in the inbox.</string>
     <string name="err_auth">The server refused the sign-in: the password or app password is wrong.</string>
+    <string name="err_auth_google">Google refused the sign-in. Probably this is not an app password, or it is no longer valid, for example because you changed your Google password. Create a new app password and enter it for the account.</string>
     <string name="err_no_network">No connection to the server: check the network, or the server name and port.</string>
     <string name="err_timeout">The server does not answer (timeout). Try again in a moment.</string>
     <string name="err_tls">The secured connection failed: check the security setting and the server\'s certificate.</string>

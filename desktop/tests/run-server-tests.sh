@@ -6,7 +6,8 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here/../src-tauri"
 
-cleanup() { docker rm -f maillet-imap maillet-smtp >/dev/null 2>&1 || true; }
+gmail=""
+cleanup() { [ -z "$gmail" ] || kill "$gmail" 2>/dev/null || true; docker rm -f maillet-imap maillet-smtp >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
 start_imap() {
@@ -23,6 +24,13 @@ echo "== IMAP commands, new mail while connected"
 start_imap initial
 cargo test --locked imap_commands -- --ignored
 cargo test --locked new_mail_against -- --ignored
+
+echo "== Gmail: what is deleted for good goes to the trash"
+start_imap initial
+python3 "$here/dovecot/gmail.py" & gmail=$!
+for _ in $(seq 1 40); do (exec 3<>/dev/tcp/127.0.0.1/31994) 2>/dev/null && break; sleep 0.25; done
+cargo test --locked gmail_keeps -- --ignored
+kill "$gmail"; gmail=""
 
 echo "== Tidying the old inbox"
 start_imap old

@@ -140,12 +140,12 @@ class SendWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
                 // Changed, sent or thrown away on another device: that was the later decision.
                 if (e is MailClient.MailGone) { queue.drop(q.id); return@withContext Result.success() }
                 if (e is MailClient.Renumbered || generateSequence<Throwable>(e) { it.cause }.take(8).any { it is jakarta.mail.AuthenticationFailedException })
-                    return@withContext giveUp(app.getString(R.string.send_failed, Errors.text(app, e)))
+                    return@withContext giveUp(app.getString(R.string.send_failed, Errors.text(app, e, account.settings.imap.host)))
                 return@withContext Result.retry()
             }
             if (queue.claim(q.id) != SendQueue.Claim.MINE) return@withContext Result.success()
             val failure = runCatching { c.send(out, flagCopy = q.expect) }.exceptionOrNull()
-            if (failure != null && failure !is MailClient.CopyFailed) return@withContext giveUp(app.getString(R.string.send_failed, Errors.text(app, failure)))
+            if (failure != null && failure !is MailClient.CopyFailed) return@withContext giveUp(app.getString(R.string.send_failed, Errors.text(app, failure, account.settings.imap.host)))
             // It is out: the copy, the draft and the rest can fail without that being a failed send.
             tidyUp(app, c, account, q)
             queue.drop(q.id)

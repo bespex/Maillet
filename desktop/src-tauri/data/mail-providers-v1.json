@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-12",
+  "updated": "2026-12-25",
   "providers": [
     {
       "id": "mailbox-org",
@@ -321,8 +321,11 @@
         "username": "address"
       },
       "note": {
-        "de": "Lege in den Fastmail-Einstellungen unter Passwort & Sicherheit ein App-Passwort für Maillet an.",
-        "en": "Create an app password for Maillet in Fastmail under Password & Security."
+        "de": "Lege in den Fastmail-Einstellungen unter Passwort & Sicherheit ein App-Passwort für Maillet an. Der Tarif „Basic“ lässt keine Mailprogramme zu.",
+        "en": "Create an app password for Maillet in Fastmail under Password & Security. The “Basic” plan does not allow mail programs."
+      },
+      "links": {
+        "docs": "https://www.fastmail.com/help/articles/1500000278342"
       },
       "tested": false
     },

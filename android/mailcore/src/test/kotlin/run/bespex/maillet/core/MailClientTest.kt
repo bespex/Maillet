@@ -449,6 +449,69 @@ class MailClientTest {
         assertTrue(client.list(folder).isEmpty())
     }
 
+    /** Passes everything on to the test server, but says it is Gmail. */
+    private fun asGmail(): MailClient {
+        val door = ServerSocket(0)
+        Thread {
+            while (true) {
+                val inner = runCatching { door.accept() }.getOrNull() ?: break
+                val outer = java.net.Socket("127.0.0.1", account.imap.port)
+                Thread { runCatching { inner.getInputStream().copyTo(outer.getOutputStream()) }; outer.close() }.apply { isDaemon = true }.start()
+                Thread {
+                    runCatching {
+                        val from = outer.getInputStream().buffered()
+                        val to = inner.getOutputStream()
+                        val line = java.io.ByteArrayOutputStream()
+                        while (true) {
+                            val b = from.read()
+                            if (b < 0) break
+                            line.write(b)
+                            if (b != '\n'.code) continue
+                            val text = line.toString(Charsets.ISO_8859_1.name())
+                            to.write((if (text.startsWith("* CAPABILITY")) text.trimEnd() + " X-GM-EXT-1\r\n" else text).toByteArray(Charsets.ISO_8859_1))
+                            to.flush()
+                            line.reset()
+                        }
+                    }
+                    inner.close()
+                }.apply { isDaemon = true }.start()
+            }
+        }.apply { isDaemon = true }.start()
+        return MailClient(account.copy(imap = account.imap.copy(port = door.localPort)))
+    }
+
+    @Test
+    fun gmailGetsDeletedDraftsAndSettingsInTheTrash() {
+        client.ensureFolder("Trash")
+        asGmail().use { gmail ->
+            val (drafts, uid) = gmail.saveDraft(Outgoing(to = listOf("you@test.example"), subject = "Dropped", text = "x"))
+            gmail.delete(drafts, uid!!)
+            assertTrue(client.list(drafts).isEmpty())
+            assertEquals(listOf("Dropped"), client.list("Trash").map { it.subject })
+            gmail.empty("Trash")
+            assertTrue(client.list("Trash").isEmpty(), "emptying the trash still deletes")
+
+            client.ensureFolder(SharedSettings.FOLDER)
+            repeat(2) { client.saveDraft(Outgoing(to = listOf("you@test.example"), subject = "s$it", text = "x")) }
+            client.moveMany(drafts, client.list(drafts).map { it.uid }, SharedSettings.FOLDER)
+            gmail.deleteSettings(listOf(client.list(SharedSettings.FOLDER).first { it.subject == "s0" }.uid))
+            assertEquals(listOf("s1"), client.list(SharedSettings.FOLDER).map { it.subject })
+            assertEquals(listOf("s0"), client.list("Trash").map { it.subject })
+        }
+        // Any other server deletes for good.
+        client.deleteSettings(client.list(SharedSettings.FOLDER).map { it.uid })
+        assertEquals(listOf("s0"), client.list("Trash").map { it.subject })
+    }
+
+    @Test
+    fun aSearchShowsEachMailOnce() {
+        val folders = listOf("Invoices" to null, "[Gmail]/All Mail" to FolderRole.ARCHIVE, "[Gmail]/Sent" to FolderRole.SENT, "INBOX" to FolderRole.INBOX, "[Gmail]/Drafts" to FolderRole.DRAFTS)
+        val ranked = Copies.ranked(folders.map { (n, r) -> FolderInfo(n, r) }).map { it.name }
+        assertEquals(listOf("INBOX", "[Gmail]/Drafts", "[Gmail]/Sent", "[Gmail]/All Mail", "Invoices"), ranked)
+        val hits = listOf("INBOX" to "a@x", "All" to "<a@x>", "All" to "b@x", "Invoices" to "b@x", "All" to null, "Invoices" to null)
+        assertEquals(listOf("INBOX" to "a@x", "All" to "b@x", "All" to null, "Invoices" to null), Copies.once(hits) { it.second })
+    }
+
     @Test
     fun sendsAttachmentsAndADraftKeepsThem() {
         val file = Enclosure("Angebot Gärtnerei.pdf", "application/pdf", ByteArray(3000) { (it % 251).toByte() })

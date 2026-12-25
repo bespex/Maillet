@@ -279,8 +279,8 @@ sx-appearance::part(label) { margin:18px 0 8px; font-size:14px; font-weight:650;
       <div class="form-group" id="prov-group">
         <label data-t="set.accounts.service">Mail service</label>
         <select id="f-provider" onchange="onProviderPick()"></select>
-        <div class="hint" id="prov-note" style="display:none;margin-top:8px"></div>
       </div>
+      <div class="hint" id="prov-note" style="display:none;margin:0 0 14px"></div>
       <div class="form-group">
         <label data-t="set.accounts.display_name">Display name</label>
         <input id="f-label" placeholder="e.g. Gmail" data-t-ph="set.accounts.e_g_gmail">
@@ -805,7 +805,21 @@ async function loadProviders() {
     providers.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')
 }
 
+const openLink = (url, text) => `<button class="link" onclick="event.stopPropagation();invoke('open_link', { url: '${esc(url)}' })">${text}</button>`
+const isGoogle = server => /(^|\.)(gmail|googlemail)\.com$/i.test((server || '').trim())
+const GOOGLE_TWO_STEP = 'https://support.google.com/accounts/answer/185839'
+const GOOGLE_APP_PASSWORD = 'https://myaccount.google.com/apppasswords'
+
+// Google has no app passwords before 2-Step Verification is on, and drops them when the password changes.
+function googleNote() {
+  return `${t('set.accounts.google_steps')}<br>${openLink(GOOGLE_TWO_STEP, t('set.accounts.google_two_step'))} &nbsp; ${openLink(GOOGLE_APP_PASSWORD, t('set.accounts.google_app_password'))}`
+}
+
+// Where to get a new app password, below a sign-in Google refused.
+const refusedLink = msg => String(msg).includes(t('acc.google_refused')) ? ' ' + openLink(GOOGLE_APP_PASSWORD, t('set.accounts.make_app_password')) : ''
+
 function providerNote(p) {
+  if (isGoogle(p.imap.host)) return googleNote()
   const bits = []
   if (p.note) bits.push(esc(p.note[lang2()]))
   if (p.auth.method === 'app-password' && p.links.app_password) bits.push(`<button class="link" onclick="invoke('open_link', { url: '${esc(p.links.app_password)}' })">${t('set.accounts.make_app_password')}</button>`)
@@ -898,7 +912,7 @@ function renderStatus(id) {
   if (!st) return `<div class="status"><span class="dot"></span><span class="msg dim">${t('set.js.no_attempt')}</span></div>`
   const when = new Date(st.timestamp * 1000).toLocaleString()
   const title = { ok: t('set.js.st_ok'), error: t('set.js.st_error'), connecting: t('set.js.st_connecting') }[st.state] || st.state
-  return `<div class="status ${st.state}"><span class="dot ${st.state}"></span><span class="msg"><b>${title}:</b> ${esc(st.message)}</span><span class="when">${when}</span></div>`
+  return `<div class="status ${st.state}"><span class="dot ${st.state}"></span><span class="msg"><b>${title}:</b> ${esc(st.message)}${refusedLink(st.message)}</span><span class="when">${when}</span></div>`
 }
 
 function updateStatus(st) {
@@ -991,7 +1005,7 @@ async function openAccount(id) {
   await loadProviders()
   document.getElementById('prov-group').style.display = id ? 'none' : ''
   document.getElementById('f-provider').value = ''
-  showNote('')
+  showNote(id && a.kind !== 'graph' && isGoogle(a.server) ? googleNote() : '')
   const sm = a.smtp || {}
   document.getElementById('f-smtp-server').value = sm.server || ''
   document.getElementById('f-smtp-port').value = sm.port || 465
@@ -1073,7 +1087,7 @@ async function testConnection() {
     const msg = await invoke('test_connection', { account: accountForm() })
     el.innerHTML = `<div class="status ok"><span class="dot ok"></span><span class="msg">✓ ${esc(msg)}</span></div>`
   } catch(e) {
-    el.innerHTML = `<div class="status error"><span class="dot error"></span><span class="msg">${esc(e)}</span></div>`
+    el.innerHTML = `<div class="status error"><span class="dot error"></span><span class="msg">${esc(e)}${refusedLink(e)}</span></div>`
   }
 }
 

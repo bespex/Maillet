@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import run.bespex.maillet.core.Copies
 import run.bespex.maillet.core.FolderCount
 import run.bespex.maillet.core.FolderInfo
 import run.bespex.maillet.core.FolderRole
@@ -391,7 +392,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
             }.awaitAll()
             val ok = results.mapNotNull { (id, r) -> r.getOrNull()?.let { id to it } }.toMap()
             val found = ok.values.flatMap { it.first }
-            val errors = results.mapNotNull { (id, r) -> r.exceptionOrNull()?.let { id to (why(it)) } }.toMap()
+            val errors = results.mapNotNull { (id, r) -> r.exceptionOrNull()?.let { id to why(it, id) } }.toMap()
             // An account that could not be read keeps what an earlier reading found.
             val failed = active().filter { it.id in errors }.associateBy { it.id }
             focus.update { st ->
@@ -786,17 +787,17 @@ class MailModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Mails whose subject, sender or recipients contain [text], with [inText] also their text: in one place, or in the folders of
-     * every account (not spam, not trash). [pages] widens every limit: so many times 15 hits a folder, 25 folders an account, 60 hits.
+     * every account (not spam, not trash), each mail once. [pages] widens every limit: so many times 15 hits a folder, 25 folders an account, 60 hits.
      */
     suspend fun search(text: String, only: Place?, pages: Int = 1, inText: Boolean = false): Found = withContext(Dispatchers.IO) {
         if (text.isBlank()) return@withContext Found()
         val errors = java.util.concurrent.ConcurrentHashMap<String, String>()
         val cut = java.util.concurrent.atomic.AtomicBoolean(false)
-        fun failed(a: Account, e: Throwable) { errors[a.id] = why(e) }
+        fun failed(a: Account, e: Throwable) { errors[a.id] = why(e, a.id) }
         val targets = if (only != null) only.targets.map { (a, f) -> a to listOf(f) } else active().map { a ->
             a to runCatching {
                 client(a).listFolders().filter { it.selectable && it.role != FolderRole.JUNK && it.role != FolderRole.TRASH }
-                    .let { all -> if (all.size > 25 * pages) cut.set(true); all.take(25 * pages) }
+                    .let(Copies::ranked).let { all -> if (all.size > 25 * pages) cut.set(true); all.take(25 * pages) }
             }.onFailure { failed(a, it) }.getOrDefault(emptyList())
         }
         val each = (if (only != null) 60 else 15) * pages
@@ -805,7 +806,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                 folders.flatMap { f ->
                     runCatching { client(a).search(f.name, text.trim(), each, inText) }.onFailure { failed(a, it) }.getOrDefault(emptyList())
                         .also { if (it.size >= each) cut.set(true) }.map { itemOf(a, f, it) }
-                }
+                }.let { found -> if (only != null) found else Copies.once(found) { it.mail.messageId } }
             }
         }.awaitAll().flatten().sortedByDescending { it.mail.date }
         Found(hits.take(60 * pages), cut.get() || hits.size > 60 * pages, errors)
@@ -823,8 +824,8 @@ class MailModel(app: Application) : AndroidViewModel(app) {
      * [origin] is the writing the mail comes from: if it does not go out (the send fails, or "Undo"), writing opens again with
      * everything in it, and says why. Until the server has the mail, or a draft of it, the text is also kept on the phone ([unsent]).
      */
-    /** A failure in words the person can act on (see [Errors]). */
-    fun why(e: Throwable): String = Errors.text(getApplication(), e)
+    /** A failure in words the person can act on (see [Errors]); [account]: the id of the account it happened with. */
+    fun why(e: Throwable, account: String? = null): String = Errors.text(getApplication(), e, active().firstOrNull { it.id == account }?.settings?.imap?.host)
 
     internal fun send(account: Account, out: Outgoing, expectAnswer: Boolean, finish: Item?, draft: Pair<String, Long>?, chase: Item? = null, origin: Layer.Compose? = null) {
         val seconds = prefs.undoSendSeconds
@@ -880,7 +881,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 notSent()
-                back(why(failure))
+                back(why(failure, account.id))
                 refresh()
                 return@launch
             }
@@ -1004,7 +1005,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     suspend fun mailsOf(place: Place, limit: Int = PAGE): Pair<List<Item>, Map<String, String>> = withContext(Dispatchers.IO) {
         val results = place.targets.map { (a, f) -> async { a.id to runCatching { client(a).list(f.name, limit).map { itemOf(a, f, it) } } } }.awaitAll()
         results.flatMap { it.second.getOrDefault(emptyList()) }.filter { it.key !in leaving }.sortedByDescending { it.mail.date } to
-            results.mapNotNull { (id, r) -> r.exceptionOrNull()?.let { id to (why(it)) } }.toMap()
+            results.mapNotNull { (id, r) -> r.exceptionOrNull()?.let { id to why(it, id) } }.toMap()
     }
 
     /**
@@ -1048,7 +1049,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                             boxes.update { it.copy(folders = it.folders + (a.id to list), errors = it.errors - a.id) }
                             countFolders(a, list.filter { it.selectable && it.role != null && it.role != FolderRole.ARCHIVE }.map { it.name })
                         }
-                        .onFailure { e -> boxes.update { it.copy(errors = it.errors + (a.id to (why(e)))) } }
+                        .onFailure { e -> boxes.update { it.copy(errors = it.errors + (a.id to why(e, a.id))) } }
                 }
             }.awaitAll()
         }
