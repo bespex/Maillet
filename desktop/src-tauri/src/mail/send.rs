@@ -4,11 +4,13 @@
 
 use anyhow::{bail, Context, Result};
 use lettre::address::Envelope;
-use lettre::message::header::{ContentType, HeaderName, HeaderValue};
-use lettre::message::{Attachment, Mailbox, MultiPart, SinglePart};
+use lettre::message::header::{self, ContentType, HeaderName, HeaderValue, Headers};
+use lettre::message::{Attachment, Mailbox, Mailboxes, MultiPart, SinglePart};
 use lettre::{AsyncTransport, Message};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{Mutex, Notify};
@@ -22,6 +24,9 @@ pub struct Outgoing {
     pub to: Vec<String>,
     #[serde(default)]
     pub cc: Vec<String>,
+    /// Gets the mail too, unknown to the others.
+    #[serde(default)]
+    pub bcc: Vec<String>,
     pub subject: String,
     pub body: String,
     /// Message-ID of the mail this answers (reply), with its `References`.
@@ -85,9 +90,10 @@ pub fn mime_for(name: &str) -> &'static str {
     }
 }
 
-/// A finished message: its Message-ID, the bytes as sent, and the envelope for SMTP.
+/// A finished message: its Message-ID, the user's own copy (draft, Sent), and what goes to the SMTP server.
 pub struct Built {
     pub message_id: String,
+    /// Names the Bcc recipients, unlike `message`.
     pub raw: Vec<u8>,
     message: Message,
 }
@@ -102,7 +108,7 @@ fn bracket(id: &str) -> String {
 
 /// Builds the message of `account` (UTF-8 text; headers encoded as needed).
 pub fn build(account: &AccountConfig, out: &Outgoing) -> Result<Built> {
-    if out.to.iter().all(|a| a.trim().is_empty()) {
+    if out.to.iter().chain(&out.cc).chain(&out.bcc).all(|a| a.trim().is_empty()) {
         bail!("Enter at least one recipient");
     }
     compose(account, out, false)
@@ -111,7 +117,9 @@ pub fn build(account: &AccountConfig, out: &Outgoing) -> Result<Built> {
 /// With `draft`, recipients may be missing or unfinished: they are kept as typed.
 fn compose(account: &AccountConfig, out: &Outgoing, draft: bool) -> Result<Built> {
     let from_addr = account.sender_address()?;
-    let from = mailbox(&from_addr)?;
+    let mut from = mailbox(&from_addr)?;
+    let name = account.display_name.split_whitespace().collect::<Vec<_>>().join(" ");
+    from.name = Some(name).filter(|n| !n.is_empty()).or(from.name);
     let domain = from_addr.rsplit_once('@').map(|(_, d)| d).unwrap_or("maillet.local");
     let message_id = format!("<{}@{}>", uuid::Uuid::new_v4().simple(), domain);
     let mut b = Message::builder().from(from.clone()).subject(out.subject.trim()).message_id(Some(message_id.clone()));
@@ -128,6 +136,18 @@ fn compose(account: &AccountConfig, out: &Outgoing, draft: bool) -> Result<Built
         for a in list {
             b = if name == "To" { b.to(mailbox(a)?) } else { b.cc(mailbox(a)?) };
         }
+    }
+    // lettre delivers to them and leaves the header out of the message; the own copy keeps it.
+    let bcc: Vec<&str> = out.bcc.iter().map(|a| a.trim()).filter(|a| !a.is_empty()).collect();
+    let mut hidden = Headers::new();
+    if draft && bcc.iter().any(|a| mailbox(a).is_err()) {
+        hidden.insert_raw(HeaderValue::new(HeaderName::new_from_ascii_str("Bcc"), bcc.join(", ")));
+    } else if !bcc.is_empty() {
+        let list = bcc.iter().map(|a| mailbox(a)).collect::<Result<Vec<_>>>()?;
+        for m in &list {
+            b = b.bcc(m.clone());
+        }
+        hidden.set(header::Bcc::from(list.into_iter().collect::<Mailboxes>()));
     }
     if let Some(r) = out.in_reply_to.as_deref().filter(|r| !r.trim().is_empty()) {
         b = b.in_reply_to(bracket(r));
@@ -148,7 +168,9 @@ fn compose(account: &AccountConfig, out: &Outgoing, draft: bool) -> Result<Built
         }
         b.multipart(parts)?
     };
-    Ok(Built { message_id, raw: message.formatted(), message })
+    let mut raw = hidden.to_string().into_bytes();
+    raw.extend(message.formatted());
+    Ok(Built { message_id, raw, message })
 }
 
 /// "Re: x" for an answer, without piling up prefixes (also German "AW:").
@@ -195,6 +217,8 @@ pub struct Prepared {
     expects: bool,
     drafts: String,
     cancel: Arc<Notify>,
+    /// Until this is dropped, Maillet does not quit.
+    _under_way: Option<UnderWay>,
 }
 
 impl Prepared {
@@ -204,14 +228,69 @@ impl Prepared {
     }
 }
 
+/// Counts a mail as under way as long as it lives.
+struct UnderWay(Arc<AtomicUsize>);
+
+impl UnderWay {
+    fn new(count: &Arc<AtomicUsize>) -> Self {
+        count.fetch_add(1, Ordering::SeqCst);
+        Self(count.clone())
+    }
+}
+
+impl Drop for UnderWay {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// A mail that was to be sent when Maillet ended before it had.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Left {
+    job: String,
+    pub subject: String,
+    /// It was being handed to the server, so it may have left all the same.
+    pub sending: bool,
+}
+
 /// Pending sends, so "Undo" can reach them.
 #[derive(Default)]
 pub struct Outbox {
     /// A job is in here as long as it can be cancelled; whoever takes it out decides.
     jobs: Mutex<HashMap<String, Arc<Notify>>>,
+    under_way: Arc<AtomicUsize>,
+    /// Notes which mails are under way, for the next start should Maillet end meanwhile. No text, only the subject.
+    file: Option<PathBuf>,
+    notes: std::sync::Mutex<Vec<Left>>,
 }
 
 impl Outbox {
+    pub fn kept_in(file: Option<PathBuf>) -> Self {
+        Self { file, ..Default::default() }
+    }
+
+    /// Is a mail waiting or on its way?
+    pub fn busy(&self) -> bool {
+        self.under_way.load(Ordering::SeqCst) > 0
+    }
+
+    /// The mails the last run did not get done with. Told once: asked at the start, before anything is sent.
+    pub fn take_left(&self) -> Vec<Left> {
+        let Some(file) = &self.file else { return vec![] };
+        let left = std::fs::read(file).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default();
+        let _ = std::fs::remove_file(file);
+        left
+    }
+
+    fn note(&self, change: impl FnOnce(&mut Vec<Left>)) {
+        let mut notes = self.notes.lock().unwrap_or_else(|e| e.into_inner());
+        change(&mut notes);
+        let Some(file) = &self.file else { return };
+        if let Err(e) = write_notes(file, &notes) {
+            tracing::warn!("{} not written: {e:#}", file.display());
+        }
+    }
+
     /// Cancels a waiting mail; false if it is not waiting any more.
     pub async fn cancel(&self, job: &str) -> bool {
         match self.jobs.lock().await.remove(job) {
@@ -226,18 +305,26 @@ impl Outbox {
     /// Checks the mail and saves it as a draft (in place of the one it was written on). From here
     /// on nothing is lost, and `job` can be cancelled.
     pub async fn prepare(&self, commands: &Commands, account: &AccountConfig, out: &Outgoing, job: &str) -> Result<Prepared> {
+        let under_way = UnderWay::new(&self.under_way);
         let built = build(account, out)?;
         // Before the draft is there: a missing server is a mistake in the settings, not a failed send.
         super::smtp::transport(account)?;
         let drafts = store_draft(commands, account, out, &built).await?;
         let cancel = Arc::new(Notify::new());
         self.jobs.lock().await.insert(job.to_string(), cancel.clone());
-        Ok(Prepared { built, expects: out.expects, drafts, cancel })
+        self.note(|n| n.push(Left { job: job.to_string(), subject: out.subject.clone(), sending: false }));
+        Ok(Prepared { built, expects: out.expects, drafts, cancel, _under_way: Some(under_way) })
     }
 
     /// Waits `wait` seconds (undoable), sends, files the copy and tidies the draft. True if the mail
     /// left; `progress` hears how it went.
     pub async fn finish(&self, commands: &Commands, account: &AccountConfig, mail: &Prepared, wait: u32, job: &str, progress: impl Fn(SendState)) -> bool {
+        let left = self.deliver_after(commands, account, mail, wait, job, progress).await;
+        self.note(|n| n.retain(|l| l.job != job));
+        left
+    }
+
+    async fn deliver_after(&self, commands: &Commands, account: &AccountConfig, mail: &Prepared, wait: u32, job: &str, progress: impl Fn(SendState)) -> bool {
         tokio::select! {
             _ = tokio::time::sleep(Duration::from_secs(wait as u64)) => {}
             _ = mail.cancel.notified() => {}
@@ -248,6 +335,7 @@ impl Outbox {
             return false;
         }
         progress(SendState::Sending);
+        self.note(|n| n.iter_mut().filter(|l| l.job == job).for_each(|l| l.sending = true));
         if let Err((error, uncertain)) = deliver(account, &mail.built).await {
             progress(SendState::Failed { error, uncertain });
             return false;
@@ -260,6 +348,28 @@ impl Outbox {
         }
         true
     }
+}
+
+/// Only for the user's eyes; without notes there is no file.
+fn write_notes(file: &std::path::Path, notes: &[Left]) -> Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+    if notes.is_empty() {
+        return match std::fs::remove_file(file) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+            _ => Ok(()),
+        };
+    }
+    if let Some(dir) = file.parent() {
+        std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
+    }
+    let new = file.with_extension("json.new");
+    let _ = std::fs::remove_file(&new);
+    let mut out = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&new)?;
+    out.write_all(&serde_json::to_vec(notes)?)?;
+    out.sync_all()?;
+    std::fs::rename(new, file)?;
+    Ok(())
 }
 
 /// Saves an unfinished mail as a draft, in place of the one it was written on. Returns its Message-ID.
@@ -279,6 +389,11 @@ async fn store_draft(commands: &Commands, account: &AccountConfig, out: &Outgoin
         }
     }
     Ok(drafts)
+}
+
+/// Sends a mail nobody wants to see again: no draft, no copy in Sent (Gmail files one all the same).
+pub async fn send_plain(account: &AccountConfig, out: &Outgoing) -> Result<()> {
+    deliver(account, &build(account, out)?).await.map_err(|(e, _)| anyhow::anyhow!(e))
 }
 
 /// Hands the mail to the SMTP server. The error tells whether the mail may have left all the same.
@@ -391,6 +506,37 @@ mod tests {
     }
 
     #[test]
+    fn test_bcc_stays_with_the_sender() {
+        let out = Outgoing { to: vec!["bob@example.com".into()], bcc: vec!["Jörg <joerg@example.com>".into(), "eve@example.com".into()], ..Default::default() };
+        let b = build(&account(), &out).unwrap();
+        let sent = String::from_utf8(b.message.formatted()).unwrap();
+        assert!(!sent.to_lowercase().contains("bcc") && !sent.contains("eve@example.com") && !sent.contains("joerg@"), "{sent}");
+        assert_eq!(b.message.envelope().to().iter().map(|a| a.to_string()).collect::<Vec<_>>(), ["bob@example.com", "joerg@example.com", "eve@example.com"]);
+        let own = crate::mail::parse::parse_draft(&b.raw);
+        assert_eq!((own.bcc, own.richer), (vec!["joerg@example.com".to_string(), "eve@example.com".into()], false));
+        // Nobody else in sight is fine; half typed it is kept in the draft.
+        assert!(build(&account(), &Outgoing { bcc: out.bcc.clone(), ..Default::default() }).is_ok());
+        let half = compose(&account(), &Outgoing { bcc: vec!["ev".into()], ..Default::default() }, true).unwrap();
+        assert_eq!(crate::mail::parse::parse_draft(&half.raw).bcc, ["ev"]);
+        assert!(build(&account(), &Outgoing { bcc: vec!["eve@example.com\r\nX: y".into()], ..Default::default() }).is_err());
+    }
+
+    #[test]
+    fn test_recipients_see_the_name() {
+        let from = |name: &str| {
+            let b = build(&AccountConfig { display_name: name.into(), ..account() }, &Outgoing { to: vec!["bob@example.com".into()], ..Default::default() }).unwrap();
+            let m = mail_parser::MessageParser::default().parse(&b.raw).unwrap().into_owned();
+            let a = m.from().unwrap().first().unwrap().clone();
+            assert!(m.bcc().is_none());
+            (a.name().map(str::to_string), a.address().unwrap().to_string())
+        };
+        let addr = account().sender_address().unwrap();
+        assert_eq!(from("Jörg, der Ältere"), (Some("Jörg, der Ältere".into()), addr.clone()));
+        assert_eq!(from("Eve\r\nBcc: x@y.example"), (Some("Eve Bcc: x@y.example".into()), addr.clone()));
+        assert_eq!(from("  "), (None, addr));
+    }
+
+    #[test]
     fn test_line_breaks_cannot_add_headers() {
         let out = Outgoing { to: vec!["bob@example.com".into()], subject: "Hi\r\nBcc: eve@example.com".into(), in_reply_to: Some("a@x>\r\nBcc: eve@example.com".into()), ..Default::default() };
         let t = text(&build(&account(), &out).unwrap());
@@ -416,13 +562,46 @@ mod tests {
     async fn test_a_cancelled_job_never_leaves() {
         // Undo wins even if the wait is over at the same moment: the job is gone, so nothing is sent.
         let outbox = Outbox::default();
-        let mail = Prepared { built: build(&local_account(), &Outgoing { to: vec!["a@b.de".into()], ..Default::default() }).unwrap(), expects: false, drafts: "Drafts".into(), cancel: Default::default() };
+        let mail = Prepared { built: build(&local_account(), &Outgoing { to: vec!["a@b.de".into()], ..Default::default() }).unwrap(), expects: false, drafts: "Drafts".into(), cancel: Default::default(), _under_way: None };
         outbox.jobs.lock().await.insert("j".into(), mail.cancel.clone());
         assert!(outbox.cancel("j").await);
         let states = std::sync::Mutex::new(vec![]);
         assert!(!outbox.finish(&Commands::default(), &local_account(), &mail, 0, "j", |s| states.lock().unwrap().push(s)).await);
         assert_eq!(*states.lock().unwrap(), [SendState::Cancelled]);
         assert!(!outbox.cancel("j").await, "gone: nothing left to undo");
+    }
+
+    #[tokio::test]
+    async fn test_what_is_under_way_is_noted_until_it_is_done() {
+        let dir = std::env::temp_dir().join(format!("maillet-outbox-{}", std::process::id()));
+        let file = dir.join("sending.json");
+        let outbox = Outbox::kept_in(Some(file.clone()));
+        assert!(outbox.take_left().is_empty());
+        let left = |job: &str| Left { job: job.into(), subject: "Plan".into(), sending: false };
+        let mut account = local_account();
+        account.smtp.port = 1; // nobody listens here
+        let mail = Prepared {
+            built: build(&account, &Outgoing { to: vec!["a@b.de".into()], ..Default::default() }).unwrap(),
+            expects: false,
+            drafts: "Drafts".into(),
+            cancel: Default::default(),
+            _under_way: Some(UnderWay::new(&outbox.under_way)),
+        };
+        outbox.jobs.lock().await.insert("j".into(), mail.cancel.clone());
+        outbox.note(|n| n.extend([left("j"), left("k")]));
+        assert!(outbox.busy());
+        // While it is handed over the note says so; a failure was told, so its note goes.
+        let seen = std::sync::Mutex::new(vec![]);
+        let read = || serde_json::from_slice::<Vec<Left>>(&std::fs::read(&file).unwrap()).unwrap();
+        assert!(!outbox.finish(&Commands::default(), &account, &mail, 0, "j", |s| if matches!(s, SendState::Failed { .. }) { seen.lock().unwrap().extend(read()) }).await);
+        assert_eq!(*seen.lock().unwrap(), [Left { sending: true, ..left("j") }, left("k")]);
+        drop(mail);
+        assert!(!outbox.busy());
+        // Maillet ends here: the next run hears of the other one, once.
+        let next = Outbox::kept_in(Some(file.clone()));
+        assert_eq!(next.take_left(), [left("k")]);
+        assert!(next.take_left().is_empty());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[tokio::test]
@@ -473,7 +652,7 @@ mod tests {
         let commands = Commands::default();
         let outbox = Outbox::default();
         let subject = format!("Flow {}", uuid::Uuid::new_v4().simple());
-        let out = Outgoing { to: vec!["bob@example.com".into()], subject: subject.clone(), body: "Grüße".into(), in_reply_to: Some("<orig@example.com>".into()), ..Default::default() };
+        let out = Outgoing { to: vec!["bob@example.com".into()], cc: vec!["cat@example.com".into()], bcc: vec!["eve@example.com".into()], subject: subject.clone(), body: "Grüße".into(), in_reply_to: Some("<orig@example.com>".into()), ..Default::default() };
         let states = std::sync::Mutex::new(vec![]);
 
         // Cancelled in time: the draft stays, nothing is sent.
@@ -497,9 +676,14 @@ mod tests {
         assert_eq!(*states.lock().unwrap(), [SendState::Sending, SendState::Sent]);
         let got = smtp_messages().await;
         let m = got["results"].as_array().unwrap().iter().find(|m| m["subject"] == subject.as_str()).expect("smtp4dev has it");
-        assert_eq!(m["to"][0], "bob@example.com");
+        let to: Vec<_> = m["to"].as_array().unwrap().iter().map(|a| a.as_str().unwrap()).collect();
+        assert_eq!(to, ["bob@example.com", "cat@example.com", "eve@example.com"]);
+        let source = reqwest::get(format!("http://127.0.0.1:31080/api/messages/{}/raw", m["id"].as_str().unwrap())).await.unwrap().text().await.unwrap();
+        assert!(source.contains("cat@example.com") && !source.contains("eve@"), "nobody learns of the Bcc: {source}");
         let sent = commands.role_folder(&account, "sent").await.unwrap();
         assert!(commands.has_message_id(&account, &sent, &id).await.unwrap(), "copy in Sent");
+        let own = commands.content_by_message_id(&account, vec![sent.clone()], &id).await.unwrap().raw;
+        assert_eq!(crate::mail::parse::parse_draft(&own).bcc, ["eve@example.com"], "the own copy names the Bcc");
         assert!(!commands.has_message_id(&account, &drafts, &id).await.unwrap(), "draft removed");
         // The expected answer is the star on the copy, and ends with it.
         let waits = || async { commands.flagged_mails(&account, &sent, 50).await.unwrap().iter().any(|m| m.subject == subject && m.in_reply_to.as_deref() == Some("orig@example.com")) };
@@ -516,5 +700,25 @@ mod tests {
         assert_eq!(crate::mail::parse::parse_draft(&raw).body.trim_end(), "b");
         commands.remove_message_id(&account, &drafts, &second).await.unwrap();
         assert!(!commands.has_message_id(&account, &drafts, &second).await.unwrap());
+    }
+
+    /// Unsubscribing by mail reaches the sender and leaves nothing behind (servers as above).
+    #[tokio::test]
+    #[ignore]
+    async fn test_unsubscribe_send_flow_against_local_servers() {
+        use crate::mail::unsubscribe::{leave, LeaveMail, Offer, Outcome};
+        let (account, commands) = (local_account(), Commands::default());
+        let subject = format!("off {}", uuid::Uuid::new_v4().simple());
+        let mail = LeaveMail { to: "leave@example.com".into(), subject: subject.clone(), body: "unsubscribe".into() };
+        // The request is refused on the way (own network): the mail is next, the page is not needed.
+        let offer = Offer { one_click: Some("https://127.0.0.1/u".into()), mail: Some(mail), web: Some("https://shop.example/u".into()) };
+        assert_eq!(leave(&account, &offer).await.unwrap(), Outcome::Sent);
+        let got = smtp_messages().await;
+        let m = got["results"].as_array().unwrap().iter().find(|m| m["subject"] == subject.as_str()).expect("smtp4dev has it");
+        assert_eq!(m["to"][0], "leave@example.com");
+        for role in ["sent", "drafts"] {
+            let folder = commands.role_folder(&account, role).await.unwrap();
+            assert!(!commands.folder_mails(&account, &folder, 50).await.unwrap().iter().any(|m| m.subject == subject), "nothing in {role}");
+        }
     }
 }

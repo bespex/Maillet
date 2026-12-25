@@ -22,6 +22,7 @@ use tokio::sync::Mutex;
 use super::imap::{FoundMail, Watch};
 use super::model::{Glance, MailBody, MailContent, MailSummary};
 use super::parse::{self, Origin};
+use super::search::Query;
 use crate::base::config::{self, AccountConfig};
 use crate::base::{log, status};
 
@@ -465,6 +466,36 @@ impl Graph {
         Ok(Some(FoundMail { mail, folder }))
     }
 
+    /// Mails in all folders but drafts, spam and the trash. Also tells whether there may be more.
+    pub async fn search(&self, account: &AccountConfig, query: &Query, limit: usize) -> Result<(Vec<FoundMail>, bool)> {
+        let term: String = query.kql().bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+        let items = self.list(account, &format!("/me/messages?$search={term}&$select={SELECT}&$top=50"), limit).await?;
+        let more = items.len() >= limit;
+        let inbox = self.well_known_id(account, "inbox").await?;
+        let mut hidden = vec![];
+        for name in ["drafts", "junkemail", "deleteditems"] {
+            hidden.extend(self.well_known_id(account, name).await.ok().filter(|id| !id.is_empty()));
+        }
+        let (mut paths, mut out) = (HashMap::<String, String>::new(), vec![]);
+        for v in &items {
+            let parent = str_field(v, "parentFolderId").unwrap_or_default();
+            if hidden.contains(&parent) {
+                continue;
+            }
+            let folder = if parent == inbox {
+                None
+            } else {
+                if !paths.contains_key(&parent) {
+                    paths.insert(parent.clone(), self.folder_path(account, &parent).await?);
+                }
+                paths.get(&parent).cloned()
+            };
+            out.push(FoundMail { mail: self.summary(account, v).await, folder });
+        }
+        out.sort_by_key(|f| std::cmp::Reverse(f.mail.date.unwrap_or(0)));
+        Ok((out, more))
+    }
+
     /// The name of a folder as [`Self::list_folders`] gives it.
     async fn folder_path(&self, account: &AccountConfig, id: &str) -> Result<String> {
         let folder = self.get(account, &format!("/me/mailFolders/{id}?$select=displayName,parentFolderId")).await?;
@@ -622,6 +653,15 @@ impl Graph {
 
         // Features only see mails arriving after the start.
         let seen = w.last_uid.load(Ordering::Relaxed);
+        // The list is made anew every time: what was found before stays with its mail.
+        let known = w.store.known(&account.id);
+        for m in mails.iter_mut().chain(kept.iter_mut()) {
+            match known.get(&m.uid) {
+                Some(k) => m.findings = k.findings.clone(),
+                None if seen == 0 || m.uid <= seen => w.hook.on_listed_mail(m),
+                None => {}
+            }
+        }
         if seen == 0 {
             w.last_uid.store(self.highest_uid(&account.id).await.max(1), Ordering::Relaxed);
         } else {
@@ -717,6 +757,10 @@ fn to_summary(account: &AccountConfig, uid: u32, v: &Value) -> MailSummary {
     }
     if let Some(mid) = str_field(v, "internetMessageId") {
         m.message_id = Some(mid.trim_matches(['<', '>']).to_string());
+    }
+    // Cancellations and answers carry no type of their own; those show once the mail is read.
+    if v.get("@odata.type").and_then(Value::as_str) == Some("#microsoft.graph.eventMessageRequest") {
+        m.invite = Some("request");
     }
     m.has_attachments = v.get("hasAttachments").and_then(Value::as_bool).unwrap_or(false);
     m.seen = v.get("isRead").and_then(Value::as_bool).unwrap_or(false);
@@ -903,7 +947,11 @@ mod tests {
                     Json(json!({ "id": id }))
                 }))
                 .route("/v1.0/me/messages", get(|State(s): State<S>, RawQuery(raw): RawQuery| async move {
-                    let st = s.lock().unwrap();
+                    let mut st = s.lock().unwrap();
+                    if let Some(term) = raw.as_deref().and_then(|r| r.strip_prefix("$search=")).and_then(|r| r.split('&').next()) {
+                        st.calls.push(format!("search {}", crate::base::percent_decode(term)));
+                        return Json(json!({ "value": st.mails.clone() }));
+                    }
                     let mid = eq_value(&q(&raw).replace("%3C", "<").replace("%3E", ">"), "internetMessageId");
                     let v: Vec<Value> = st.mails.iter().filter(|m| mid.as_deref() == m["internetMessageId"].as_str()).cloned().collect();
                     Json(json!({ "value": v }))
@@ -932,6 +980,26 @@ mod tests {
             tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
             format!("http://{addr}")
         }
+    }
+
+    #[tokio::test]
+    async fn test_search_asks_graph() {
+        let state: fake::S = Default::default();
+        {
+            let mut st = state.lock().unwrap();
+            for (id, name) in [("F-inbox", "Inbox"), ("F-trip", "Reisen"), ("deleteditems", "Deleted")] {
+                st.folders.push((id.into(), name.into(), None));
+                st.mails.push(json!({ "id": id, "subject": name, "parentFolderId": id, "receivedDateTime": "2026-11-11T09:00:00Z", "internetMessageId": format!("<{id}@x.example>") }));
+            }
+        }
+        let base = fake::serve(state.clone()).await;
+        let mut acc = account();
+        acc.pass = "RT1".into();
+        let q = Query { words: vec!["R&D #1".into()], ..Default::default() };
+        let (hits, more) = Graph::new(&base, &format!("{base}/v1.0")).search(&acc, &q, 40).await.unwrap();
+        assert!(!more);
+        assert_eq!(hits.iter().map(|h| (h.mail.subject.as_str(), h.folder.as_deref())).collect::<Vec<_>>(), [("Inbox", None), ("Reisen", Some("Reisen"))]);
+        assert_eq!(state.lock().unwrap().calls.iter().find(|c| c.starts_with("search")).unwrap(), &format!("search {}", q.kql()));
     }
 
     #[tokio::test]

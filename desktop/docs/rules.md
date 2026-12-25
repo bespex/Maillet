@@ -1,6 +1,8 @@
 # Rules
 
-A rule tells Maillet what a login mail looks like and where the code or link is. Out of the box, Maillet recognizes mails whose subject reads like *"123456 is your verification code"*. For other services, take ready-made rules from the [catalog](#catalog) or write your own.
+Maillet finds one-time codes in new mail by itself, in German and English, without any rule: a number or a short word of capitals and digits counts only next to words like *Bestätigungscode*, *TAN* or *sign-in code*. Order numbers, amounts, dates and vouchers don't count, and when in doubt nothing appears. A mail older than 30 minutes is not searched; its code has expired.
+
+A rule is for what this misses: a code in another language or form, or a [login link](#link-rules). It tells Maillet what a login mail looks like and where the code or link is. Take ready-made rules from the [catalog](#catalog) or write your own. You find both under **Settings → One-Time Passwords → Advanced**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/rules-dark.png">
@@ -11,7 +13,8 @@ A rule tells Maillet what a login mail looks like and where the code or link is.
 
 1. For each new mail, Maillet first fetches only **sender and subject**.
 2. The rules are checked **from top to bottom**. The first rule that finds a code or link wins. Reorder rules with ↑ and ↓.
-3. The mail text is downloaded only if a rule's sender and subject match and the code isn't in the subject.
+3. The mail text is downloaded only if a rule's sender and subject match and the code isn't in the subject, or if subject or preview speak of a code.
+4. If no rule finds anything, Maillet searches the mail by itself.
 
 Changes to rules take effect with the next mail, without reconnecting. Unchecking a rule in the list turns it off without deleting it.
 
@@ -22,7 +25,7 @@ Under **Checked by**, each rule lists the accounts that check it:
 - **All accounts**, the default, includes accounts you add later.
 - **Single accounts**, e.g. only *Work*. A rule for your work mailbox then doesn't fire on your private mail.
 
-The list shows these as account [tags](accounts.md#tag). A rule without any account isn't checked and is marked with ⚠. An account that checks no rule at all uses the built-in rule `{code} is your verification code`.
+The list shows these as account [tags](accounts.md#tag). A rule without any account isn't checked and is marked with ⚠. An account that checks no rule at all still finds codes by itself.
 
 ## Writing a Rule
 
@@ -81,7 +84,7 @@ If a code mail isn't recognized, open it, choose **…** in the reader and then 
 
 ## Catalog
 
-**Settings → Catalog** offers rules for common services, grouped by category and language. **+** adds the rules of the selected language for all accounts. **▾** lets you pick accounts first. Added rules appear under **Rules** and can be edited freely.
+**Settings → One-Time Passwords → Catalog** offers rules for common services, grouped by category and language. **+** adds the rules of the selected language for all accounts. **▾** lets you pick accounts first. Added rules appear under **Rules** and can be edited freely.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/catalog-dark.png">
@@ -111,9 +114,9 @@ Tested a rule against a real mail? **Share ▾ → Suggest for the catalog…** 
 
 **Settings → Log** lists every checked mail with its result:
 
-- ✓ **found:** a rule found a code or link.
+- ✓ **found:** a rule found a code or link, or Maillet found a code by itself (*Found automatically*).
 - ⚠ **partial:** sender and subject matched, but the code or link wasn't found in the mail text.
-- ✗ **no rule matches:** no rule matched sender and subject.
+- ✗ **no code found:** no rule matched sender and subject, and the automatic search found nothing.
 
 Click an entry to see, per rule, which step matched or failed. From there, **Edit rule** opens the rule, and **New rule from this mail** creates a rule prefilled with sender and subject. The log keeps the last 500 entries in memory only. It never stores mail text, and codes are masked until you click them.
 

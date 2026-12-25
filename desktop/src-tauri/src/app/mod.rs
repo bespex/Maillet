@@ -15,6 +15,7 @@ mod tray;
 mod updates;
 pub mod windows;
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{async_runtime, AppHandle, Emitter, Manager, RunEvent, State};
@@ -25,9 +26,9 @@ use crate::base::config::{self, AccountConfig, SharedConfig};
 use crate::base::{log, status};
 use crate::features::otp::{self, api, catalog, popup, rule_store, rules, suggest};
 use crate::features::Pipeline;
-use crate::mail::imap::{self, Commands, MailHook, Watch};
+use crate::mail::imap::{self, Commands, FoundMail, MailHook, Watch};
 use crate::mail::roles;
-use crate::mail::model::{Glance, MailContent, MailSummary};
+use crate::mail::model::{Glance, MailAt, MailContent, MailSummary};
 use crate::mail::store::{MailStore, Snapshot};
 
 struct WatchTask {
@@ -74,45 +75,37 @@ fn list_mails(state: State<AppState>, statuses: State<status::StatusStore>) -> s
     serde_json::json!({ "accounts": accounts, "mails": mails, "kept": kept, "status": statuses.all() })
 }
 
-/// Account and UID of a mail id (`account:uidvalidity:uid`).
-async fn locate(state: &AppState, id: &str) -> Result<(AccountConfig, u32), String> {
-    let (account_id, uid) = match state.store.find(id) {
-        Some(MailSummary { account_id, uid, .. }) => (account_id, uid),
-        None => {
-            let mut parts = id.rsplitn(3, ':');
-            let uid = parts.next().and_then(|u| u.parse().ok()).ok_or("Invalid mail id")?;
-            let account_id = parts.nth(1).ok_or("Invalid mail id")?.to_string();
-            (account_id, uid)
-        }
-    };
+/// Account and place of a mail by its id.
+async fn locate(state: &AppState, id: &str) -> Result<(AccountConfig, MailAt), String> {
+    let (account_id, at) = MailAt::of_id(id).ok_or("Invalid mail id")?;
     let account = config::accounts_with_passwords_in(&state.config).await
         .map_err(err)?
         .into_iter()
         .find(|a| a.id == account_id)
         .ok_or("Account not found")?;
-    Ok((account, uid))
+    Ok((account, at))
 }
 
 #[tauri::command]
 async fn get_mail(state: State<'_, AppState>, cache: State<'_, attachments::AttachmentCache>, id: String) -> Result<MailContent, String> {
-    let (account, uid) = locate(&state, &id).await?;
-    state.commands.content(&account, uid).await.map(|c| cache.keep(c)).map_err(err)
+    let (account, at) = locate(&state, &id).await?;
+    state.commands.content(&account, at).await.map(|c| cache.keep(c)).map_err(err)
 }
 
 #[tauri::command]
 async fn set_seen(state: State<'_, AppState>, id: String, seen: bool) -> Result<(), String> {
-    let (account, uid) = locate(&state, &id).await?;
-    state.commands.set_seen(&account, uid, seen).await.map_err(err)?;
+    let (account, at) = locate(&state, &id).await?;
+    state.commands.set_seen(&account, at, seen).await.map_err(err)?;
     // Read or not, the mail stays in the inbox and in the list until it leaves.
-    state.store.set_seen(&account.id, uid, seen);
+    state.store.set_seen(&account.id, at.uid, seen);
     Ok(())
 }
 
 #[tauri::command]
 async fn archive_mail(state: State<'_, AppState>, id: String) -> Result<String, String> {
-    let (account, uid) = locate(&state, &id).await?;
-    let folder = state.commands.archive(&account, uid).await.map_err(err)?;
-    state.store.remove(&account.id, uid);
+    let (account, at) = locate(&state, &id).await?;
+    let folder = state.commands.archive(&account, at).await.map_err(err)?;
+    state.store.remove(&account.id, at.uid);
     Ok(folder)
 }
 
@@ -146,9 +139,9 @@ async fn state_folder(state: &AppState, account: &AccountConfig, status: &str, c
 /// Keeps (star on the server, `\Flagged`) or unkeeps a mail. The mail stays in the inbox.
 #[tauri::command]
 async fn set_kept(state: State<'_, AppState>, id: String, kept: bool) -> Result<(), String> {
-    let (account, uid) = locate(&state, &id).await?;
-    state.commands.set_flagged(&account, uid, kept).await.map_err(err)?;
-    state.store.set_kept(&account.id, uid, kept);
+    let (account, at) = locate(&state, &id).await?;
+    state.commands.set_flagged(&account, at, kept).await.map_err(err)?;
+    state.store.set_kept(&account.id, at.uid, kept);
     state.check_now.notify_waiters();
     Ok(())
 }
@@ -172,10 +165,10 @@ async fn file_mail(state: State<'_, AppState>, id: String, category: String) -> 
     let cat = categories(&*state.config.lock().await).into_iter().find(|c| c.id == category).ok_or("Unknown category")?;
     let found = state.store.find(&id);
     let (message_id, kept) = (found.as_ref().and_then(|m| m.message_id.clone()), found.is_some_and(|m| m.flagged));
-    let (account, uid) = locate(&state, &id).await?;
+    let (account, at) = locate(&state, &id).await?;
     let folder = state.commands.resolve_folder(&account, &cat.folder, true).await.map_err(err)?.ok_or("Folder could not be created")?;
-    state.commands.move_to_folder(&account, uid, &folder).await.map_err(err)?;
-    state.store.remove(&account.id, uid);
+    state.commands.move_to_folder(&account, at, &folder).await.map_err(err)?;
+    state.store.remove(&account.id, at.uid);
     Ok(Filed { account_id: account.id, message_id, folder, kept })
 }
 
@@ -340,9 +333,9 @@ async fn list_folders(state: State<'_, AppState>) -> Result<Vec<String>, String>
 async fn trash_mail(state: State<'_, AppState>, id: String) -> Result<Archived, String> {
     let found = state.store.find(&id);
     let (message_id, kept) = (found.as_ref().and_then(|m| m.message_id.clone()), found.is_some_and(|m| m.flagged));
-    let (account, uid) = locate(&state, &id).await?;
-    let folder = state.commands.delete(&account, uid).await.map_err(err)?;
-    state.store.remove(&account.id, uid);
+    let (account, at) = locate(&state, &id).await?;
+    let folder = state.commands.delete(&account, at).await.map_err(err)?;
+    state.store.remove(&account.id, at.uid);
     // Undone like an archived mail: found in the trash by its Message-ID.
     Ok(Archived { account_id: account.id, folder, message_id, kept })
 }
@@ -364,6 +357,14 @@ async fn set_window_form(app: AppHandle, form: String, side: String) -> Result<(
 async fn set_mark_read_on_open(app: AppHandle, on: bool) -> Result<(), String> {
     let shared = app.state::<AppState>().config.clone();
     async_runtime::spawn_blocking(move || config::set_mark_read_on_open(&shared, on)).await.map_err(|e| e.to_string())?.map_err(err)?;
+    let _ = app.emit("settings-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+async fn set_density(app: AppHandle, density: String) -> Result<(), String> {
+    let shared = app.state::<AppState>().config.clone();
+    async_runtime::spawn_blocking(move || config::set_density(&shared, &density)).await.map_err(|e| e.to_string())?.map_err(err)?;
     let _ = app.emit("settings-changed", ());
     Ok(())
 }
@@ -519,6 +520,45 @@ async fn list_inbox(state: State<'_, AppState>, days: u32, account_id: Option<St
     Ok(InboxPage { mails: all, has_older, errors, folders })
 }
 
+#[derive(serde::Serialize)]
+struct Hits {
+    mails: Vec<FoundMail>,
+    /// The servers may hold more than is listed.
+    more: bool,
+    /// Accounts that could not be searched (`label: reason`).
+    errors: Vec<String>,
+}
+
+/// Searches the folders of the accounts on their servers. A later search ends an earlier one.
+#[tauri::command]
+async fn search_mails(state: State<'_, AppState>, query: crate::mail::search::Query, account_ids: Vec<String>) -> Result<Hits, String> {
+    static LATEST: AtomicU64 = AtomicU64::new(0);
+    let mine = LATEST.fetch_add(1, Ordering::SeqCst) + 1;
+    let mut hits = Hits { mails: vec![], more: false, errors: vec![] };
+    if query.is_empty() {
+        return Ok(hits);
+    }
+    let accounts: Vec<_> = config::accounts_with_passwords_in(&state.config).await.map_err(err)?.into_iter()
+        .filter(|a| !a.server.is_empty() && !a.pass.is_empty() && !a.disabled && account_ids.contains(&a.id)).collect();
+    let found = futures_util::future::join_all(accounts.iter().map(|a| state.commands.search(a, &query, || LATEST.load(Ordering::SeqCst) == mine))).await;
+    for (account, result) in accounts.iter().zip(found) {
+        match result {
+            Ok((mails, more)) => {
+                hits.mails.extend(mails);
+                hits.more |= more;
+            }
+            Err(e) => hits.errors.push(format!("{}: {}", account.label, err(e))),
+        }
+    }
+    for f in &mut hits.mails {
+        if let Some(bulk) = f.mail.from_addr.as_deref().and_then(|a| state.kinds.get(a)) {
+            f.mail.bulk = bulk;
+        }
+    }
+    hits.mails.sort_by_key(|f| std::cmp::Reverse(f.mail.date.unwrap_or(0)));
+    Ok(hits)
+}
+
 #[tauri::command]
 async fn set_inbox_days(app: AppHandle, days: u32) -> Result<(), String> {
     let days = days.clamp(1, 365);
@@ -544,14 +584,10 @@ async fn get_task_mail(state: State<'_, AppState>, cache: State<'_, attachments:
 
 /// Deletes the mail a code/link came from (code popup).
 #[tauri::command]
-async fn delete_mail(state: State<'_, AppState>, account_id: String, uid: u32) -> Result<(), String> {
-    let account = config::accounts_with_passwords_in(&state.config).await
-        .map_err(err)?
-        .into_iter()
-        .find(|a| a.id == account_id)
-        .ok_or("Account not found")?;
-    state.commands.delete(&account, uid).await.map_err(err)?;
-    state.store.remove(&account.id, uid);
+async fn delete_mail(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    let (account, at) = locate(&state, &id).await?;
+    state.commands.delete(&account, at).await.map_err(err)?;
+    state.store.remove(&account.id, at.uid);
     Ok(())
 }
 
@@ -593,6 +629,7 @@ fn get_app_status(app: AppHandle, state: State<AppState>, statuses: State<status
         "categories": categories(&cfg),
         "send_wait": cfg.send_wait.unwrap_or(config::SEND_WAIT),
         "mark_read_on_open": cfg.mark_read_on_open.unwrap_or(true),
+        "density": cfg.density,
         "window_form": cfg.window_form.clone().unwrap_or_else(|| "popup".into()),
         "sidebar_side": cfg.sidebar_side.clone().unwrap_or_else(|| "auto".into()),
     })
@@ -694,6 +731,13 @@ async fn set_sender_kind(app: AppHandle, addr: String, bulk: Option<bool>) -> Re
     done
 }
 
+/// Leaves a newsletter, on the user's click, by one of the ways its mail offers.
+#[tauri::command]
+async fn unsubscribe(state: State<'_, AppState>, account_id: String, offer: crate::mail::unsubscribe::Offer) -> Result<crate::mail::unsubscribe::Outcome, String> {
+    let account = account_by_id(&state, &account_id).await?;
+    crate::mail::unsubscribe::leave(&account, &offer).await.map_err(err)
+}
+
 /// Where an archived mail went – enough to bring it back.
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Archived {
@@ -713,10 +757,17 @@ async fn archive_mails(state: State<'_, AppState>, ids: Vec<String>) -> Result<V
     for id in ids {
         let found = state.store.find(&id);
         let (message_id, kept) = (found.as_ref().and_then(|m| m.message_id.clone()), found.is_some_and(|m| m.flagged));
-        let (account, uid) = locate(&state, &id).await?;
-        match state.commands.archive(&account, uid).await {
+        // One that cannot be moved must not hide the ones that were: they can still be taken back.
+        let (account, at) = match locate(&state, &id).await {
+            Ok(found) => found,
+            Err(e) => {
+                first_error = first_error.or(Some(e));
+                continue;
+            }
+        };
+        match state.commands.archive(&account, at).await {
             Ok(folder) => {
-                state.store.remove(&account.id, uid);
+                state.store.remove(&account.id, at.uid);
                 done.push(Archived { account_id: account.id, folder, message_id, kept });
             }
             Err(e) => first_error = first_error.or(Some(err(e))),
@@ -1047,11 +1098,6 @@ fn test_rule_on_mail(
 }
 
 #[tauri::command]
-fn get_default_rules() -> Vec<rules::DetectionRule> {
-    rules::default_rules()
-}
-
-#[tauri::command]
 async fn get_catalog() -> Result<catalog::LoadedCatalog, String> {
     catalog::load().await.map_err(err)
 }
@@ -1327,18 +1373,19 @@ pub fn run() {
     let kinds = Arc::new(crate::mail::classify::SenderKinds::new(config::sender_kinds(&config)));
     let address_book = contacts::Contacts::load(&config);
     kinds.set_contacts(address_book.addresses());
+    let wake = Arc::new(Notify::new());
     let state = AppState {
         config: Arc::new(Mutex::new(config)),
         tasks: Mutex::new(Vec::new()),
-        check_now: Arc::new(Notify::new()),
+        check_now: wake.clone(),
         rules,
         store: Arc::new(MailStore::default()),
-        commands: Arc::new(Commands::default()),
+        commands: Arc::new(Commands::telling(wake)),
         pipeline: OnceLock::new(),
         notifications,
         notify_aside,
         kinds,
-        outbox: Arc::new(Default::default()),
+        outbox: Arc::new(crate::mail::send::Outbox::kept_in(dirs::data_dir().map(|d| d.join("maillet").join("sending.json")))),
     };
 
     tauri::Builder::default()
@@ -1363,7 +1410,7 @@ pub fn run() {
         .manage(address_book)
         .manage(spex::Running::default())
         .invoke_handler(tauri::generate_handler![
-            list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, get_autostart, set_autostart, set_notify_aside, trash_folder_mail, move_folder_mail, report_blick, set_sender_kind, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_window_form, trash_mail, set_actions, get_task_mail,
+            list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, get_autostart, set_autostart, set_notify_aside, trash_folder_mail, move_folder_mail, report_blick, set_sender_kind, unsubscribe, search_mails, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_density, set_window_form, trash_mail, set_actions, get_task_mail,
             get_accounts, add_account, update_account, remove_account, graph_sign_in_start, graph_sign_in_finish, graph_sign_in_cancel, rename_tag, test_connection, find_provider, list_providers, empty_moments, restart_imap,
             tidy::old_scan, tidy::old_archive, tidy::old_restore, tidy::old_choose, tidy::tidy_old_inbox, compose::send_mail, compose::take_given, compose::cancel_send, compose::start_answer, compose::save_draft, compose::read_draft, compose::discard_draft, compose::add_attachments, compose::pick_attachments, compose::forward_attachments, compose::forget_attachments, compose::known_addresses, compose::list_outgoing, compose::set_expected, compose::set_send_wait, shared_sync::set_settings_account, shared_sync::get_shared_status, shared_sync::get_focus, shared_sync::set_focus,
             contacts::contacts_status, contacts::contacts_providers, contacts::contacts_people, contacts::contacts_connect, contacts::contacts_password, contacts::contacts_take, contacts::contacts_remove, contacts::contacts_read,
@@ -1371,8 +1418,8 @@ pub fn run() {
             spex::spex_status, spex::spex_ask, spex::spex_cards, spex::spex_inbox, spex::spex_cancel,
             get_status, get_log, clear_log,
             get_rules, save_rule, delete_rule, move_rule, assign_rules, unassign_rules, export_rules, preview_import, apply_import, test_rule, suggest_code_rule, test_rule_on_mail,
-            get_default_rules, get_catalog, get_api_settings, set_api_settings, regenerate_api_token,
-            save_json_file, open_json_file, attachments::view_attachment, attachments::save_attachment, show_about, hide_window, window_ready, get_app_info,
+            get_catalog, get_api_settings, set_api_settings, regenerate_api_token,
+            save_json_file, open_json_file, attachments::view_attachment, attachments::open_invite, attachments::save_attachment, show_about, hide_window, window_ready, get_app_info,
             windows::pin_main, popup::get_last_code, popup::copy_code, popup::open_link, popup::hide_code_popup, popup::resize_code_popup,
         ])
         .setup(move |app| {
@@ -1393,6 +1440,7 @@ pub fn run() {
             if handle.state::<links::Wanted>().is_some() {
                 windows::show_main(&handle, None);
             }
+            compose::tell_left(&handle);
             updates::check_in_background(&handle);
             shared_sync::spawn(handle.clone());
             contacts::follow(handle.clone());
@@ -1422,9 +1470,10 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
-        .run(|_app, event| {
-            if let RunEvent::Exit = event {
-                attachments::cleanup();
-            }
+        .run(|app, event| match event {
+            // A restart after an update has waited already, and cannot be held.
+            RunEvent::ExitRequested { code, api, .. } if code != Some(tauri::RESTART_EXIT_CODE) && compose::hold_exit(app) => api.prevent_exit(),
+            RunEvent::Exit => attachments::cleanup(),
+            _ => {}
         });
 }

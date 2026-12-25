@@ -290,6 +290,9 @@ mod tests {
             references: vec![],
             to: vec![],
             bulk: false,
+            why: None,
+            unsubscribe: None,
+            invite: None,
             findings: vec![],
         }
     }

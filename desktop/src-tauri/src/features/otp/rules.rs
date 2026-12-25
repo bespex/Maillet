@@ -529,10 +529,6 @@ pub fn test_rule(rule: &DetectionRule, from: &str, subject: &str, body: &str) ->
     Ok(compiled.trace(from, subject, Some(&body)))
 }
 
-pub fn default_rules() -> Vec<DetectionRule> {
-    vec![DetectionRule::default()]
-}
-
 pub fn glob_match(pattern: &str, value: &str) -> bool {
     let value = value.to_lowercase();
     let pattern = pattern.to_lowercase();
@@ -621,15 +617,15 @@ mod tests {
     }
 
     #[test]
-    fn test_default_rule_subject_match() {
-        let rules = CompiledRules::compile(&default_rules());
+    fn test_empty_rule_subject_match() {
+        let rules = CompiledRules::compile(&[DetectionRule::default()]);
         let m = rules.rules[0].match_headers("x@y.z", "AB12-CD is your verification code");
         assert_eq!(m, Some(HeaderMatch::Code("AB12-CD".into())));
     }
 
     #[test]
-    fn test_default_rule_no_match() {
-        let rules = CompiledRules::compile(&default_rules());
+    fn test_empty_rule_no_match() {
+        let rules = CompiledRules::compile(&[DetectionRule::default()]);
         assert_eq!(rules.rules[0].match_headers("x@y.z", "Your invoice is ready"), None);
     }
 

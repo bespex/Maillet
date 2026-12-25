@@ -3,13 +3,16 @@
 pub mod classify;
 pub mod graph;
 pub mod imap;
+pub mod invite;
 pub mod model;
 pub mod moments;
 pub mod parse;
 pub mod providers;
 pub mod roles;
 pub mod sanitize;
+pub mod search;
 pub mod send;
 pub mod smtp;
 pub mod store;
+pub mod unsubscribe;
 pub mod utf7;

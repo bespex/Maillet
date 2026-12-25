@@ -64,14 +64,14 @@
   const m = (minutesAgo, account_id, from_name, from_addr, subject, preview, o = {}) => ({
     id: `${account_id}:1:${++mid}`, account_id, account: accName(account_id), uid: mid, from_name, from_addr, subject, preview,
     date: sec(minutesAgo), has_attachments: !!o.att, seen: !!o.seen, flagged: !!o.kept, message_id: `<demo-${mid}@example>`,
-    bulk: !!o.bulk, in_reply_to: o.answers || null, references: [], to: o.to || [], findings: o.code ? [{ feature: 'otp', kind: 'code', value: o.code }] : [] })
+    bulk: !!o.bulk, why: o.bulk ? o.why || 'newsletter' : null, unsubscribe: o.leave || null, in_reply_to: o.answers || null, references: [], to: o.to || [], invite: o.invite || null, findings: o.code ? [{ feature: 'otp', kind: 'code', value: o.code }] : [] })
   const inbox = [
     m(14, 'acc-work', 'Mira Hansen', 'mira.hansen@example-corp.com', 'Offer for the spring campaign – your feedback?', 'Hi Alex, attached is the revised offer. Could you look at the two open points before Friday?', { att: true }),
     m(38, 'acc-proton', 'Jonas Weber', 'jonas.weber@example.org', 'Harz weekend: who brings the stove?', 'Train is booked for 8:32. Ada has the map, I can bring the gas – we still need someone for the stove.'),
     m(71, 'acc-work', 'Sam Okafor', 'sam.okafor@example-corp.com', 'Release notes 2.4 – ready for review', 'Draft is in the shared folder. Two items still need a screenshot, the rest is done.', { seen: true }),
-    m(55, 'acc-gmail', 'Northwind Outdoor', 'news@northwind.example', 'Our autumn sale starts today', '', { bulk: true }),
-    m(190, 'acc-work', 'Product Weekly', 'digest@productweekly.example', 'Five ideas for better onboarding', '', { bulk: true, seen: true }),
-    m(260, 'acc-gmail', 'Parcel Service', 'noreply@parcel.example', 'Your parcel arrives tomorrow between 10 and 12', '', { bulk: true }),
+    m(55, 'acc-gmail', 'Northwind Outdoor', 'news@northwind.example', 'Our autumn sale starts today', '', { bulk: true, leave: { one_click: 'https://northwind.example/u', mail: null, web: 'https://northwind.example/u' } }),
+    m(190, 'acc-work', 'Product Weekly', 'digest@productweekly.example', 'Five ideas for better onboarding', '', { bulk: true, seen: true, leave: { one_click: null, mail: null, web: 'https://productweekly.example/u' } }),
+    m(260, 'acc-gmail', 'Parcel Service', 'noreply@parcel.example', 'Your parcel arrives tomorrow between 10 and 12', '', { bulk: true, why: 'noreply' }),
   ]
   const kept = [m(1500, 'acc-gmail', 'Lena Brandt', 'lena.brandt@example.org', 'Travel booking: Hamburg, 18–20 Nov', 'Hotel and train are booked; the invoice follows next week.', { kept: true, seen: true })]
   inbox.push(kept[0])
@@ -95,16 +95,20 @@
   const appStatus = {
     version: '0.7.1', accounts: accounts.map(a => ({ account_id: a.id, account: a.label, state: 'ok', unread: unread(a.id), timestamp: sec(1) })),
     api: { state: 'off', message: '' }, shortcut: { keys: 'Ctrl+Alt+M', error: null },
-    actions: ['archive', 'keep', 'file', 'noise'], categories: [], window_form: 'popup', inbox_days: 7, mark_read_on_open: true,
+    actions: ['archive', 'keep', 'file', 'noise'], categories: [], window_form: 'popup', inbox_days: 7, mark_read_on_open: true, density: 'normal',
   }
 
   const commands = {
     get_i18n: () => ({ strings: window.__DEMO_I18N__ || {}, language: 'en', languages: [{ code: 'en', name: 'English' }] }),
     list_mails: () => mailData,
+    search_mails: ({ query }) => new Promise(r => setTimeout(() => r({ more: false, errors: [], mails: query.words.includes('harz') ? [{ ...m(90000, 'acc-gmail', 'Lena Brandt', 'lena.brandt@example.org', 'Harz, last year: the photos', 'All pictures are in the folder.', { seen: true }), folder: 'Travel' }] : [] }), 300)),
+    unsubscribe: ({ offer }) => offer.one_click || offer.mail ? { result: 'sent' } : { result: 'page', url: offer.web },
     list_tasks: () => tasks,
     known_addresses: () => [{ address: 'mira.hansen@example-corp.com', count: 9 }, { address: 'sam.okafor@example-corp.com', count: 6 }, { address: 'mike@weber-bau.example', count: 2 }, { address: 'info@miet-verein.example', count: 1 }],
     list_outgoing: () => accounts.map(a => ({ account_id: a.id, sent: 'Sent', drafts_folder: 'Drafts', drafts: drafts.filter(d => d.account_id === a.id), waiting: waiting.filter(w => w.account_id === a.id), followups: [waiting[0].message_id] })),
-    get_mail: ({ id }) => ({ key: 'demo', text: `${inbox.find(x => x.id === id).preview}\n\nThanks!`, html: null, attachments: [], reply_to: [], remote_images: 0 }),
+    get_mail: ({ id }) => ({ key: 'demo', text: `${inbox.find(x => x.id === id).preview}\n\nThanks!`, html: null, attachments: [], reply_to: [], remote_images: 0, code: null, invite: inbox.find(x => x.id === id).invite ? { method: 'request', title: 'Harz weekend', place: 'Central station, platform 4', organizer: 'Jonas Weber', start: { at: sec(-3000) }, end: { at: sec(-3090) }, repeats: null, more: 0 } : null }),
+    open_invite: () => null,
+    discard_draft: () => null,
     get_folder_mail: () => ({ key: 'demo', text: 'Hi, could you tell me whether this is final?\n\nThe draft is here: https://docs.example.com/offer/2026-12 (second tab).', html: null, attachments: [], reply_to: [], to: ['Alex Doe <alex.doe@example-corp.com>', 'Mira Hansen <mira.hansen@example-corp.com>'], cc: ['sam.okafor@example-corp.com'], remote_images: 0 }),
     unfile_mail: () => 'INBOX',
     has_tasqlet: () => true,
@@ -194,7 +198,7 @@
   }
 
   const popup = (kind, code, account, rule, from, subject) =>
-    ({ code, kind, account, account_id: 'x', uid: 1, rule, from, subject })
+    ({ code, kind, account, account_id: 'x', uid: 1, mail_id: 'x:1:1', rule, from, subject })
   const SCENARIOS = {
     accounts: () => go('accounts'),
     contacts: async () => { await go('contacts'); const i = document.getElementById('ct-address'); i.value = 'alex.doe@mailbox.org'; ctTyped() },
@@ -202,6 +206,7 @@
     'contacts-offer': () => go('contacts'),
     'contacts-on': () => go('contacts'),
     'contacts-refused': () => go('contacts'),
+    otp: () => go('otp'),
     rules: () => go('rules'),
     'rule-editor': async () => {
       go('rules')

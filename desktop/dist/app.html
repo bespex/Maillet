@@ -135,12 +135,11 @@ main{display:flex;flex-direction:column;min-width:0;flex:1;min-height:0}
 #pinBtn[hidden],#spexBtn[hidden]{display:none}
 #pinBtn.on{color:var(--sx-accent-ink);background:var(--sx-accent-soft)}
 /* Statusleiste: links der Zustand (Klick: Details), mittig Jetzt prüfen, rechts der Esc-Hinweis */
-.stbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;height:var(--sth);flex:none;padding:0 10px;position:relative;z-index:14;background:var(--sx-bg);
+.stbar{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;height:var(--sth);flex:none;padding:0 10px;position:relative;z-index:14;background:var(--sx-bg);
   box-shadow:0 -1px 0 color-mix(in srgb,var(--sx-ink) 7%,transparent),0 -2px 4px -1px var(--sx-shadow),0 -8px 18px -10px var(--sx-shadow);font-size:12px;color:var(--sx-ink-3)}
 .stbar button{display:inline-flex;align-items:center;gap:6px;padding:3px 6px;border-radius:var(--sx-radius-m);font-size:12px;color:var(--sx-ink-2);justify-self:start;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .stbar button:hover{background:var(--sx-hover);color:var(--sx-ink)}
 .stbar #statusBtn.warn{color:var(--sx-danger)}
-.stbar #checkBtn{justify-self:center;color:var(--sx-accent-ink);font-weight:600}
 .stbar .st-hint{justify-self:end;white-space:nowrap}
 .stbar .dot{width:7px;height:7px}
 .ib{width:34px;height:34px;border-radius:var(--sx-radius-l);display:grid;place-items:center;color:var(--sx-ink-2)}
@@ -176,6 +175,17 @@ h1{font-size:20px;margin:0;letter-spacing:-.02em}
 .zone .grow{flex:1}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:10px}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;background:var(--sx-raised);border:1px solid var(--sx-line);color:var(--sx-ink-2);white-space:nowrap}
+.finding{display:inline-flex;align-items:center;gap:3px;flex:none;padding:1px 6px 1px 8px;border-radius:20px;font:600 11px/16px var(--font);background:var(--sx-raised);border:1px solid var(--sx-line);color:var(--sx-ink-2);cursor:pointer;white-space:nowrap}
+.finding[hidden]{display:none}
+.finding::after{content:"";width:4px;height:4px;margin:-3px 2px 0 2px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.finding:hover,.finding:focus-visible{color:var(--sx-ink);border-color:var(--sx-ink-3)}
+.finding.code,.finding.draft,.finding.invite{color:var(--sx-accent-ink,var(--sx-ink));border-color:color-mix(in srgb,var(--sx-accent) 45%,var(--sx-line))}
+.found-why b{color:var(--sx-ink)}
+.found-code{font:700 17px/1.5 var(--mono,monospace);letter-spacing:.08em}
+.nrow .rb.one:has(.finding){display:flex;flex-direction:row;align-items:center;gap:8px}
+.nrow .rb.one .txt{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.rd-subj+.finding{margin-bottom:10px}
+.found-why{max-width:280px;padding:6px 8px;font-size:12px;line-height:1.4;color:var(--sx-ink-2);border-bottom:1px solid var(--sx-line);margin-bottom:4px}
 .chip:hover{color:var(--sx-ink)}
 .chip.on{background:var(--sx-ink);color:var(--sx-surface);border-color:var(--sx-ink)}
 .codes{display:flex;flex-direction:column;gap:8px}
@@ -330,7 +340,6 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .cp-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;border-top:1px solid var(--sx-line)}
 .cp-foot .grow{flex:1}
 .tag.answer{color:var(--sx-on-accent);background:var(--sx-accent-fill);border-color:transparent}
-.tag.draft{color:var(--sx-warn);border-color:color-mix(in srgb,var(--sx-warn) 45%,var(--sx-line))}
 .rd-known{display:flex;align-items:center;gap:5px;margin:6px 0 0;font-size:12.5px;color:var(--sx-ink-2)}
 .rd-alike{display:flex;align-items:flex-start;gap:8px;margin:10px 0 0;padding:8px 12px;border-radius:var(--sx-radius-l);border:1px solid var(--sx-warn);color:var(--sx-ink);font-size:12.5px}
 .rd-alike svg{color:var(--sx-warn);flex:none;margin-top:1px}
@@ -340,7 +349,7 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .focus-tags .grow{flex:1}
 .focus-time{font-size:12px;color:var(--sx-ink-2)}
 /* Beim Schreiben stehen Meldungen über der Knopfzeile, nicht darauf. */
-#compose:not([hidden])~#toasts{bottom:calc(var(--sth) + 62px)}
+#reader.show:has(.rd-toolbar)~#toasts,#compose:not([hidden])~#toasts{bottom:calc(var(--sth) + 62px)}
 .rd-top{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--sx-line)}
 .rd-top .grow{flex:1}
 .rd-scroll{flex:1;overflow:auto;padding:16px 16px 40px;user-select:text}
@@ -481,10 +490,6 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 .nrow.quiet .rb.one .sj{font-size:13.5px}
 .nrow.quiet .l3{-webkit-line-clamp:1;font-size:12.5px}
 .nrow.quiet.d1{min-height:40px}
-.dens{display:inline-flex;gap:1px;margin-left:6px;text-transform:none;letter-spacing:0}
-.dens button{display:grid;place-items:center;width:24px;height:22px;padding:0;border-radius:var(--sx-radius-m);color:var(--sx-ink-3)}
-.dens button:hover{background:var(--sx-hover);color:var(--sx-ink)}
-.dens button.on{color:var(--sx-accent-ink);background:var(--sx-accent-soft)}
 .noise-head{margin-top:22px}
 /* Nebenbei in der ruhigen Form: Tagesköpfe mit Linie, kleinere graue Schrift, Absender nicht fett */
 .nday{display:flex;align-items:center;gap:10px;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sx-ink-3);margin:12px 8px 2px}
@@ -591,7 +596,6 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
   </main>
   <footer class="stbar sx-chrome">
     <button id="statusBtn" data-act="status"></button>
-    <button id="checkBtn" data-act="check"></button>
     <span class="st-hint" id="escHint"></span>
   </footer>
   <section id="search" hidden>
@@ -620,14 +624,13 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
     <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.4l2.7 5.5 6 .9-4.4 4.2 1 6L12 17.2 6.7 20l1-6-4.4-4.2 6-.9z"/></symbol>
     <symbol id="i-focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></symbol>
-    <symbol id="i-dens1" viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></symbol>
-    <symbol id="i-dens2" viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 15h16M4 19h10"/></symbol>
-    <symbol id="i-dens3" viewBox="0 0 24 24"><rect x="4" y="5" width="5" height="5" rx="1"/><path d="M13 6h7M13 10h7M4 15h16M4 19h11"/></symbol>
     <symbol id="i-view" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/></symbol>
     <symbol id="i-spex" viewBox="0 0 24 24"><circle cx="6.5" cy="13" r="3.8"/><circle cx="17.5" cy="13" r="3.8"/><path d="M10.3 12.4q1.7-1.5 3.4 0"/></symbol>
     <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
     <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 17 4 12l5-5"/><path d="M4 12h10a6 6 0 0 1 6 6v1"/></symbol>
+    <symbol id="i-replyall" viewBox="0 0 24 24"><path d="M8 17 3 12l5-5"/><path d="m13 17-5-5 5-5"/><path d="M8 12h7a6 6 0 0 1 6 6v1"/></symbol>
     <symbol id="i-forward" viewBox="0 0 24 24"><path d="m15 17 5-5-5-5"/><path d="M20 12H10a6 6 0 0 0-6 6v1"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
     <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></symbol>
     <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v6H3v-6z"/></symbol>
@@ -652,6 +655,7 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></symbol>
     <symbol id="i-clip" viewBox="0 0 24 24"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+    <symbol id="i-web" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="m20 4-9 9"/><path d="M18 14v6H4V6h6"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   </defs>
 </svg>
@@ -861,13 +865,13 @@ function home(d) {
   const done = !checking && !olderText;
   if (!quiet || !done) S.emptyMoment = null;
   const clearAll = t(noise.length > 1 ? 'home.noise_all' : 'home.noise_all_one', { n: noise.length });
-  const noiseHead = `<div class="zone noise-head">${ic('mute', 'sm')}${t('home.noise')}<span class="grow"></span><span class="faint">${noise.length}</span>${onlyAside ? densitySwitch() : ''}</div>`;
+  const noiseHead = `<div class="zone noise-head">${ic('mute', 'sm')}${t('home.noise')}<span class="grow"></span><span class="faint">${noise.length}</span></div>`;
   const asideNote = `<div class="aside-note">${ic('check')}<b>${t('home.aside_head')}</b><p>${t('home.aside_line')}</p><button class="btn" data-act="archiveNoise" title="${t('home.noise_all_tip')}">${clearAll}</button></div>`;
   return `${achips}
     ${!quiet && decidedToday() ? `<div class="decided faint">${t(decidedToday() > 1 ? 'home.decided' : 'home.decided_one', { n: decidedToday() })}</div>` : ''}
     <div class="cards"><div id="codes"></div></div>
     ${focus ? `<div class="focus-wrap">${focusCard(focus)}</div>` : ''}
-    ${rest.length ? `<div class="zone">${t('home.then')}<span class="grow"></span><span class="faint">${rest.length}</span>${densitySwitch()}</div><div class="nlist">${rest.map(thenRow).join('')}</div>` : ''}
+    ${rest.length ? `<div class="zone">${t('home.then')}<span class="grow"></span><span class="faint">${rest.length}</span></div><div class="nlist">${rest.map(thenRow).join('')}</div>` : ''}
     ${quiet ? (S.loading ? skeleton() : (() => {
       const note = kept.length ? `<button class="link" data-act="kept">${t(kept.length > 1 ? 'home.kept' : 'home.kept_one', { n: kept.length })}</button>` : '';
       return done ? doneEmpty(note) : greetEmpty(checking ? t('home.checking') : olderText || t('home.none'), `${note} ${olderLink}`.trim());
@@ -932,13 +936,13 @@ function doneEmpty(note) {
 }
 // Die große Karte: mit der Marke „IM FOKUS“ und beschrifteten Knöpfen.
 function focusCard(m) {
-  const codes = (m.findings || []).filter(f => f.feature === 'otp');
+  const chip = findingChip(m);
   return `<div class="mcard focus ${m.seen ? 'read' : ''} ${fresh(m.id)}" data-act="open" data-id="${esc(m.id)}" tabindex="0">
     <div class="focus-tags"><span class="focus-tag">${t('home.focus_tag')}</span>${stateTags(m)}<span class="grow"></span><span class="focus-time">${esc(when(m.date))}</span>${moreButton(m)}</div>
     <div class="mc-head">${statusAvatar(m)}<div class="mc-from"><b>${esc(sender(m))}</b><small>${esc(m.account)}${m.has_attachments ? ' · 📎' : ''}</small></div></div>
     <div class="mc-subj">${esc(m.subject || t('mail.no_subject'))}</div>
     ${m.preview ? `<div class="mc-prev">${esc(m.preview)}</div>` : ''}
-    ${codes.length ? `<div class="mc-tags">${codes.map(f => `<span class="tag code">${f.kind === 'link' ? t('mail.login_link') : esc(f.value)}</span>`).join('')}</div>` : ''}
+    ${chip ? `<div class="mc-tags">${chip}</div>` : ''}
     <div class="focus-acts">${mailButtons(m)}</div>
   </div>`;
 }
@@ -960,16 +964,149 @@ function dayIndex(ts) {
   const days = Math.round((b - a) / 86400000);
   return days <= 0 ? 0 : days === 1 ? 1 : days < 7 ? 2 : 3;
 }
+/* Was in einer Mail entdeckt wurde, als Chip („Newsletter“): Er benennt den Fund, nie eine Aktion (A69). Ein Klick zeigt,
+   warum die Mail nebenbei steht und was man tun kann; an den Absender geht erst mit „Abbestellen“ etwas hinaus. */
+const FOUND = { newsletter: 'newsletter', list: 'list', bulk: 'bulk', auto: 'auto', noreply: 'auto' };
+const canLeave = m => !!m.unsubscribe && !!(m.unsubscribe.one_click || m.unsubscribe.web || (m.unsubscribe.mail && canWrite(m.account_id)));
+const hasFinding = m => !m.task && (m.folder ? ['archive', 'folder'].includes(readerRole(m)) && canLeave(m) : m.bulk || canLeave(m));
+/* Höchstens ein Chip mit Pfeil je Mail, der nützlichste zuerst (A71): Code, Entwurf, Einladung, dann warum sie nebenbei steht.
+   Die geöffnete Mail weiß mehr als die Liste: Dort zählt, was beim Lesen gefunden wurde. */
+const CODE_FRESH = 1800;
+const stale = m => m.date != null && Date.now() / 1000 - m.date > CODE_FRESH;
+function chipOf(m) {
+  if (!m || m.task || (m.folder && !['archive', 'folder'].includes(readerRole(m)))) return null;
+  const c = S.open && S.open.id === m.id && S.content && !S.content.error ? S.content : null;
+  const otp = (m.findings || []).find(f => f.feature === 'otp') || (c && c.code ? { kind: 'code', value: c.code } : null);
+  if (otp) return { what: 'code', otp, name: otp.kind === 'link' ? t('found.link') : stale(m) ? t('found.code') : t('found.code_x', { x: otp.value }) };
+  const draft = draftFor(m);
+  if (draft) return { what: 'draft', draft, name: t('found.draft') };
+  const invite = c ? c.invite && c.invite.method : m.invite;
+  if (invite) return { what: 'invite', name: t('found.' + invite) };
+  return hasFinding(m) ? { what: 'why', name: t('found.' + (FOUND[m.why] || 'own')) } : null;
+}
+const chipHtml = (m, c) => c ? `<button class="finding ${c.what}" data-act="finding" data-id="${esc(m.id)}" aria-haspopup="menu" title="${esc(t('found.tip_' + c.what))}">${esc(c.name)}</button>` : '';
+const findingChip = m => chipHtml(m, chipOf(m));
+// Neben Mails von Menschen nur, was etwas zu tun gibt.
+const doChip = m => { const c = chipOf(m); return c && c.what !== 'why' ? chipHtml(m, c) : ''; };
+/** Das Menü hinter dem Chip: oben, was gefunden wurde, darunter, was man damit tun kann. */
+function chipMenu(anchor, head, rows) {
+  closeFloat();
+  const el = document.createElement('div');
+  el.className = 'float menu';
+  el.innerHTML = (head ? `<div class="found-why">${head}</div>` : '') + rows.map((r, i) => `<div class="pk-opt" data-run="${i}">${ic(r.icon, 'sm')}<span>${esc(r.text)}</span></div>`).join('');
+  placeFloat(el, anchor);
+  el.addEventListener('click', e => {
+    e.stopPropagation();
+    const i = e.target.closest('[data-run]')?.dataset.run;
+    if (i === undefined) return;
+    closeFloat();
+    rows[i].run();
+  });
+  return el;
+}
+const doneRow = (m, text) => m.folder ? [] : [{ icon: 'check', text, run: () => archive(m.id, false) }];
+// Wer zu einem Code oder Termin auch eine Abmeldung anbietet, behält sie im Menü.
+const leaveRow = m => {
+  if (!canLeave(m)) return [];
+  const u = m.unsubscribe, page = !u.one_click && !(u.mail && canWrite(m.account_id));
+  return [{ icon: page ? 'web' : 'ban', text: t(page ? 'unsub.page' : leftOn()[(m.from_addr || '').toLowerCase()] ? 'unsub.again' : 'unsub.do'), run: () => unsubscribe(m) }];
+};
+function openChip(anchor, m) {
+  const c = chipOf(m);
+  if (!c) return;
+  if (c.what === 'code') openCode(anchor, m, c.otp);
+  else if (c.what === 'draft') chipMenu(anchor, esc(t('found.draft_when', { x: when(c.draft.date, true) })), [
+    { icon: 'pen', text: t('reader.write_on'), run: () => writeOn(c.draft) }, { icon: 'trash', text: t('compose.discard'), run: () => dropDraft(c.draft) }]);
+  else if (c.what === 'invite') openInvite(anchor, m);
+  else openFinding(anchor, m);
+}
+function openCode(anchor, m, otp) {
+  const link = otp.kind === 'link', old = stale(m) ? `<br>${esc(t('found.code_old', { x: when(m.date, true) }))}` : '';
+  const use = () => link ? invoke('open_link', { url: otp.value }) : invoke('copy_code', { code: otp.value }).then(() => toast(t('codes.copied')));
+  const run = then => use().then(then).catch(err => toast(String(err), true));
+  chipMenu(anchor, (link ? esc(t('mail.login_link')) : `<b class="found-code">${esc(otp.value)}</b>`) + old, [
+    { icon: link ? 'web' : 'copy', text: t(link ? 'codes.open_link' : 'found.copy'), run: () => run(() => {}) },
+    ...(m.folder ? [] : [{ icon: 'check', text: t(link ? 'found.open_done' : 'found.copy_done'), run: () => run(() => archive(m.id, false)) }]), ...leaveRow(m)]);
+}
+/** „Di., 12. Januar 2027, 18:30 – 20:00“, in der Zeit dieses Rechners. */
+function inviteTime(v) {
+  const day = d => new Date(d + 'T12:00:00'), read = x => !x ? null : x.day ? day(x.day) : x.at !== undefined ? new Date(x.at * 1000) : new Date(x.local);
+  const a = read(v.start), b = read(v.end), date = d => d.toLocaleDateString(LOCALE(), { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+  const time = d => d.toLocaleTimeString(LOCALE(), { hour: '2-digit', minute: '2-digit' }), same = b && a.toDateString() === b.toDateString();
+  if (v.start.day) return date(a) + (b && !same ? ` – ${date(b)}` : '');
+  const zone = v.start.zone ? ` (${v.start.zone})` : '';
+  return `${date(a)}, ${time(a)}${b ? ` – ${same ? time(b) : `${date(b)}, ${time(b)}`}` : ''}${zone}`;
+}
+async function openInvite(anchor, m) {
+  let c;
+  const open = S.open && S.open.id === m.id && S.content && !S.content.error;
+  const waiting = open ? null : chipMenu(anchor, esc(t('invite.reading')), []);
+  try { c = open ? S.content : await loadContent(m); } catch (e) { if (waiting?.isConnected) closeFloat(); toast(String(e), true); return; }
+  // Inzwischen geschlossen, oder die Liste wurde neu gezeichnet.
+  if (waiting && !waiting.isConnected) return;
+  const at = anchor.isConnected ? anchor : document.querySelector(`.finding[data-id="${CSS.escape(m.id)}"]`);
+  if (!at) { closeFloat(); return; }
+  const v = c.invite;
+  if (!v) { chipMenu(at, esc(t('invite.none')), []); return; }
+  const off = v.method === 'cancel';
+  const head = [`<b>${esc(v.title || m.subject || t('mail.no_subject'))}</b>`, off && esc(t('invite.cancelled')), esc(inviteTime(v)), v.repeats && esc(t('invite.repeats')), v.place && esc(v.place),
+    v.organizer && esc(t('invite.by', { x: v.organizer })), v.more > 0 && esc(t(v.more > 1 ? 'invite.more' : 'invite.more_one', { n: v.more }))].filter(Boolean).join('<br>');
+  chipMenu(at, head, [...(off ? doneRow(m, t('card.archive')) : [{ icon: 'cal', text: t('invite.calendar'), run: () => invoke('open_invite', { key: c.key }).catch(e => toast(String(e), true)) }]), ...leaveRow(m)]);
+}
+/** Verwirft einen Entwurf erst, wenn „Rückgängig“ vorbei ist; solange ist er nur ausgeblendet. */
+function dropDraft(d) {
+  let back = false;
+  dropped.add(d.message_id); render(); renderReader();
+  toast(t('compose.discarded'), false, { label: t('toast.undo'), run: () => { back = true; dropped.delete(d.message_id); render(); renderReader(); } });
+  setTimeout(() => { if (!back) inTurn(async () => {
+    try { await invoke('discard_draft', { accountId: d.account_id, messageId: d.message_id }); await refreshOut(); } catch (e) { dropped.delete(d.message_id); render(); toast(String(e), true); }
+  }); }, 8200);
+}
+const dropped = new Set();
+const LEFT_KEY = 'maillet.unsubscribed';
+function leftOn() { try { return JSON.parse(localStorage.getItem(LEFT_KEY) || '{}'); } catch (e) { return {}; } }
+const asideFrom = m => blickLists(S.data).noise.filter(x => m.from_addr && (x.from_addr || '').toLowerCase() === m.from_addr.toLowerCase());
+function openFinding(anchor, m) {
+  const n = asideFrom(m).length, left = leftOn()[(m.from_addr || '').toLowerCase()];
+  // Wer trotzdem „Im Blick“ steht, hat nichts zu erklären.
+  const why = [m.bulk && t('found.why_' + (FOUND[m.why] ? m.why : 'own')), left && t('unsub.on', { x: new Date(left).toLocaleDateString(LOCALE()) })].filter(Boolean);
+  chipMenu(anchor, why.map(esc).join('<br>'), [...leaveRow(m),
+    ...(n > 1 ? [{ icon: 'check', text: t('found.done', { n }), run: () => archiveAside(asideFrom(m)) }] : []),
+    ...(m.bulk && m.from_addr ? [{ icon: 'view', text: t('card.sender_person'), run: () => setKind(m.from_addr, false) }] : [])]);
+}
+const leaving = new Set();
+async function unsubscribe(m) {
+  const from = (m.from_addr || '').toLowerCase();
+  if (leaving.has(from)) return;
+  leaving.add(from);
+  const busy = toast(t('unsub.busy'), false, null, 60000);
+  try {
+    const r = await invoke('unsubscribe', { accountId: m.account_id, offer: m.unsubscribe });
+    if (r.result === 'page') await invoke('open_link', { url: r.url });
+    else try { localStorage.setItem(LEFT_KEY, JSON.stringify({ ...leftOn(), [from]: Date.now() })); } catch (e) { /* dann ohne Vermerk */ }
+    // Gesendet, nicht abgemeldet: Ob der Absender sich daran hält, weiß Maillet nicht.
+    const n = asideFrom(m).length;
+    toast(t(r.result === 'page' ? 'unsub.opened' : 'unsub.sent', { x: sender(m) }), false, n ? { step: true, label: t(n > 1 ? 'unsub.clear' : 'unsub.clear_one', { n }), run: () => archiveAside(asideFrom(m)) } : null, 12000);
+  } catch (e) { toast(t('unsub.failed', { x: String(e) }), true); }
+  finally { busy.remove(); leaving.delete(from); }
+}
 function asideList(list, max) {
   const groups = [[], [], [], []];
   list.forEach(m => groups[dayIndex(m.date)].push(m));
-  return `<div class="nlist aside">${groups.map((g, i) => g.length ? `<div class="nday">${t(DAY_KEYS[i])}</div>${g.map(m => mailRow(m, { attrs: openAttrs(m), cls: `quiet ${m.seen ? 'read' : ''}`, acts: rowActs(m, false), max, byDay: true })).join('')}` : '').join('')}</div>`;
+  return `<div class="nlist aside">${groups.map((g, i) => g.length ? `<div class="nday">${t(DAY_KEYS[i])}</div>${g.map(m => mailRow(m, { attrs: openAttrs(m), cls: `quiet ${m.seen ? 'read' : ''}`, acts: rowActs(m, false), max, byDay: true, tags: findingChip(m) })).join('')}` : '').join('')}</div>`;
 }
 /* Wie ausführlich Mails in Listen stehen: eine Wahl für „Danach“, Gemerkt, die Suche und Nebenbei, wenn es allein steht. */
 const DENSITY = ['compact', 'normal', 'full'], DENSITY_KEY = 'maillet.density';
 let density = (() => { try { const d = localStorage.getItem(DENSITY_KEY); return DENSITY.includes(d) ? d : 'normal'; } catch (e) { return 'normal'; } })();
-function setDensity(d) { density = d; try { localStorage.setItem(DENSITY_KEY, d); } catch (e) { /* gilt bis zum Neustart */ } render(); }
-const densitySwitch = () => `<span class="dens" role="group" aria-label="${t('density.label')}">${DENSITY.map((d, i) => `<button class="${density === d ? 'on' : ''}" data-act="density" data-v="${d}" aria-pressed="${density === d}" title="${t('density.' + d)}">${ic('dens' + (i + 1), 'sm')}</button>`).join('')}</span>`;
+/* Gewählt wird sie in den Einstellungen; hier liegt nur eine Kopie, damit die Liste beim Start gleich richtig steht. */
+function takeDensity(d) {
+  let kept = null;
+  try { kept = localStorage.getItem(DENSITY_KEY); } catch (e) { /* ohne Kopie */ }
+  // Eine Wahl aus der Zeit, als die Symbole über den Listen standen, zieht einmal um.
+  if (!d) { if (DENSITY.includes(kept)) invoke('set_density', { density: kept }).catch(() => {}); return; }
+  try { localStorage.setItem(DENSITY_KEY, d); } catch (e) { /* ohne Kopie */ }
+  if (DENSITY.includes(d) && d !== density) { density = d; render(); }
+}
 /** Eine Mail als Zeile. attrs: was ein Klick öffnet; name: fertiges HTML; tags davor, note hinter dem Betreff; max: höchste Stufe. */
 // Zeit vorn wie am Handy: heute (und unter „Gestern“) die Uhrzeit, sonst der Tag und die Uhrzeit darunter.
 function listTime(ts, byDay) {
@@ -989,7 +1126,7 @@ function mailRow(m, { attrs, name = esc(sender(m)), tags = '', note = '', acts =
   const time = `<span class="tcol${lead ? ' age' : ''}"><span class="row-stamp">${esc(stamp)}</span>${clock && !compact ? `<span class="row-clock">${esc(clock)}</span>` : ''}${clip}</span>`;
   const nacts = acts ? `<span class="nacts">${acts}</span>` : '';
   const open = `<div class="nrow ${compact ? 'd1' : d === 'normal' ? 'd2' : 'd3'} ${unread ? 'unread' : ''} ${cls}" ${attrs} tabindex="0">`;
-  if (compact) return `${open}${time}<span class="rb one"><span class="who">${name}</span> · <span class="sj">${subj}</span>${note}${tags}</span>${nacts}</div>`;
+  if (compact) return `${open}${time}<span class="rb one"><span class="txt"><span class="who">${name}</span> · <span class="sj">${subj}</span>${note}</span>${tags}</span>${nacts}</div>`;
   const acc = (S.accounts || []).filter(a => !a.disabled).length > 1 ? `<span class="acc">· ${esc(m.account)}</span>` : '';
   const below = tags || note ? `<div class="l4">${tags}${note}</div>` : '';
   return `${open}${time}<div class="rb"><div class="l1"><span class="who">${name}</span>${acc}</div><div class="l2"><span class="sj">${subj}</span>${d === 'normal' && prev ? `<span class="sub"> – ${prev}</span>` : ''}</div>${d !== 'normal' && prev ? `<div class="l3">${prev}</div>` : ''}${below}</div>${nacts}</div>`;
@@ -1028,8 +1165,8 @@ function ageText(ts) {
 const short = (x, n = 40) => { x = (x || '').trim(); return x.length > n ? x.slice(0, n - 1).trimEnd() + '…' : x; };
 const said = (key, m) => m && m.subject ? t(key, { s: short(m.subject) }) : t(key + '_plain');
 const toName = m => t('mail.to', { a: esc((m.to || []).join(', ')) });
-const keptRow = m => mailRow(m, { attrs: openAttrs(m), cls: m.seen ? 'read' : '', tags: stateTags(m), acts: rowActs(m, true), lead: ageText(m.date) });
-const thenRow = m => mailRow(m, { attrs: openAttrs(m), cls: m.seen ? 'read' : '', tags: stateTags(m), acts: rowActs(m, true) });
+const keptRow = m => mailRow(m, { attrs: openAttrs(m), cls: m.seen ? 'read' : '', tags: stateTags(m) + doChip(m), acts: rowActs(m, true), lead: ageText(m.date) });
+const thenRow = m => mailRow(m, { attrs: openAttrs(m), cls: m.seen ? 'read' : '', tags: stateTags(m) + doChip(m), acts: rowActs(m, true) });
 // Besondere Zustände einer Mail als kleines Abzeichen am Absender-Symbol (rechts unten),
 // sichtbar ohne Überfahren. Weitere Zustände können hier dazukommen.
 function statusAvatar(m, cls = '') {
@@ -1048,8 +1185,8 @@ function answerTo(m) {
   const refs = new Set([m.in_reply_to, ...(m.references || [])].filter(Boolean));
   return refs.size ? (outOf(m.account_id).waiting || []).find(w => refs.has(w.message_id)) : undefined;
 }
-const draftFor = m => m && m.message_id && !m.folder ? (outOf(m.account_id).drafts || []).find(d => d.message_id && d.in_reply_to === m.message_id) : undefined;
-const stateTags = m => (answerTo(m) ? `<span class="tag answer">${t('tag.answer')}</span>` : '') + (draftFor(m) ? `<span class="tag draft">${t('tag.draft')}</span>` : '');
+const draftFor = m => m && m.message_id && !m.folder ? (outOf(m.account_id).drafts || []).find(d => d.message_id && d.in_reply_to === m.message_id && !dropped.has(d.message_id)) : undefined;
+const stateTags = m => (answerTo(m) ? `<span class="tag answer">${t('tag.answer')}</span>` : '');
 const followed = m => (outOf(m.account_id).followups || []).includes(m.message_id);
 const waitTag = m => `<span class="wtag"><i class="wdot"></i>${esc(t('wait.state', { a: ageText(m.date) }))}${followed(m) ? ` · ${t('wait.followed')}` : ''}</span>`;
 const waitRow = m => mailRow(m, { attrs: outAttrs(m), cls: 'wait', name: toName(m), max: 'normal', tags: waitTag(m),
@@ -1096,7 +1233,7 @@ function keptView(d) {
   // Nichts gemerkt und nichts, worauf man wartet: mittig der leere Zustand.
   if (!items.length && !waiting.length && !loading) return `<div class="fill">${empty(t('kept.empty'))}</div>`;
   return `${!items.length && !loading ? '' : `
-    <div class="zone">${ic('star', 'sm')}${t('kept.todo')}<span class="grow"></span><span class="faint">${items.length}${items.length && ageDays(items[0].date) >= 1 ? ` · ${t('kept.oldest', { a: ageText(items[0].date) })}` : ''}</span>${densitySwitch()}</div>
+    <div class="zone">${ic('star', 'sm')}${t('kept.todo')}<span class="grow"></span><span class="faint">${items.length}${items.length && ageDays(items[0].date) >= 1 ? ` · ${t('kept.oldest', { a: ageText(items[0].date) })}` : ''}</span></div>
     ${items.length ? `<div class="nlist">${items.map(i => i.html).join('')}</div>` : skeleton()}`}
     ${waiting.length ? `<div class="zone">${ic('clock', 'sm')}${t('kept.waiting')}<span class="grow"></span><span class="faint">${waiting.length}</span></div><div class="nlist">${waiting.map(waitRow).join('')}</div>` : ''}`;
 }
@@ -1246,12 +1383,11 @@ function folderList(list) {
   let first = true;
   return groups.map((g, i) => {
     if (!g.length) return '';
-    const head = `<div class="zone">${t(DAY_KEYS[i])}<span class="grow"></span>${first ? densitySwitch() : ''}</div>`;
+    const head = `<div class="zone">${t(DAY_KEYS[i])}<span class="grow"></span></div>`;
     first = false;
-    return `${head}<div class="nlist">${g.map(m => mailRow(m, { attrs: openAttrs(m), name: esc(who(m)), cls: m.seen ? 'read' : '', tags: codeTags(m), acts: m.folder ? `${canRescue(m) ? rescueButton(m) : ''}${freeDelete(m) ? actButton('delete', m) : ''}` : rowActs(m, true), byDay: true })).join('')}</div>`;
+    return `${head}<div class="nlist">${g.map(m => mailRow(m, { attrs: openAttrs(m), name: esc(who(m)), cls: m.seen ? 'read' : '', tags: doChip(m), acts: m.folder ? `${canRescue(m) ? rescueButton(m) : ''}${freeDelete(m) ? actButton('delete', m) : ''}` : rowActs(m, true), byDay: true })).join('')}</div>`;
   }).join('');
 }
-const codeTags = m => (m.findings || []).filter(f => f.feature === 'otp').map(f => `<span class="tag code">${f.kind === 'link' ? t('mail.login_link') : esc(f.value)}</span>`).join('');
 const ALL_DAYS = 3650;
 const isDrafts = (acc, folder) => folder === 'role:drafts' || !!folder && (S.boxes || []).some(b => b.account_id === acc && b.folders.some(f => f.role === 'drafts' && f.path === folder));
 function openInbox(acc, folder) {
@@ -1351,6 +1487,7 @@ async function refreshStatus() {
   const before = JSON.stringify(S.status && S.status.actions);
   try { S.status = await invoke('get_app_status'); } catch (e) { return; }
   if (S.status.window_form && S.status.window_form !== S.form) { S.form = S.status.window_form; renderStatic(); }
+  takeDensity(S.status.density);
   if (JSON.stringify(S.status.actions) !== before) { render(); renderReader(); }
   renderStatusBtn();
   if ($('#statusPop').classList.contains('show')) renderStatusPop();
@@ -1432,7 +1569,7 @@ setInterval(() => {
 
 /* ---- Mail-Ansicht ---- */
 async function openMail(id) {
-  const m = S.data.mails.find(x => x.id === id) || (S.data.kept || []).find(x => x.id === id) || (S.inbox || []).find(x => x.id === id);
+  const m = S.data.mails.find(x => x.id === id) || (S.data.kept || []).find(x => x.id === id) || (S.inbox || []).find(x => x.id === id) || mailById(id);
   if (m) showMail(m);
 }
 async function showMail(m) {
@@ -1615,6 +1752,7 @@ function renderReader() {
       ${c && !c.error ? recipients(c) : ''}
       ${personNote(m)}
       <h2 class="rd-subj">${esc(m.subject || t('mail.no_subject'))}</h2>
+      ${findingChip(m)}
       ${answered ? `<div class="rd-answer">${ic('reply', 'sm')}<span class="grow">${t('reader.answer_to', { s: esc(answered.subject || t('mail.no_subject')) })}</span><button class="link" data-act="openOut" data-key="${esc(outKey(answered))}">${t('reader.show')}</button></div>` : ''}
       ${!c ? `<div class="loading"><div class="skel" style="width:90%"></div><div class="skel" style="width:75%"></div><div class="skel" style="width:82%"></div></div>`
         : c.error ? `<div class="loading" style="color:var(--sx-danger)">${t('reader.load_error', { e: esc(c.error) })}</div>`
@@ -1696,16 +1834,28 @@ function closeReader() { S.open = null; S.content = null; $('#reader').dataset.f
 /* ---- Aktionen ---- */
 function inboxDrop(id) { if (S.inbox) { S.inbox = S.inbox.filter(m => m.id !== id); if (S.view === 'inbox') render(); } }
 function inboxSeen(id, seen) { (S.inbox || []).forEach(m => { if (m.id === id) m.seen = seen; }); if (S.view === 'inbox') render(); }
-async function archive(id) {
+/* „Erledigt“ in einer Mail, die aus „Im Blick“ geöffnet wurde, öffnet die nächste dort: die darunter, am Ende die erste
+   verbliebene. Von Menschen geht es nicht nach „Nebenbei“ weiter: Öffnen zählt als gelesen, und danach hat niemand gefragt. */
+const finished = new Set();
+function nextAfter(id) {
+  const l = blickLists(S.data), list = [l.people, l.noise].find(x => x.some(m => m.id === id));
+  if (!list) return null;
+  const i = list.findIndex(m => m.id === id), open = m => m.id !== id && !finished.has(m.id);
+  return list.slice(i + 1).find(open) || list.find(open) || null;
+}
+async function archive(id, goOn = true) {
   const card = document.querySelector(`.mcard[data-id="${CSS.escape(id)}"]`);
   const m = findMail(id), kept = isKept(id), waited = answerTo(m), dec = willDecide(m);
   if (card) card.style.opacity = .4;
   try {
     const folder = await invoke('archive_mail', { id });
-    const rewait0 = endWaiting(waited), rewait = () => { rewait0(); dec.back(); };
+    // Die Liste kennt die Mail noch, bis der Server geantwortet hat.
+    const next = goOn && S.open && S.open.id === id && S.row === id ? nextAfter(id) : null;
+    finished.add(id);
+    const rewait0 = endWaiting(waited), rewait = () => { finished.delete(id); rewait0(); dec.back(); };
     flyOut(card, 'r'); dec.count();
     inboxDrop(id);
-    if (S.open && S.open.id === id) closeReader();
+    if (S.open && S.open.id === id) { closeReader(); if (next) { S.row = next.id; showMail(next); } }
     toast(said('toast.archived', m), false, m && undoBack({ account_id: m.account_id, folder, message_id: m.message_id, kept }, rewait));
   } catch (e) {
     if (card) card.style.opacity = 1;
@@ -1729,7 +1879,6 @@ async function setSeen(id, seen) {
   } catch (e) { toast(String(e), true); }
 }
 function renderStatic() {
-  $('#checkBtn').innerHTML = `${ic('refresh', 'sm')}<span>${esc(t('app.check'))}</span>`;
   $('#escHint').textContent = t('app.esc_hint');
   const brand = $('#brand');
   brand.title = `${t('search.open')} (${t('key.ctrl')}+F)`; brand.setAttribute('aria-label', `Maillet, ${t('search.open')}`);
@@ -1748,10 +1897,9 @@ async function togglePinWin() {
   await invoke('pin_main', { pinned: S.pinned }).catch(() => {});
 }
 async function check() {
-  const b = $('#checkBtn');
-  b.classList.add('spin');
+  $('#statusPop [data-act=check]')?.classList.add('spin');
   await invoke('check_now').catch(() => {});
-  setTimeout(() => b.classList.remove('spin'), 1200);
+  setTimeout(() => $('#statusPop [data-act=check]')?.classList.remove('spin'), 1200);
 }
 let lastUndo = null;
 function toast(text, error, action, ms) {
@@ -1824,7 +1972,7 @@ async function refreshTasks() {
   });
   render();
 }
-const mailById = id => (S.data && S.data.mails.find(m => m.id === id)) || (S.data && (S.data.kept || []).find(m => m.id === id)) || (S.inbox || []).find(m => m.id === id);
+const mailById = id => (Q && Q.found && Q.found.mails.find(m => m.id === id && !(S.data && S.data.mails.some(x => x.id === id)))) || (S.data && S.data.mails.find(m => m.id === id)) || (S.data && (S.data.kept || []).find(m => m.id === id)) || (S.inbox || []).find(m => m.id === id);
 async function fileMail(id, catId) {
   const cat = cats().find(c => c.id === catId);
   if (!cat || (mailById(id) || {}).folder) return;
@@ -1931,7 +2079,9 @@ function openReaderMore(anchor, m = S.open) {
   const el = document.createElement('div');
   el.className = 'float menu';
   const role = readerRole(m), waiting = waitingFor(m), rows = [];
-  const HINT = { reply: KEYS.reply, forward: KEYS.forward, done: KEYS.archive, file: KEYS.file, delete: t('set.js.key_del'), keep: KEYS.keep, read: KEYS.read, noise: KEYS.noise, focus: KEYS.focus };
+  // Die Liste kennt nur „An“; Cc steht erst in der geöffneten Mail.
+  const others = canWrite(m.account_id) && othersOf(m, m === S.open && S.content && !S.content.error ? S.content : { to: m.to || [], cc: [] }).length > 0;
+  const HINT = { replyAll: `${t('key.ctrl')}+Shift+R`, reply: KEYS.reply, forward: KEYS.forward, done: KEYS.archive, file: KEYS.file, delete: t('set.js.key_del'), keep: KEYS.keep, read: KEYS.read, noise: KEYS.noise, focus: KEYS.focus };
   const row = (act, icon, key) => rows.push(`<div class="pk-opt" data-run="${act}">${ic(icon, 'sm')}<span>${esc(t(key))}</span>${HINT[act] ? `<kbd>${HINT[act]}</kbd>` : ''}</div>`);
   if (role === 'drafts') {
     row('writeOn', 'pen', 'reader.write_on');
@@ -1942,16 +2092,19 @@ function openReaderMore(anchor, m = S.open) {
     if (canWrite(m.account_id)) row('forward', 'forward', 'card.forward');
   } else if (m.folder && role === 'sent') {
     if (canWrite(m.account_id)) row(waiting ? 'chase' : 'reply', 'reply', waiting ? 'wait.chase' : 'reader.reply');
+    if (others) row('replyAll', 'replyall', 'reader.reply_all');
     if (canWrite(m.account_id)) row('forward', 'forward', 'card.forward');
     row('waitToggle', 'clock', waiting ? 'wait.end' : 'wait.start');
     if (waiting && m.id) { row('file', 'folder', 'card.file'); if (can('delete')) row('delete', 'trash', 'reader.delete'); }
   } else if (m.folder) {
     if (canWrite(m.account_id)) row('reply', 'reply', 'reader.reply');
+    if (others) row('replyAll', 'replyall', 'reader.reply_all');
     if (canWrite(m.account_id)) row('forward', 'forward', 'card.forward');
     if (canRescue(m)) row('focus', 'inbox', rescueKey(m));
     if (freeDelete(m)) row('delete', 'trash', 'reader.delete');
   } else if (!m.folder) {
     if (canWrite(m.account_id)) row(waiting ? 'chase' : 'reply', 'reply', waiting ? 'wait.chase' : 'reader.reply');
+    if (others) row('replyAll', 'replyall', 'reader.reply_all');
     if (canWrite(m.account_id)) row('forward', 'forward', 'card.forward');
     rows.push('<div class="pk-sep"></div>');
     if (waiting) row('waitEnd', 'check', 'wait.end'); else row('done', 'check', 'reader.done');
@@ -1971,6 +2124,7 @@ function openReaderMore(anchor, m = S.open) {
     e.stopPropagation(); const action = e.target.closest('[data-run]')?.dataset.run; if (!action) return;
     closeFloat(); const id = m.id;
     if (action === 'reply') answer(m);
+    else if (action === 'replyAll') answer(m, false, undefined, undefined, true);
     else if (action === 'chase') answer(waiting || m, false, true);
     else if (action === 'forward') answer(m, true);
     else if (action === 'writeOn') writeOn(m);
@@ -2305,12 +2459,15 @@ async function taskMove(key, to) {
     refreshTasks();
   }
 }
-async function archiveNoise() {
-  const ids = S.data.mails.filter(m => m.bulk && (S.filter === 'all' || m.account_id === S.filter)).map(m => m.id);
+// Genau das, was unter „Nebenbei“ steht: nichts Gemerktes, keine Antwort, kein ausgeblendeter Altbestand.
+const archiveNoise = () => archiveAside(blickLists(S.data).noise);
+async function archiveAside(list) {
+  const ids = list.map(m => m.id);
   if (!ids.length) return;
   toast(t('toast.archiving', { n: ids.length }));
   try {
     const done = await invoke('archive_mails', { ids });
+    if (S.open && ids.includes(S.open.id)) closeReader();
     toast(t('toast.noise_done', { n: done.length }), false, {
       label: t('toast.undo'),
       run: () => invoke('unarchive_mails', { items: done }).then(n => toast(t('toast.restored', { n }))).catch(e => toast(String(e), true)),
@@ -2402,12 +2559,14 @@ async function setKind(addr, bulk) {
 }
 
 /* ---- Suche (Logo oder Strg+F): über die geladenen Mails, erst in der Ansicht, „Überall“ in allen ----
+   „Überall“ fragt dazu die Server, sobald man kurz nicht tippt; „Auch im Text suchen“ nimmt den ganzen Text der Mails dazu.
    Wörter müssen alle vorkommen (Absender, Empfänger, Betreff, Vorschau), dazu von:, konto:, hat:anhang, vor:. */
-let Q = null; // { text, scope: 'home' | 'kept' | 'folder' | 'all', from }
+let Q = null; // { text, scope: 'home' | 'kept' | 'folder' | 'all', from, inText, found: { key, busy, mails, more, errors } }
 const MAX_HITS = 100;
 const draftRow = m => mailRow(m, { attrs: outAttrs(m), name: toName(m), note: `<span class="tag">${t('compose.title_draft')}</span>` });
 // Eine Mail aus einem anderen Ordner: lesen, antworten; entschieden wird nur im Eingang.
 const folderRow = m => mailRow(m, { attrs: openAttrs(m), cls: m.seen ? 'read' : '', name: esc(who(m)), acts: writeButtons(m) });
+const foundRow = m => { const f = (S.boxes || []).filter(b => b.account_id === m.account_id).flatMap(b => b.folders).find(f => f.path === m.folder); return mailRow(m, { attrs: openAttrs(m), cls: m.seen ? 'read' : '', name: esc(who(m)), acts: writeButtons(m), note: `<span class="tag">${esc(f ? f.name : m.folder)}</span>` }); };
 function searchPool(scope) {
   const d = S.data || { mails: [], kept: [] }, kept = d.kept || [], keptIds = new Set(kept.map(m => m.id));
   const rows = (list, row) => list.map(m => ({ m, row }));
@@ -2434,18 +2593,41 @@ function parseDay(v) {
 const low = v => (v || '').toLocaleLowerCase();
 // Zerlegt die Eingabe in Prüfungen. Ein Filter ohne gültigen Wert schränkt nicht ein, sondern sagt es (note).
 function parseQuery(text) {
-  const tests = []; let note = '';
+  // `ask` geht an die Server, `kept` prüft deren Treffer (was ein Server nicht kann: Anhang), `accounts` grenzt sie ein.
+  const tests = [], ask = { words: [], from: [], before: null }, kept = [], accounts = []; let note = '';
   const rest = text.replace(/(^|\s)(von|from|konto|account|hat|has|vor|before):("[^"]*"?|\S*)/gi, (all, gap, name, raw) => {
     const v = low(raw.replace(/"/g, ''));
     name = name.toLowerCase();
-    if (name === 'von' || name === 'from') { if (v) tests.push(m => low(`${m.from_name || ''} ${m.from_addr || ''}`).includes(v)); }
-    else if (name === 'konto' || name === 'account') { if (v) tests.push(m => low(m.account).includes(v)); }
-    else if (name === 'hat' || name === 'has') { if (/^(anhang|anhänge|attachments?)$/.test(v)) tests.push(m => m.has_attachments); else note = t('search.bad_has'); }
-    else { const day = parseDay(v); if (day) tests.push(m => m.date && m.date < day); else note = t('search.bad_date'); }
+    if (name === 'von' || name === 'from') { if (v) { tests.push(m => low(`${m.from_name || ''} ${m.from_addr || ''}`).includes(v)); ask.from.push(v); } }
+    else if (name === 'konto' || name === 'account') { if (v) { tests.push(m => low(m.account).includes(v)); accounts.push(v); } }
+    else if (name === 'hat' || name === 'has') { if (/^(anhang|anhänge|attachments?)$/.test(v)) { tests.push(m => m.has_attachments); kept.push(m => m.has_attachments); } else note = t('search.bad_has'); }
+    else { const day = parseDay(v); if (day) { tests.push(m => m.date && m.date < day); const d = new Date(day * 1000); ask.before = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000; } else note = t('search.bad_date'); }
     return gap;
   });
-  for (const w of low(rest).split(/\s+/).filter(Boolean)) tests.push(m => low([m.from_name, m.from_addr, ...(m.to || []), m.subject, m.preview].join(' ')).includes(w));
-  return { tests, note };
+  ask.words = low(rest).split(/\s+/).filter(Boolean);
+  for (const w of ask.words) tests.push(m => low([m.from_name, m.from_addr, ...(m.to || []), m.subject, m.preview].join(' ')).includes(w));
+  return { tests, note, ask, kept, accounts };
+}
+/* Die Server fragen: eine halbe Sekunde nach dem letzten Zeichen; eine neue Frage beendet die alte. */
+let askTimer = 0;
+function askServers(again) {
+  clearTimeout(askTimer);
+  if (!Q || Q.scope !== 'all') return;
+  const { ask, accounts } = parseQuery(Q.text), q = { ...ask, in_text: !!Q.inText };
+  if (![...ask.words, ...ask.from].some(w => w.length > 1)) { Q.found = null; return; }
+  const ids = (S.accounts || []).filter(a => !a.disabled && accounts.every(v => low(a.label).includes(v))).map(a => a.id);
+  const key = JSON.stringify([q, ids]);
+  if (!again && Q.found && Q.found.key === key) return;
+  const mine = Q.found = { key, busy: true, mails: again && Q.found ? Q.found.mails : [], more: false, errors: [] };
+  askTimer = setTimeout(async () => {
+    try {
+      // Was sich mit einem Treffer tun lässt, hängt von der Art seines Ordners ab.
+      const [r, boxes] = await Promise.all([invoke('search_mails', { query: q, accountIds: ids }), S.boxes || invoke('list_mailboxes').catch(() => null)]);
+      S.boxes = S.boxes || boxes; Object.assign(mine, r);
+    } catch (e) { mine.errors = [String(e)]; }
+    mine.busy = false;
+    if (Q && Q.found === mine) renderHits();
+  }, 500);
 }
 function scopeName(scope) {
   if (scope === 'home') return t('app.inbox_tab');
@@ -2455,13 +2637,20 @@ function scopeName(scope) {
 function renderHits() {
   if (!Q) return;
   $('#sqScope').innerHTML = [...(Q.from ? [[Q.from, scopeName(Q.from)]] : []), ['all', t('search.all')]].map(([v, label]) => `<button class="chip ${Q.scope === v ? 'on' : ''}" data-act="searchScope" data-v="${v}" aria-pressed="${Q.scope === v}">${esc(label)}</button>`).join('');
-  const { tests, note } = parseQuery(Q.text), el = $('#hits');
+  const { tests, note, kept } = parseQuery(Q.text), el = $('#hits');
   const had = el.contains(document.activeElement) && document.activeElement.closest('.nrow');
   const sel = had && (had.dataset.id ? `[data-id="${CSS.escape(had.dataset.id)}"]` : `[data-key="${CSS.escape(had.dataset.key)}"]`);
-  const hits = tests.length ? searchPool(Q.scope).filter(({ m }) => tests.every(f => f(m))).sort((a, b) => (b.m.date || 0) - (a.m.date || 0)) : [];
-  const hint = `<div class="more">${esc(note || t('search.loaded'))}</div>`;
+  const all = Q.scope === 'all', f = all ? Q.found : null;
+  const local = tests.length ? searchPool(Q.scope).filter(({ m }) => tests.every(f => f(m))) : [];
+  const seen = new Set(local.map(({ m }) => `${m.account_id}|${mailKey(m)}`));
+  const hits = [...local, ...(f ? f.mails : []).filter(m => kept.every(k => k(m)) && !seen.has(`${m.account_id}|${mailKey(m)}`)).map(m => ({ m, row: m.folder ? foundRow : thenRow }))]
+    .sort((a, b) => (b.m.date || 0) - (a.m.date || 0));
+  const lines = [note, !all && t('search.loaded'), f && f.busy && t('search.asking'), f && !f.busy && f.more && t('search.more'), ...(f ? f.errors.map(e => t('search.failed', { e })) : [])].filter(Boolean).map(esc);
+  if (!all) lines.push(`<button class="link" data-act="searchScope" data-v="all">${t('search.everywhere')}</button>`);
+  else if (f && !f.busy && !Q.inText) lines.push(`<button class="link" data-act="searchText">${t('search.in_text')}</button>`);
+  const hint = lines.length ? `<div class="more" role="status">${lines.join('<br>')}</div>` : '';
   el.innerHTML = !tests.length ? `<div class="empty">${esc(note || t('search.start'))}<p class="faint">${esc(t('search.filters'))}</p></div>`
-    : `${hits.length ? `<div class="zone">${t('search.hits')}<span class="grow"></span><span class="faint">${hits.length}</span>${densitySwitch()}</div><div class="nlist">${hits.slice(0, MAX_HITS).map(({ m, row }) => row(m)).join('')}</div>` : `<div class="empty">${esc(t('search.none'))}</div>`}${hits.length > MAX_HITS ? `<div class="more">${esc(t('search.many', { n: MAX_HITS }))}</div>` : ''}${hint}`;
+    : `${hits.length ? `<div class="zone">${t('search.hits')}<span class="grow"></span><span class="faint">${hits.length}</span></div><div class="nlist">${hits.slice(0, MAX_HITS).map(({ m, row }) => row(m)).join('')}</div>` : f && f.busy ? '' : `<div class="empty">${esc(t('search.none'))}</div>`}${hits.length > MAX_HITS ? `<div class="more">${esc(t('search.many', { n: MAX_HITS }))}</div>` : ''}${hint}`;
   if (sel) (el.querySelector(`${sel}[tabindex]`) || $('#sq')).focus({ preventScroll: true });
 }
 function openSearch() {
@@ -2483,7 +2672,7 @@ function closeSearch() {
 }
 // Logo und Strg+F: öffnen und schließen; über einer geöffneten Mail zurück zur Suche.
 const toggleSearch = () => { if (Q && !S.open) closeSearch(); else openSearch(); };
-document.addEventListener('input', e => { if (Q && e.target.id === 'sq') { Q.text = e.target.value; renderHits(); $('#hits').scrollTop = 0; } });
+document.addEventListener('input', e => { if (Q && e.target.id === 'sq') { Q.text = e.target.value; Q.inText = false; askServers(); renderHits(); $('#hits').scrollTop = 0; } });
 
 /* ---- Schreiben: neue Mail, Antwort, Weiterleitung, Entwurf ----
    C ist die offene Mail. Die Felder leben im DOM (#compose) und werden nie neu gezeichnet, solange
@@ -2531,22 +2720,29 @@ function mailFor(id, key) {
   if (key) { const it = (S.tasks || []).find(x => taskKey(x) === key); return it && { ...it.mail, task: true, key }; }
   return id ? mailById(id) : S.open;
 }
+const bareAddress = a => ((a.match(/<([^<>]+)>\s*$/) || [, a])[1]).trim();
+// Alle, an die die Mail sonst noch ging: ohne die eigenen Adressen und ohne den, der die Antwort ohnehin bekommt.
+function othersOf(m, c, to = c.reply_to && c.reply_to.length ? c.reply_to : [m.from_addr || '']) {
+  const skip = new Set([...(S.accounts || []).flatMap(a => [a.address, a.user]), ...to].filter(Boolean).map(a => bareAddress(a).toLowerCase()));
+  return [...(c.to || []), ...(c.cc || [])].map(bareAddress).filter(a => { const k = a.toLowerCase(); return a.includes('@') && !skip.has(k) && skip.add(k); });
+}
 let starting = false;
 // `draft`: ein Vorschlag von Spex, der über dem Zitat steht.
-async function answer(m, forward = false, chase, draft) {
+async function answer(m, forward = false, chase, draft, everyone = false) {
   if (!m || C || starting) return;
   if (!canWrite(m.account_id)) { toast(t('send.graph'), true); return; }
   if (!sendable().some(a => a.id === m.account_id)) { offerSetup(m.account_id); return; }
   const begun = !forward && !draft && draftFor(m);
-  if (begun) { writeOn(begun); return; }
+  if (begun) { writeOn(begun, everyone); return; }
   starting = true;
   try {
     const c = await loadContent(m), own = m.folder && m.folder === outOf(m.account_id).sent;
     const start = await invoke('start_answer', { subject: m.subject || '', who: sender(m), date: when(m.date, true), text: c.text || '', forward });
     const to = forward ? [] : own ? m.to || [] : c.reply_to && c.reply_to.length ? c.reply_to : [m.from_addr].filter(Boolean);
+    const rest = forward ? [] : othersOf(m, c, to);
     // Weitergeleitet wird mit den Anhängen; sie lassen sich wie eigene wieder herausnehmen.
     const files = forward && (c.attachments || []).length && c.key ? await invoke('forward_attachments', { key: c.key }).catch(() => []) : [];
-    openCompose({ mode: forward ? 'forward' : 'reply', acc: m.account_id, to, subject: start.subject, body: (draft || '') + start.body, quote: start.body, ai: !!draft, dirty: !!draft, expects: !!chase, chase: chase ? m : null,
+    openCompose({ mode: forward ? 'forward' : 'reply', acc: m.account_id, to, cc: everyone ? rest : [], others: everyone ? [] : rest, subject: start.subject, body: (draft || '') + start.body, quote: start.body, ai: !!draft, dirty: !!draft, expects: !!chase, chase: chase ? m : null,
       in_reply_to: forward ? null : m.message_id, references: forward ? [] : [...(m.references || [])],
       from: m, files, note: forward && (c.attachments || []).length && !files.length ? t('compose.no_attachments') : '' });
   } catch (e) { toast(String(e), true); }
@@ -2554,7 +2750,7 @@ async function answer(m, forward = false, chase, draft) {
 }
 // Einen Entwurf vom Server weiterschreiben. Was Maillet nicht schreiben kann (Anhänge, Formatierung),
 // ginge beim Ersetzen verloren: Dann bleibt der alte Entwurf liegen.
-async function writeOn(d) {
+async function writeOn(d, everyone) {
   if (!d || C || starting) return;
   if (!sendable().some(a => a.id === d.account_id)) { offerSetup(d.account_id); return; }
   starting = true;
@@ -2562,6 +2758,12 @@ async function writeOn(d) {
     const r = await invoke('read_draft', { accountId: d.account_id, messageId: d.message_id });
     const from = r.in_reply_to && S.data ? [...S.data.mails, ...(S.data.kept || [])].find(m => m.account_id === d.account_id && m.message_id === r.in_reply_to) : null;
     openCompose({ ...r, files: r.attachments || [], mode: from ? 'reply' : 'draft', acc: d.account_id, from, draft: r.richer ? null : d.message_id, draftAcc: d.account_id, note: r.richer ? t('compose.richer') : '' });
+    const c = C;
+    if (from) loadContent(from).then(x => {
+      if (C !== c) return;
+      c.others = othersOf(from, x, [...c.to, ...c.cc, ...(c.bcc || []), from.from_addr || '']);
+      composeChips(); if (everyone) takeOthers();
+    }).catch(() => {});
   } catch (e) { toast(String(e), true); }
   starting = false;
 }
@@ -2720,7 +2922,7 @@ function spexBack() {
 window.addEventListener('focus', () => { refreshSpex(); refreshTasqlet(); });
 function openCompose(c) {
   closeFloat();
-  C = { to: [], cc: [], subject: '', body: '', in_reply_to: null, references: [], expects: false, draft: null, dirty: false, files: [], ...c };
+  C = { to: [], cc: [], bcc: [], others: [], subject: '', body: '', in_reply_to: null, references: [], expects: false, draft: null, dirty: false, files: [], ...c };
   const el = $('#compose');
   // „& erledigt“ gibt es, wenn die beantwortete Mail noch zu entscheiden ist.
   const finish = C.mode === 'reply' && C.from && !C.from.folder;
@@ -2729,8 +2931,9 @@ function openCompose(c) {
       ${SPEX ? spexButton('spexText', 'spex.at_text') : ''}<button class="ib" data-act="cpAttach" title="${t('compose.attach')} (${t('key.ctrl')}+Shift+A)">${ic('clip')}</button>
       <button class="ab sm" data-act="cpDiscard" title="${t('compose.discard_tip')}">${ic('trash', 'sm')}${t('compose.discard')}</button>
       <button class="ab sm" data-act="cpKeep" title="${t('compose.keep_tip')}">${ic('file', 'sm')}${t('compose.keep')}</button></div>
-    <div class="cp-line"><label for="cpTo">${t('compose.to')}</label><input id="cpTo" spellcheck="false" autocomplete="off"><button class="link" id="cpCcBtn" data-act="cpCc">${t('compose.cc')}</button></div>
+    <div class="cp-line"><label for="cpTo">${t('compose.to')}</label><input id="cpTo" spellcheck="false" autocomplete="off"><button class="finding" id="cpOthers" data-act="cpOthers" hidden></button><button class="link" id="cpCcBtn" data-act="cpCc"></button></div>
     <div class="cp-line" id="cpCcLine"><label for="cpCc">${t('compose.cc')}</label><input id="cpCc" spellcheck="false" autocomplete="off"></div>
+    <div class="cp-line" id="cpBccLine"><label for="cpBcc">${t('compose.bcc')}</label><input id="cpBcc" spellcheck="false" autocomplete="off"></div>
     <div class="cp-line"><label for="cpSubject">${t('compose.subject')}</label><input id="cpSubject" autocomplete="off"></div>
     <div class="cp-files" id="cpFiles"></div>
     <div class="cp-drop" id="cpDrop" hidden>${ic('clip')}${t('compose.drop_here')}</div>
@@ -2744,11 +2947,11 @@ function openCompose(c) {
       <button class="ab ${finish ? '' : 'main'}" data-act="cpSend" ${finish ? '' : `title="${t('key.ctrl')}+Enter"`}>${ic('send', 'sm')}${t('compose.send')}</button>
       ${finish ? `<button class="ab main" data-act="cpSendDone" title="${t('key.ctrl')}+Enter">${ic('check', 'sm')}${t('compose.send_done')}</button>` : ''}
     </div>`;
-  $('#cpTo').value = C.to.join(', '); $('#cpCc').value = C.cc.join(', ');
+  $('#cpTo').value = C.to.join(', '); $('#cpCc').value = C.cc.join(', '); $('#cpBcc').value = C.bcc.join(', ');
   $('#cpSubject').value = C.subject; $('#cpBody').value = C.body;
   C.finish = finish;
-  showCc(C.cc.length > 0); composeChips(); renderFiles();
-  for (const id of ['#cpTo', '#cpCc']) {
+  showCc(C.cc.length > 0, C.bcc.length > 0); composeChips(); renderFiles();
+  for (const id of ['#cpTo', '#cpCc', '#cpBcc']) {
     const input = $(id);
     input.addEventListener('input', () => suggest(input));
     input.addEventListener('keydown', e => suggestKey(e, input));
@@ -2836,11 +3039,24 @@ function suggestKey(e, input) {
     takeSuggestion(input, opts[Math.max(0, i)].dataset.v);
   }
 }
-function showCc(on) { $('#cpCcLine').hidden = !on; $('#cpCcBtn').hidden = on; }
+function showCc(cc, bcc) {
+  $('#cpCcLine').hidden = !cc; $('#cpBccLine').hidden = !bcc;
+  $('#cpCcBtn').hidden = cc && bcc; $('#cpCcBtn').textContent = cc ? t('compose.bcc') : `${t('compose.cc')} · ${t('compose.bcc')}`;
+}
+// „+2 weitere“: Die Mail ging noch an andere; ein Klick nimmt sie ins Cc (am Handy ebenso).
+function takeOthers() {
+  if (!C.others.length) return;
+  const cc = splitAddresses($('#cpCc').value), have = new Set([...cc, ...splitAddresses($('#cpTo').value)].map(a => bareAddress(a).toLowerCase()));
+  $('#cpCc').value = [...cc, ...C.others.filter(a => !have.has(a.toLowerCase()))].join(', ');
+  C.others = []; C.dirty = true;
+  showCc(true, !$('#cpBccLine').hidden); composeChips(); $('#cpBody').focus();
+}
 function composeChips() {
   const a = accountOf(C.acc), many = sendable().length > 1;
   const f = $('#cpFrom'), e = $('#cpExpect');
   f.hidden = !many; f.textContent = `${t('compose.from')}: ${a ? a.label : ''} ▾`;
+  const o = $('#cpOthers');
+  o.hidden = !C.others.length; o.textContent = t(C.others.length === 1 ? 'compose.others_one' : 'compose.others', { n: C.others.length }); o.title = t('compose.others_tip', { a: C.others.join(', ') });
   e.classList.toggle('on', C.expects); e.setAttribute('aria-pressed', C.expects);
 }
 // Ein eigenes Menü statt <select>: Dessen Liste öffnet unter Linux ein eigenes Fenster, das Popover verlöre den Fokus.
@@ -2852,8 +3068,8 @@ function composeMenu(anchor, rows, pick) {
   placeFloat(el, anchor);
   el.addEventListener('click', e => { e.stopPropagation(); const o = e.target.closest('[data-v]'); if (o) { closeFloat(); pick(o.dataset.v); } });
 }
-const collect = () => ({ to: splitAddresses($('#cpTo').value), cc: splitAddresses($('#cpCc').value), subject: $('#cpSubject').value, body: $('#cpBody').value });
-const outgoing = c => ({ to: c.to, cc: c.cc, subject: c.subject, body: c.body, in_reply_to: c.in_reply_to, references: c.references || [], expects: c.expects, draft: c.draft && c.draftAcc === c.acc ? c.draft : null, attachments: (c.files || []).map(f => f.id) });
+const collect = () => ({ to: splitAddresses($('#cpTo').value), cc: splitAddresses($('#cpCc').value), bcc: splitAddresses($('#cpBcc').value), subject: $('#cpSubject').value, body: $('#cpBody').value });
+const outgoing = c => ({ to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, body: c.body, in_reply_to: c.in_reply_to, references: c.references || [], expects: c.expects, draft: c.draft && c.draftAcc === c.acc ? c.draft : null, attachments: (c.files || []).map(f => f.id) });
 function closeCompose() { closeFloat(); C = null; const el = $('#compose'); el.hidden = true; el.innerHTML = ''; }
 // Nach dem Wechsel des Absenderkontos liegt der frühere Entwurf noch im alten Konto.
 async function dropForeignDraft(c) {
@@ -2867,7 +3083,7 @@ async function keepDraft() {
   const c = C;
   if (!c || !c.dirty) return false;
   Object.assign(c, collect()); c.dirty = false;
-  if (!c.to.length && !c.cc.length && !c.subject.trim() && !c.body.trim() && !c.files.length) {
+  if (!c.to.length && !c.cc.length && !c.bcc.length && !c.subject.trim() && !c.body.trim() && !c.files.length) {
     if (c.draft) { await invoke('discard_draft', { accountId: c.draftAcc, messageId: c.draft }); c.draft = null; }
     return false;
   }
@@ -2901,7 +3117,7 @@ async function leaveCompose() {
 async function keepCompose() {
   if (!C || C.busy) return;
   const c = collect();
-  if (!c.to.length && !c.cc.length && !c.subject.trim() && !c.body.trim() && !C.files.length) { toast(t('compose.nothing'), true); $('#cpBody').focus(); return; }
+  if (!c.to.length && !c.cc.length && !c.bcc.length && !c.subject.trim() && !c.body.trim() && !C.files.length) { toast(t('compose.nothing'), true); $('#cpBody').focus(); return; }
   const there = !C.dirty && (C.draft || C.richer);
   if (!there) C.dirty = true;
   if (await leaveCompose() && there) toast(t('compose.saved'));
@@ -2921,8 +3137,8 @@ async function sendCompose(finish) {
   const c = C;
   if (!c || c.busy) return;
   Object.assign(c, collect());
-  const bad = [...c.to, ...c.cc].find(a => !looksRight(a));
-  if (!c.to.length || bad) { toast(bad ? t('compose.bad_address', { a: bad }) : t('compose.no_recipient'), true); $(bad && !c.to.includes(bad) ? '#cpCc' : '#cpTo').focus(); return; }
+  const everyone = [...c.to, ...c.cc, ...c.bcc], bad = everyone.find(a => !looksRight(a));
+  if (!everyone.length || bad) { toast(bad ? t('compose.bad_address', { a: bad }) : t('compose.no_recipient'), true); $(!bad || c.to.includes(bad) ? '#cpTo' : c.cc.includes(bad) ? '#cpCc' : '#cpBcc').focus(); return; }
   // Ohne Betreff nur nach Rückfrage; die Mail geht dann mit dem nächsten Senden hinaus.
   if (!c.subject.trim() && !c.noSubjectOk) { toast(t('compose.no_subject'), true, { label: t('compose.send_anyway'), run: () => { c.noSubjectOk = true; sendCompose(finish); } }, 10000); $('#cpSubject').focus(); return; }
   // Was Spex offen gelassen hat („[Uhrzeit?]“), geht nicht unbemerkt hinaus.
@@ -2995,8 +3211,8 @@ document.addEventListener('click', e => {
     case 'tidyStop': if (TD) { TD.stop = true; renderTidy(); } break;
     case 'tidyClose': closeTidy(); break;
     case 'search': toggleSearch(); break;
-    case 'density': setDensity(el.dataset.v); break;
-    case 'searchScope': Q.scope = el.dataset.v; renderHits(); $('#sq').focus(); break;
+    case 'searchScope': Q.scope = el.dataset.v; askServers(); renderHits(); $('#sq').focus(); break;
+    case 'searchText': Q.inText = true; askServers(); renderHits(); $('#sq').focus(); break;
     case 'compose': newMail(); break;
     case 'reply': answer(mailFor(id, el.dataset.key)); break;
     case 'forward': answer(mailFor(id, el.dataset.key), true); break;
@@ -3005,7 +3221,8 @@ document.addEventListener('click', e => {
     case 'chase': { const m = el.dataset.key ? allWaiting().find(w => outKey(w) === el.dataset.key) : S.open; if (m) answer(m, false, true); break; }
     case 'expect': { const m = el.dataset.key ? allWaiting().find(w => outKey(w) === el.dataset.key) : S.open; if (m) setExpected(m, el.dataset.on === '1'); break; }
     case 'cpBack': leaveCompose(); break;
-    case 'cpCc': showCc(true); $('#cpCc').focus(); break;
+    case 'cpCc': { const cc = !$('#cpCcLine').hidden; showCc(true, true); $(cc ? '#cpBcc' : '#cpCc').focus(); break; }
+    case 'cpOthers': takeOthers(); break;
     case 'cpExpect': C.expects = !C.expects; composeChips(); break;
     case 'cpFrom': composeMenu(el, sendable().map(a => [a.id, `${esc(a.label)} <small>${esc(addrOf(a))}</small>`, a.id === C.acc]), v => { C.acc = v; C.dirty = true; composeChips(); }); break;
     case 'cpDiscard': discardCompose(); break;
@@ -3021,7 +3238,7 @@ document.addEventListener('click', e => {
     case 'spexClose': S.spex = null; renderReader(); break;
     case 'cpSend': sendCompose(false); break;
     case 'cpSendDone': sendCompose(true); break;
-    case 'open': openMail(id); break;
+    case 'open': S.row = S.view === 'home' && !Q ? id : null; openMail(id); break;
     case 'close': closeReader(); break;
     case 'htmlMode': S.htmlMode = el.dataset.v === '1'; renderReader(); break;
     case 'attToggle': S.attOpen = !S.attOpen; renderReader(); break;
@@ -3064,6 +3281,7 @@ document.addEventListener('click', e => {
     case 'unread': setSeen(id, false); break;
     case 'filter': S.filter = el.dataset.f; render(); break;
     case 'archiveNoise': archiveNoise(); break;
+    case 'finding': openChip(el, S.open && S.open.id === id ? S.open : mailById(id)); break;
     case 'kind': setKind(el.dataset.addr, el.dataset.bulk === '1'); break;
     case 'check': check(); break;
     case 'status': toggleStatus(); break;
@@ -3076,7 +3294,11 @@ document.addEventListener('click', e => {
       const c = S.codes[+el.dataset.i];
       if (!c) break;
       if (c.kind === 'link') invoke('open_link', { url: c.code }).catch(err => toast(String(err), true));
-      else invoke('copy_code', { code: c.code }).then(() => toast(t('codes.copied'))).catch(err => toast(String(err), true));
+      else invoke('copy_code', { code: c.code }).then(() => {
+        toast(t('codes.copied'));
+        // Done with: read, so the phone takes its notification away (as in code.html).
+        if (c.mail_id != null) invoke('set_seen', { id: c.mail_id, seen: true }).catch(() => {});
+      }).catch(err => toast(String(err), true));
       break;
     }
   }
@@ -3141,13 +3363,14 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Escape') { e.preventDefault(); if (document.querySelector('.float')) closeFloat(); else leaveCompose(); }
     else if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); sendCompose(C.finish); }
     else if (e.ctrlKey && e.shiftKey && (e.key === 'A' || e.key === 'a')) { e.preventDefault(); pickFiles(); }
+    else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'r') { e.preventDefault(); takeOthers(); }
     return;
   }
   if (e.key === 'Escape' && TD) { if (TD.phase === 'ask') closeTidy(); return; }
   if (e.key === 'Escape') { if (document.querySelector('.float')) closeFloat(); else if (S.rule) closeRulePane(); else if ($('#statusPop').classList.contains('show')) toggleStatus(false); else if (S.open) closeReader(); else if (Q) closeSearch(); else if (S.view === 'inbox') { S.view = 'boxes'; render(); } else invoke('hide_main'); return; }
   if (e.key === 'Enter' && S.rule && e.target.closest && e.target.closest('#rulePane input')) { e.preventDefault(); ruleSave(); return; }
   if (e.key === 'Enter' && e.target.classList && (e.target.classList.contains('mcard') || e.target.classList.contains('nrow'))) {
-    if (e.target.dataset.act === 'code' || e.target.dataset.act === 'openTask' || e.target.dataset.act === 'openOut') e.target.click(); else openMail(e.target.dataset.id);
+    if (e.target.dataset.act === 'code' || e.target.dataset.act === 'openTask' || e.target.dataset.act === 'openOut') e.target.click(); else { S.row = S.view === 'home' && !Q ? e.target.dataset.id : null; openMail(e.target.dataset.id); }
     return;
   }
   // Tasten wie in Tasqlet (kit PLAN K9): Strg+1…3 und Strg+Tab wechseln die Reiter, Strg+Z macht rückgängig.
@@ -3163,6 +3386,13 @@ document.addEventListener('keydown', e => {
     }
     if (e.key.toLowerCase() === 'f') { e.preventDefault(); toggleSearch(); return; }
     if (e.key.toLowerCase() === 'n') { e.preventDefault(); newMail(); return; }
+    if (e.shiftKey && e.key.toLowerCase() === 'r') {
+      e.preventDefault();
+      const row = e.target.closest && e.target.closest('.mcard[data-id], .nrow[data-id]'), id = row ? row.dataset.id : hoverId;
+      const m = S.open || (id && mailFor(id));
+      if (m && readerRole(m) !== 'drafts') answer(m, false, undefined, undefined, true);
+      return;
+    }
     if (e.key.toLowerCase() === 'z' && !(e.target.closest && e.target.closest('input,textarea,[contenteditable]'))) { e.preventDefault(); runUndo(); return; }
   }
   // Im Suchfeld: Pfeil nach unten geht zu den Treffern, Enter öffnet den ersten.
@@ -3209,7 +3439,7 @@ function soon(kind) {
   pending.timer = setTimeout(() => {
     const { mails, status } = pending;
     pending.mails = pending.status = false;
-    if (mails) { refresh(); scheduleInbox(); if (S.view === 'boxes') refreshBoxes(); }
+    if (mails) { if (Q && Q.found && !Q.found.busy) askServers(true); refresh(); scheduleInbox(); if (S.view === 'boxes') refreshBoxes(); }
     if (mails || status) refreshStatus();
   }, 80);
 }
@@ -3222,7 +3452,7 @@ listen('api-status', () => soon('status'));
 // opens – not on a timer while nobody looks.
 listen('tasks-changed', refreshTasks);
 // Klick auf eine Desktop-Benachrichtigung: diese Mail öffnen.
-listen('open-mail', async ev => { if (!await leaveCompose()) return; await refresh(); toggleStatus(false); openMail(ev.payload); });
+listen('open-mail', async ev => { if (!await leaveCompose()) return; await refresh(); toggleStatus(false); S.row = null; openMail(ev.payload); });
 listen('auth-code', ev => addCode(ev.payload));
 listen('tidy-old', async ev => { if (TD) return; await refresh(); closeSearch(); openTidy(ev.payload); });
 listen('contacts-changed', () => loadPeople().then(renderReader));

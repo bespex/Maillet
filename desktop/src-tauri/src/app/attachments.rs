@@ -15,6 +15,7 @@ use std::time::{Duration, SystemTime};
 use tauri::{async_runtime, AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::features::otp::detect;
 use crate::mail::model::{MailBody, MailContent};
 use crate::mail::parse;
 
@@ -39,6 +40,8 @@ impl AttachmentCache {
         for a in &mut content.attachments {
             a.viewable = a.size <= VIEW_LIMIT;
         }
+        // Opened to read, a mail tells its one-time code, also when it came before Maillet was started.
+        content.code = detect::find_in(&parse::parse_subject(&raw).unwrap_or_default(), &parse::parse_body(&raw));
         content.key = uuid::Uuid::new_v4().to_string();
         let mut cache = self.0.lock().unwrap();
         cache.push_back((content.key.clone(), raw));
@@ -75,6 +78,31 @@ pub async fn view_attachment(cache: State<'_, AttachmentCache>, key: String, ind
     }
     let path = async_runtime::spawn_blocking(move || write_temp(&name, &data)).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
     crate::base::open::xdg_open(&path).map_err(|e| format!("xdg-open: {e}"))
+}
+
+/// Hands the appointment of the mail to the calendar program, which asks before it takes it over.
+#[tauri::command]
+pub async fn open_invite(cache: State<'_, AttachmentCache>, key: String) -> Result<(), String> {
+    let raw = cache.raw(&key).ok_or_else(|| crate::base::i18n::t("att.expired", &[]))?;
+    async_runtime::spawn_blocking(move || {
+        let file = mail_parser::MessageParser::default().parse(&raw).and_then(|m| crate::mail::invite::file(&m)).ok_or_else(|| crate::base::i18n::t("att.not_found", &[]))?;
+        // `xdg-open` would hand the file to a browser or an editor, or do nothing at all.
+        if !calendar_program() {
+            return Err(crate::base::i18n::t("invite.no_app", &[]));
+        }
+        let path = write_temp("Termin.ics", &file).map_err(|e| e.to_string())?;
+        crate::base::open::xdg_open(&path).map_err(|e| format!("xdg-open: {e}"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Whether a program is registered for calendar files. Where that cannot be asked, `xdg-open` decides.
+fn calendar_program() -> bool {
+    match std::process::Command::new("xdg-mime").args(["query", "default", "text/calendar"]).output() {
+        Ok(o) if o.status.success() => !o.stdout.trim_ascii().is_empty(),
+        _ => true,
+    }
 }
 
 /// Asks for a target file (Downloads by default) and saves the attachment there.
@@ -166,7 +194,7 @@ mod tests {
 
     fn content(attachment_size: usize, raw_len: usize) -> MailContent {
         let a = crate::mail::model::Attachment { index: 0, name: "a.bin".into(), mime: "application/octet-stream".into(), size: attachment_size, viewable: true };
-        MailContent { text: String::new(), html: None, remote_images: 0, attachments: vec![a], reply_to: vec![], to: vec![], cc: vec![], key: String::new(), raw: vec![0; raw_len] }
+        MailContent { text: String::new(), html: None, remote_images: 0, attachments: vec![a], reply_to: vec![], to: vec![], cc: vec![], invite: None, code: None, key: String::new(), raw: vec![0; raw_len] }
     }
 
     #[test]
@@ -179,6 +207,13 @@ mod tests {
         assert!(!held(&big.key) && !held(&keys[0]) && held(&keys[3]), "only the newest {CACHE_SIZE}");
         let huge = cache.keep(content(1, CACHE_BYTES + 1));
         assert!(held(&huge.key) && !held(&keys[3]), "a huge mail pushes the others out but stays itself");
+    }
+
+    #[test]
+    fn test_an_opened_mail_tells_its_code() {
+        let raw = "Subject: Dein Anmeldecode\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nDein Code lautet: 482 913\r\n";
+        let opened = AttachmentCache::default().keep(MailContent { raw: raw.into(), ..content(1, 1) });
+        assert_eq!(opened.code.as_deref(), Some("482913"));
     }
 
     #[test]

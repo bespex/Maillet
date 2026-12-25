@@ -34,4 +34,10 @@ docker rm -f maillet-smtp >/dev/null 2>&1 || true
 docker run -d --name maillet-smtp -e ServerOptions__TlsMode=StartTls -p 127.0.0.1:31025:25 -p 127.0.0.1:31080:80 rnwood/smtp4dev >/dev/null
 for _ in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:31080/api/messages 2>/dev/null && break; sleep 1; done
 cargo test --locked send_flow -- --ignored
+
+echo "== Searching in all folders"
+cargo test --locked search_on -- --ignored
+
+echo "== Invitations"
+cargo test --locked invite_behind -- --ignored
 echo "All server tests passed."

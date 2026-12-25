@@ -40,7 +40,10 @@ pub fn summarize(origin: &Origin, header: &[u8], text_start: &[u8]) -> MailSumma
         in_reply_to: parsed.as_ref().and_then(|m| ids(m.in_reply_to()).into_iter().next()),
         references: parsed.as_ref().map(|m| ids(m.references())).unwrap_or_default(),
         to: parsed.as_ref().map(|m| addresses(m.to())).unwrap_or_default(),
-        bulk: parsed.as_ref().is_some_and(is_bulk),
+        bulk: parsed.as_ref().is_some_and(|m| bulk_reason(m).is_some()),
+        why: parsed.as_ref().and_then(bulk_reason),
+        unsubscribe: parsed.as_ref().and_then(unsubscribe),
+        invite: parsed.as_ref().and_then(super::invite::kind),
         findings: vec![],
     }
 }
@@ -75,11 +78,12 @@ fn people(v: Option<&mail_parser::Address>) -> Vec<String> {
 pub struct Draft {
     pub to: Vec<String>,
     pub cc: Vec<String>,
+    pub bcc: Vec<String>,
     pub subject: String,
     pub body: String,
     pub in_reply_to: Option<String>,
     pub references: Vec<String>,
-    /// It holds more than Maillet can write (formatting, Bcc): writing on must not replace it.
+    /// It holds more than Maillet can write (formatting): writing on must not replace it.
     pub richer: bool,
     /// Its files, for the compose store; the window gets them as `attachments` from the command.
     #[serde(skip)]
@@ -92,11 +96,12 @@ pub fn parse_draft(raw: &[u8]) -> Draft {
     Draft {
         to: addresses(m.and_then(|m| m.to())),
         cc: addresses(m.and_then(|m| m.cc())),
+        bcc: addresses(m.and_then(|m| m.bcc())),
         subject: m.and_then(|m| m.subject()).unwrap_or("").to_string(),
         body: parse_body(raw).text.replace("\r\n", "\n"),
         in_reply_to: m.and_then(|m| ids(m.in_reply_to()).into_iter().next()),
         references: m.map(|m| ids(m.references())).unwrap_or_default(),
-        richer: m.is_some_and(|m| m.bcc().is_some() || m.parts.iter().any(|p| p.is_text_html())),
+        richer: m.is_some_and(|m| m.parts.iter().any(|p| p.is_text_html())),
         files: enclosures(raw),
     }
 }
@@ -117,6 +122,12 @@ fn close_multiparts(raw: &mut Vec<u8>) {
     for b in seen.iter().rev() {
         raw.extend_from_slice(format!("\r\n--{b}--\r\n").as_bytes());
     }
+}
+
+/// Whether a calendar sent the mail (Google, Outlook), by its header: then an appointment may stand further down.
+pub fn from_a_calendar(header: &[u8]) -> bool {
+    let header = String::from_utf8_lossy(header).to_ascii_lowercase();
+    ["urn:content-classes:calendarmessage", "calendar-notification@google.com", "message-id: <calendar-"].iter().any(|mark| header.contains(mark))
 }
 
 /// First readable words of the text, quotes and line breaks removed.
@@ -144,15 +155,31 @@ fn preview(msg: &Message) -> String {
 
 /// Newsletters, mailing lists, automatic mails. Like the Android app, a sender that asks not to be
 /// answered (`noreply@`, `do-not-reply@`, `mailer-daemon@`, `bounce…@`) counts as automatic too.
-fn is_bulk(msg: &Message) -> bool {
+fn bulk_reason(msg: &Message) -> Option<&'static str> {
     let precedence = msg.header_raw("Precedence").unwrap_or("").trim().to_ascii_lowercase();
     let auto = msg.header_raw("Auto-Submitted").unwrap_or("no").trim().to_ascii_lowercase();
     let from = msg.from().and_then(|f| f.first()).and_then(|a| a.address()).unwrap_or("");
-    msg.header_raw("List-Unsubscribe").is_some()
-        || msg.header_raw("List-Id").is_some()
-        || matches!(precedence.as_str(), "bulk" | "list" | "junk")
-        || !auto.starts_with("no")
-        || is_noreply(from)
+    if msg.header_raw("List-Unsubscribe").is_some() {
+        Some("newsletter")
+    } else if msg.header_raw("List-Id").is_some() || precedence == "list" {
+        Some("list")
+    } else if matches!(precedence.as_str(), "bulk" | "junk") {
+        Some("bulk")
+    } else if !auto.starts_with("no") {
+        Some("auto")
+    } else {
+        is_noreply(from).then_some("noreply")
+    }
+}
+
+fn unsubscribe(msg: &Message) -> Option<super::unsubscribe::Offer> {
+    // The topmost header of a name: the own provider writes its findings above whatever the mail brought along.
+    let first = |name: &str| {
+        let h = msg.headers().iter().find(|h| h.name().eq_ignore_ascii_case(name))?;
+        std::str::from_utf8(msg.raw_message.get(h.offset_start as usize..h.offset_end as usize)?).ok()
+    };
+    let from = msg.from().and_then(|f| f.first()).and_then(|a| a.address()).unwrap_or("");
+    super::unsubscribe::offer(from, first("List-Unsubscribe")?, first("List-Unsubscribe-Post"), first("Authentication-Results"))
 }
 
 pub(super) fn is_noreply(addr: &str) -> bool {
@@ -168,7 +195,6 @@ fn looks_like_attachments(msg: &Message) -> bool {
 }
 
 /// Decodes the subject (folded lines, RFC 2047 encoded words, any charset).
-#[cfg(test)]
 pub fn parse_subject(header_bytes: &[u8]) -> Option<String> {
     let msg = MessageParser::default().parse_headers(header_bytes)?;
     msg.subject().map(str::to_string)
@@ -237,6 +263,8 @@ pub fn parse_content(raw: &[u8]) -> MailContent {
         reply_to: parsed.as_ref().map(|m| addresses(m.reply_to())).unwrap_or_default(),
         to: parsed.as_ref().map(|m| people(m.to())).unwrap_or_default(),
         cc: parsed.as_ref().map(|m| people(m.cc())).unwrap_or_default(),
+        invite: parsed.as_ref().and_then(super::invite::file).and_then(|f| super::invite::parse(&f)),
+        code: None,
         key: String::new(),
         raw: raw.to_vec(),
     }
@@ -394,8 +422,20 @@ Content-Transfer-Encoding: base64\r\n\r\nJVBERi0xLjQ=\r\n\
 Content-Type: text/html; charset=utf-8\r\n\r\n";
         let s = summarize(&ORIGIN, header, b"<html><body><p>Nur <b>heute</b>: alles billiger</p></body></html>");
         assert!(s.bulk);
+        assert_eq!(s.why, Some("newsletter"));
+        assert_eq!(s.unsubscribe.unwrap().mail.unwrap().to, "off@shop.example");
         assert_eq!(s.from_name, None);
         assert_eq!(s.preview, "Nur heute: alles billiger");
+    }
+
+    /// A finding that came with the mail does not count, only the one the own provider put above it.
+    #[test]
+    fn test_only_the_topmost_finding_vouches_for_a_newsletter() {
+        for (first, second, one_click) in [("pass", "fail", true), ("fail", "pass", false)] {
+            let line = |r: &str| format!("Authentication-Results: mx.home.example; dkim={r} header.d=shop.example\r\n");
+            let header = format!("{}{}From: news@shop.example\r\nList-Unsubscribe: <https://shop.example/u>\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n\r\n", line(first), line(second));
+            assert_eq!(summarize(&ORIGIN, header.as_bytes(), b"x").unsubscribe.unwrap().one_click.is_some(), one_click, "{first}");
+        }
     }
 
     #[test]

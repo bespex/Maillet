@@ -39,6 +39,7 @@ async fn offer(app: AppHandle) -> tauri_plugin_updater::Result<()> {
             tauri::async_runtime::spawn(async move {
                 match update.download_and_install(|_, _| {}, || {}).await {
                     Ok(()) => {
+                        super::compose::until_sent(&handle).await;
                         // Else the new version would find this one running and leave.
                         handle.state::<super::instance::Lock>().release();
                         handle.restart()

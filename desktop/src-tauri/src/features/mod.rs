@@ -21,6 +21,10 @@ pub trait Feature: Send + Sync {
     }
     /// Looks at a new mail. Async so that slow features (e.g. AI) fit in later.
     async fn analyse(&self, account: &AccountConfig, mail: &MailSummary, body: Option<&MailBody>) -> Vec<Finding>;
+    /// Looks at a mail that was there before, by its subject and preview. Quick and silent: it runs for the whole inbox.
+    fn glance(&self, _mail: &MailSummary) -> Vec<Finding> {
+        vec![]
+    }
 }
 
 /// All active features, called in order for every new mail.
@@ -46,6 +50,13 @@ impl MailHook for Pipeline {
             if !found.is_empty() {
                 tracing::debug!("[{}] feature {} found {} item(s) in UID {}", account.label, feature.id(), found.len(), mail.uid);
             }
+            mail.findings.extend(found);
+        }
+    }
+
+    fn on_listed_mail(&self, mail: &mut MailSummary) {
+        for feature in &self.features {
+            let found = feature.glance(mail);
             mail.findings.extend(found);
         }
     }

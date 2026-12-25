@@ -288,14 +288,14 @@ pub async fn trash(app: &AppHandle, id: &str) -> Result<(), instance::Failure> {
     let state = &*app.state::<AppState>();
     let failed = |e: anyhow::Error| {
         let why = format!("{e:#}");
-        if why.contains("Mail not found") { ("gone", id.to_string()) } else { ("offline", why) }
+        if why.contains("Mail not found") || e.is::<crate::mail::imap::Renumbered>() { ("gone", id.to_string()) } else { ("offline", why) }
     };
     let Some((account, folder, mid)) = parse_id(id) else {
         // Without a Message-ID it is known by its number, only as long as it is loaded.
         state.store.find(id).ok_or(("gone", id.to_string()))?;
-        let (account, uid) = locate(state, id).await.map_err(|e| ("offline", e))?;
-        state.commands.delete(&account, uid).await.map_err(failed)?;
-        state.store.remove(&account.id, uid);
+        let (account, at) = locate(state, id).await.map_err(|e| ("offline", e))?;
+        state.commands.delete(&account, at).await.map_err(failed)?;
+        state.store.remove(&account.id, at.uid);
         return Ok(());
     };
     let account = accounts(state).await?.into_iter().find(|a| a.id == account).ok_or(("gone", id.to_string()))?;
@@ -472,6 +472,9 @@ mod tests {
             references: vec![],
             to: vec!["ich@example.org".into()],
             bulk: false,
+            why: None,
+            unsubscribe: None,
+            invite: None,
             findings: vec![],
         }
     }

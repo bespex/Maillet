@@ -11,6 +11,8 @@ use crate::mail::model::MailSummary;
 use crate::mail::parse::{self, Draft};
 use crate::mail::send::{self, Enclosure, Outgoing, SendState};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 use tauri_plugin_dialog::DialogExt;
 
 /// Drafts and waiting mails listed per account.
@@ -68,7 +70,7 @@ pub async fn send_mail(app: AppHandle, state: State<'_, AppState>, files: State<
         let Some(mail_id) = done else { return };
         let state = app.state::<AppState>();
         let archived = match locate(&state, &mail_id).await {
-            Ok((acc, uid)) => commands.archive(&acc, uid).await.map(|_| state.store.remove(&acc.id, uid)).map_err(err),
+            Ok((acc, at)) => commands.archive(&acc, at).await.map(|_| state.store.remove(&acc.id, at.uid)).map_err(err),
             Err(e) => Err(e),
         };
         if let Err(e) = archived {
@@ -81,7 +83,61 @@ pub async fn send_mail(app: AppHandle, state: State<'_, AppState>, files: State<
 /// Undo: stops a mail that is still waiting. False if it has gone already.
 #[tauri::command]
 pub async fn cancel_send(state: State<'_, AppState>, job: String) -> Result<bool, String> {
-    Ok(state.outbox.cancel(&job).await)
+    let stopped = state.outbox.cancel(&job).await;
+    if stopped {
+        // Taken back while quitting waited for it: there is something to write on again.
+        LEAVING.store(false, Ordering::SeqCst);
+    }
+    Ok(stopped)
+}
+
+/// Quitting waits for a mail under way.
+static LEAVING: AtomicBool = AtomicBool::new(false);
+/// It waits at most this long: the longest wait to undo, and the sending itself.
+const LEAVE_AT_LAST: Duration = Duration::from_secs(config::MAX_SEND_WAIT as u64 + 60);
+
+/// Called when Maillet is about to quit. True: not yet, a mail is still under way; Maillet then quits
+/// by itself once it is out. Quitting a second time does not wait.
+pub fn hold_exit(app: &AppHandle) -> bool {
+    if !app.state::<AppState>().outbox.busy() || LEAVING.swap(true, Ordering::SeqCst) {
+        return false;
+    }
+    notify::show("Maillet", t("send.quit_waits", &[]));
+    let app = app.clone();
+    async_runtime::spawn(async move {
+        until_sent(&app).await;
+        if LEAVING.load(Ordering::SeqCst) {
+            app.exit(0);
+        }
+    });
+    true
+}
+
+/// Until no mail is under way any more, the user took it back while quitting, or [`LEAVE_AT_LAST`] is over.
+pub async fn until_sent(app: &AppHandle) {
+    let started = Instant::now();
+    let leaving = LEAVING.load(Ordering::SeqCst);
+    while app.state::<AppState>().outbox.busy() && started.elapsed() < LEAVE_AT_LAST {
+        if leaving && !LEAVING.load(Ordering::SeqCst) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    // A message about a failed send is shown on a thread of its own: time for it to get out.
+    tokio::time::sleep(Duration::from_millis(700)).await;
+}
+
+/// At the start: tells which mails the last run could not finish sending.
+pub fn tell_left(app: &AppHandle) {
+    for left in app.state::<AppState>().outbox.take_left() {
+        let subject = if left.subject.trim().is_empty() { t("send.untitled", &[]) } else { left.subject };
+        let handle = app.clone();
+        notify::show_clickable(
+            format!("Maillet – {subject}"),
+            t(if left.sending { "send.left_maybe" } else { "send.left" }, &[]),
+            move || super::windows::show_main(&handle, None),
+        );
+    }
 }
 
 /// "New mail" from the tray: shows the window with an empty page to write on.

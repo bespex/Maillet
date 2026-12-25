@@ -17,8 +17,9 @@ use tokio::sync::{Mutex, Notify};
 use tokio_native_tls::TlsConnector as TokioTlsConnector;
 
 use super::roles::RawFolder;
-use super::model::{Glance, MailBody, MailContent, MailSummary};
+use super::model::{Glance, MailAt, MailBody, MailContent, MailSummary};
 use super::parse::{self, Origin};
+use super::search::{Query, Text};
 use super::store::MailStore;
 use super::utf7::{decode, encode};
 use crate::base::config::{AccountConfig, Security};
@@ -36,6 +37,8 @@ const LIST_LIMIT: usize = 200;
 const KEPT_LIMIT: usize = 50;
 /// Bytes of the body fetched for the preview.
 const PREVIEW_BYTES: u32 = 8192;
+/// … and of mails a calendar sent: the appointment stands behind the text and its HTML.
+const INVITE_BYTES: u32 = 128 * 1024;
 /// UIDs per FETCH command.
 const FETCH_CHUNK: usize = 50;
 /// A command connection unused for this long is replaced by a new one.
@@ -53,6 +56,8 @@ pub trait MailHook: Send + Sync {
     fn wants_body(&self, account: &AccountConfig, mail: &MailSummary) -> bool;
     /// Lets features look at a new mail; they add findings to it.
     async fn on_new_mail(&self, account: &AccountConfig, mail: &mut MailSummary, body: Option<&MailBody>);
+    /// A mail that was there before: features judge by subject and preview alone, and nothing is announced.
+    fn on_listed_mail(&self, mail: &mut MailSummary);
 }
 
 async fn with_timeout<T>(fut: impl std::future::Future<Output = Result<T, async_imap::error::Error>>) -> Result<T> {
@@ -155,20 +160,7 @@ pub async fn run_watcher(w: &Watch) -> Result<()> {
     log::event(&w.app, &account.id, &account.label, "info", format!("Connecting to {}:{}", account.server, account.port));
 
     let mut session = connect(account).await?;
-    let mailbox = session
-        .select(encode(&account.mailbox))
-        .await
-        .with_context(|| format!("Failed to select mailbox '{}'", account.mailbox))?;
-    let uid_validity = mailbox.uid_validity.unwrap_or(0);
-
-    // Features only see mails arriving from now on. A UIDNEXT below the
-    // stored UID means the server renumbered the mailbox (UIDVALIDITY change).
-    if let Some(next) = mailbox.uid_next {
-        let seen = w.last_uid.load(Ordering::Relaxed);
-        if seen == 0 || next <= seen {
-            w.last_uid.store(next.saturating_sub(1), Ordering::Relaxed);
-        }
-    }
+    let mut uid_validity = open_watched(&mut session, w, true).await?;
     tracing::info!("[{}] Connected to {} – watching {}", account.label, account.server, account.mailbox);
     log::event(&w.app, &account.id, &account.label, "info", format!("Connected – watching {}", account.mailbox));
 
@@ -189,6 +181,7 @@ pub async fn run_watcher(w: &Watch) -> Result<()> {
                 }
             }
         };
+        let quiet = !matches!(response, IdleResponse::NewData(_));
         match response {
             IdleResponse::NewData(_) => {
                 tracing::debug!("[{}] IDLE woke up after {:.1?}", account.label, idle_started.elapsed());
@@ -201,8 +194,34 @@ pub async fn run_watcher(w: &Watch) -> Result<()> {
             .await
             .context("Server did not respond – connection lost")?
             .context("Failed to end IDLE")?;
+        // The numbering is only told on opening: look again now and then, and when a command found it changed.
+        if quiet {
+            uid_validity = open_watched(&mut session, w, false).await?;
+        }
         sync(&mut session, w, uid_validity).await?;
     }
+}
+
+/// Opens the watched mailbox and returns its numbering (UIDVALIDITY). Features only see mails arriving
+/// from now on: at the first look, and again after the server renumbered the mailbox.
+async fn open_watched(session: &mut Session, w: &Watch, connecting: bool) -> Result<u32> {
+    let mailbox = with_timeout(session.select(encode(&w.account.mailbox)))
+        .await
+        .with_context(|| format!("Failed to select mailbox '{}'", w.account.mailbox))?;
+    let validity = mailbox.uid_validity.unwrap_or(0);
+    if let Some(next) = mailbox.uid_next {
+        let seen = w.last_uid.load(Ordering::Relaxed);
+        let renumbered = next <= seen || w.store.known(&w.account.id).values().any(|m| !same_numbering(m, validity));
+        if renumbered || (connecting && seen == 0) {
+            w.last_uid.store(next.saturating_sub(1), Ordering::Relaxed);
+        }
+    }
+    Ok(validity)
+}
+
+/// Whether the number of a mail read before still means that mail.
+fn same_numbering(mail: &MailSummary, validity: u32) -> bool {
+    MailAt::of_id(&mail.id).is_some_and(|(_, at)| at.validity == validity)
 }
 
 /// Brings the store in line with the server and hands new mails to the features.
@@ -235,7 +254,8 @@ async fn sync(session: &mut Session, w: &Watch, uid_validity: u32) -> Result<()>
         .collect();
     fresh.sort_unstable();
 
-    let known = w.store.known(&account.id);
+    let mut known = w.store.known(&account.id);
+    known.retain(|_, m| same_numbering(m, uid_validity));
     let to_fetch: Vec<u32> = shown.iter().chain(fresh.iter()).chain(kept.iter()).copied().filter(|uid| !known.contains_key(uid)).collect::<HashSet<_>>().into_iter().collect();
     let mut fetched = fetch_summaries(session, &to_fetch, &origin).await?;
     for mail in fetched.values_mut() {
@@ -249,6 +269,10 @@ async fn sync(session: &mut Session, w: &Watch, uid_validity: u32) -> Result<()>
         let body = if w.hook.wants_body(account, mail) { Some(fetch_body(session, *uid).await?) } else { None };
         w.hook.on_new_mail(account, mail, body.as_ref()).await;
         w.last_uid.store(*uid, Ordering::Relaxed);
+    }
+
+    for (_, mail) in fetched.iter_mut().filter(|(uid, _)| !fresh.contains(uid)) {
+        w.hook.on_listed_mail(mail);
     }
 
     // Known mails keep their findings, but read and kept may have changed elsewhere.
@@ -282,9 +306,13 @@ async fn fetch_summaries<'a>(session: &mut Session, uids: &[u32], origin: &(dyn 
         let fetches: Vec<_> = tokio::time::timeout(COMMAND_TIMEOUT, stream.try_collect())
             .await
             .context("Server did not respond – connection lost")??;
+        let mut deeper = vec![];
         for f in fetches {
             let Some(uid) = f.uid else { continue };
             let mut summary = parse::summarize(&origin(uid), f.header().unwrap_or(&[]), f.text().unwrap_or(&[]));
+            if summary.invite.is_none() && f.text().is_some_and(|t| t.len() >= PREVIEW_BYTES as usize) && parse::from_a_calendar(f.header().unwrap_or(&[])) {
+                deeper.push(uid.to_string());
+            }
             for flag in f.flags() {
                 match flag {
                     async_imap::types::Flag::Seen => summary.seen = true,
@@ -293,6 +321,18 @@ async fn fetch_summaries<'a>(session: &mut Session, uids: &[u32], origin: &(dyn 
                 }
             }
             out.insert(uid, summary);
+        }
+        // The calendar file stands behind the HTML: for the few mails a calendar sent, look further.
+        if !deeper.is_empty() {
+            let query = format!("(UID BODY.PEEK[HEADER] BODY.PEEK[TEXT]<0.{INVITE_BYTES}>)");
+            let stream = with_timeout(session.uid_fetch(deeper.join(","), &query)).await.context("FETCH failed")?;
+            let fetches: Vec<_> = tokio::time::timeout(COMMAND_TIMEOUT, stream.try_collect())
+                .await
+                .context("Server did not respond – connection lost")??;
+            for f in fetches {
+                let Some((uid, listed)) = f.uid.and_then(|uid| Some((uid, out.get_mut(&uid)?))) else { continue };
+                listed.invite = parse::summarize(&origin(uid), f.header().unwrap_or(&[]), f.text().unwrap_or(&[])).invite;
+            }
         }
     }
     Ok(out)
@@ -322,9 +362,29 @@ pub struct Commands {
     sessions: Mutex<HashMap<String, (Session, Instant)>>,
     /// Resolved folder names per account, e.g. "Tasks" → "Folders/Tasks" on Proton.
     folders: Mutex<HashMap<(String, String), String>>,
+    /// Told when a mailbox turned out to be renumbered: the watchers then read it anew.
+    renumbered: Arc<Notify>,
 }
 
+/// The number of a mail belongs to an older numbering of the mailbox: nothing was done, as the
+/// number may mean another mail by now.
+#[derive(Debug)]
+pub struct Renumbered;
+
+impl std::fmt::Display for Renumbered {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&crate::base::i18n::t("mail.renumbered", &[]))
+    }
+}
+
+impl std::error::Error for Renumbered {}
+
 impl Commands {
+    /// `renumbered` is told when a mailbox turned out to be renumbered.
+    pub fn telling(renumbered: Arc<Notify>) -> Self {
+        Self { renumbered, ..Default::default() }
+    }
+
     async fn checkout(&self, account: &AccountConfig) -> Result<Session> {
         let kept = self.sessions.lock().await.remove(&account.id);
         if let Some((mut session, used)) = kept {
@@ -355,6 +415,10 @@ impl Commands {
                     self.checkin(account, session).await;
                     return Ok(v);
                 }
+                Err(e) if e.is::<Renumbered>() => {
+                    self.renumbered.notify_waiters();
+                    return Err(e);
+                }
                 Err(e) if attempt == 0 && is_connection_error(&e) => continue,
                 Err(e) => return Err(e),
             }
@@ -362,35 +426,40 @@ impl Commands {
         unreachable!()
     }
 
-    pub async fn content(&self, account: &AccountConfig, uid: u32) -> Result<MailContent> {
-        if account.is_graph() {
-            return super::graph::shared().content(account, uid).await;
-        }
-        self.run(account, Content(uid)).await
+    /// Like [`Self::run`], for an operation on one mail: only if its number still means that mail.
+    async fn run_on<T>(&self, account: &AccountConfig, at: MailAt, op: impl AsyncOp<T>) -> Result<T> {
+        self.run(account, SameNumbering { validity: at.validity, mailbox: account.mailbox.clone(), op }).await
     }
 
-    pub async fn set_seen(&self, account: &AccountConfig, uid: u32, seen: bool) -> Result<()> {
+    pub async fn content(&self, account: &AccountConfig, at: MailAt) -> Result<MailContent> {
         if account.is_graph() {
-            return super::graph::shared().set_seen(account, uid, seen).await;
+            return super::graph::shared().content(account, at.uid).await;
         }
-        self.run(account, SetSeen(uid, seen)).await
+        self.run_on(account, at, Content(at.uid)).await
+    }
+
+    pub async fn set_seen(&self, account: &AccountConfig, at: MailAt, seen: bool) -> Result<()> {
+        if account.is_graph() {
+            return super::graph::shared().set_seen(account, at.uid, seen).await;
+        }
+        self.run_on(account, at, SetSeen(at.uid, seen)).await
     }
 
     /// Marks the mail as read and moves it to the archive folder. Returns the folder.
-    pub async fn archive(&self, account: &AccountConfig, uid: u32) -> Result<String> {
+    pub async fn archive(&self, account: &AccountConfig, at: MailAt) -> Result<String> {
         if account.is_graph() {
-            let _ = super::graph::shared().set_flagged(account, uid, false).await;
-            return super::graph::shared().archive(account, uid).await;
+            let _ = super::graph::shared().set_flagged(account, at.uid, false).await;
+            return super::graph::shared().archive(account, at.uid).await;
         }
-        self.run(account, Archive(uid, account.mailbox.clone(), account.archive_folder.clone())).await
+        self.run_on(account, at, Archive(at.uid, account.mailbox.clone(), account.archive_folder.clone())).await
     }
 
     /// Keeps (`\Flagged`, the star in most mail clients) or unkeeps a mail.
-    pub async fn set_flagged(&self, account: &AccountConfig, uid: u32, flagged: bool) -> Result<()> {
+    pub async fn set_flagged(&self, account: &AccountConfig, at: MailAt, flagged: bool) -> Result<()> {
         if account.is_graph() {
-            return super::graph::shared().set_flagged(account, uid, flagged).await;
+            return super::graph::shared().set_flagged(account, at.uid, flagged).await;
         }
-        self.run(account, SetFlag(uid, "\\Flagged", flagged)).await
+        self.run_on(account, at, SetFlag(at.uid, "\\Flagged", flagged)).await
     }
 
     /// Reads a mail found by Message-ID in one of `folders` (e.g. after it was archived).
@@ -421,6 +490,56 @@ impl Commands {
         });
         let folders = folders.into_iter().map(|f| f.path).collect();
         self.run(account, FindMail { folders, message_id: message_id.to_string(), account_id: account.id.clone(), label: account.label.clone(), mailbox: account.mailbox.clone() }).await
+    }
+
+    /// Mails anywhere in the account, except drafts, spam and the trash; newest first. Also tells whether there
+    /// may be more. Folder by folder, so that other commands get their turn; stops once `wanted` says no.
+    pub async fn search(&self, account: &AccountConfig, query: &Query, wanted: impl Fn() -> bool) -> Result<(Vec<FoundMail>, bool)> {
+        if account.is_graph() {
+            return super::graph::shared().search(account, query, SEARCH_HITS).await;
+        }
+        let raw = self.list_folder_infos(account).await?;
+        let everything = raw.iter().any(|f| f.flags.iter().any(|x| x.eq_ignore_ascii_case("\\All")));
+        let mut folders = super::roles::classify(&super::roles::current(), &raw, &account.mailbox, "en");
+        folders.retain(|f| f.selectable && !matches!(f.role.as_deref(), Some("drafts" | "junk" | "trash")));
+        // Gmail: what is anywhere is in "All Mail" too. The inbox stays first, its mails can be decided.
+        if everything {
+            folders.retain(|f| f.path == account.mailbox || f.role.as_deref() == Some("archive"));
+        }
+        folders.sort_by_key(|f| match f.role.as_deref() {
+            _ if f.path == account.mailbox => 0,
+            Some("archive") => 1,
+            Some("sent") => 2,
+            _ => 3,
+        });
+        let mut more = folders.len() > SEARCH_FOLDERS;
+        let (mut out, mut seen, mut failed, mut read) = (Vec::<FoundMail>::new(), HashSet::new(), None, 0);
+        for f in folders.into_iter().take(SEARCH_FOLDERS) {
+            if !wanted() {
+                break;
+            }
+            let op = SearchFolder { folder: f.path.clone(), query: query.clone(), account_id: account.id.clone(), label: account.label.clone(), mailbox: account.mailbox.clone() };
+            match self.run(account, op).await {
+                Ok((mails, cut)) => {
+                    read += 1;
+                    more |= cut;
+                    let folder = (f.path != account.mailbox).then_some(f.path);
+                    out.extend(mails.into_iter().filter(|m| m.message_id.as_ref().is_none_or(|id| seen.insert(id.clone()))).map(|mail| FoundMail { mail, folder: folder.clone() }));
+                }
+                Err(e) if is_connection_error(&e) => return Err(e),
+                Err(e) => {
+                    tracing::warn!("[{}] search in {}: {e:#}", account.label, f.path);
+                    failed = Some(e);
+                }
+            }
+        }
+        match failed {
+            Some(e) if read == 0 => Err(e),
+            _ => {
+                out.sort_by_key(|f| std::cmp::Reverse(f.mail.date.unwrap_or(0)));
+                Ok((out, more))
+            }
+        }
     }
 
     /// Finds a folder by its last name part ("Tasks" matches "Folders/Tasks");
@@ -552,12 +671,12 @@ impl Commands {
     }
 
     /// Moves a mail of the watched mailbox to `folder`, creating the folder if needed.
-    pub async fn move_to_folder(&self, account: &AccountConfig, uid: u32, folder: &str) -> Result<()> {
+    pub async fn move_to_folder(&self, account: &AccountConfig, at: MailAt, folder: &str) -> Result<()> {
         if account.is_graph() {
-            let _ = super::graph::shared().set_flagged(account, uid, false).await;
-            return super::graph::shared().move_to_folder(account, uid, folder).await;
+            let _ = super::graph::shared().set_flagged(account, at.uid, false).await;
+            return super::graph::shared().move_to_folder(account, at.uid, folder).await;
         }
-        self.run(account, MoveUid { uid, folder: folder.to_string() }).await
+        self.run_on(account, at, MoveUid { uid: at.uid, folder: folder.to_string() }).await
     }
 
     /// Mails in another folder (e.g. the task folder); empty if it does not exist.
@@ -649,12 +768,12 @@ impl Commands {
 
     /// Moves the mail to the trash (created as `Trash` if the server has none). Returns the folder,
     /// so the move can be undone.
-    pub async fn delete(&self, account: &AccountConfig, uid: u32) -> Result<String> {
+    pub async fn delete(&self, account: &AccountConfig, at: MailAt) -> Result<String> {
         if account.is_graph() {
-            let _ = super::graph::shared().set_flagged(account, uid, false).await;
-            return super::graph::shared().delete(account, uid).await;
+            let _ = super::graph::shared().set_flagged(account, at.uid, false).await;
+            return super::graph::shared().delete(account, at.uid).await;
         }
-        self.run(account, Delete(uid, account.mailbox.clone())).await
+        self.run_on(account, at, Delete(at.uid, account.mailbox.clone())).await
     }
 }
 
@@ -666,6 +785,25 @@ fn is_connection_error(e: &anyhow::Error) -> bool {
 /// An operation on a command connection (named types instead of async closures).
 trait AsyncOp<T> {
     async fn call(&self, s: &mut Session) -> Result<T>;
+}
+
+/// Runs `op` only if the mailbox still has the numbering `validity`. Opened anew for it, because the
+/// server tells the numbering only then.
+struct SameNumbering<O> {
+    validity: u32,
+    mailbox: String,
+    op: O,
+}
+impl<T, O: AsyncOp<T>> AsyncOp<T> for SameNumbering<O> {
+    async fn call(&self, s: &mut Session) -> Result<T> {
+        if self.validity != 0 {
+            let now = with_timeout(s.select(encode(&self.mailbox))).await.context("SELECT failed")?.uid_validity;
+            if now.is_some_and(|v| v != self.validity) {
+                return Err(Renumbered.into());
+            }
+        }
+        self.op.call(s).await
+    }
 }
 
 struct Content(u32);
@@ -982,6 +1120,46 @@ pub struct FoundMail {
     pub folder: Option<String>,
 }
 
+/// A search reads at most so many folders of an account, and hits of a folder.
+const SEARCH_FOLDERS: usize = 60;
+const SEARCH_HITS: usize = 40;
+
+struct SearchFolder {
+    folder: String,
+    query: Query,
+    account_id: String,
+    label: String,
+    mailbox: String,
+}
+impl AsyncOp<(Vec<MailSummary>, bool)> for SearchFolder {
+    async fn call(&self, s: &mut Session) -> Result<(Vec<MailSummary>, bool)> {
+        let text = if self.query.is_ascii() {
+            Text::Quoted
+        } else {
+            let caps = with_timeout(s.capabilities()).await?;
+            if caps.has_str("LITERAL+") || caps.has_str("LITERAL-") { Text::Literal } else { Text::Quoted }
+        };
+        let result = async {
+            let mb = with_timeout(s.select(encode(&self.folder))).await.with_context(|| format!("Failed to open '{}'", self.folder))?;
+            if mb.exists == 0 {
+                return Ok((vec![], false));
+            }
+            let mut uids: Vec<u32> = with_timeout(s.uid_search(self.query.imap(text))).await.context("SEARCH failed")?.into_iter().collect();
+            uids.sort_unstable_by(|a, b| b.cmp(a));
+            let cut = uids.len() > SEARCH_HITS;
+            uids.truncate(SEARCH_HITS);
+            if uids.is_empty() {
+                return Ok((vec![], false));
+            }
+            let origin = |uid| Origin { account_id: &self.account_id, account: &self.label, uid_validity: mb.uid_validity.unwrap_or(0), uid };
+            Ok((fetch_summaries(s, &uids, &origin).await?.into_values().collect(), cut))
+        }
+        .await;
+        with_timeout(s.select(encode(&self.mailbox))).await?;
+        result
+    }
+}
+
 struct FindMail {
     folders: Vec<String>,
     message_id: String,
@@ -1134,7 +1312,7 @@ pub fn imap_date_days_ago(days: u32) -> String {
 }
 
 /// Days since 1970-01-01 → `DD-Mon-YYYY` (civil calendar, H. Hinnant's algorithm).
-fn imap_date(days_since_epoch: i64) -> String {
+pub(super) fn imap_date(days_since_epoch: i64) -> String {
     let z = days_since_epoch + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
@@ -1407,6 +1585,87 @@ impl AsyncOp<String> for TrashById {
 mod tests {
     use super::*;
 
+    /// A mail by its number alone, without a check of the numbering.
+    fn at(uid: u32) -> MailAt {
+        MailAt { uid, validity: 0 }
+    }
+
+    /// Needs the local Dovecot test server: `cargo test invite_behind -- --ignored`
+    #[tokio::test]
+    #[ignore]
+    async fn test_invite_behind_a_long_html_against_dovecot() {
+        let account = AccountConfig {
+            id: "t".into(),
+            label: "Test".into(),
+            server: "127.0.0.1".into(),
+            port: 31993,
+            allow_invalid_certs: true,
+            user: "test@maillet.example".into(),
+            pass: "testpass".into(),
+            ..Default::default()
+        };
+        let mut s = connect(&account).await.unwrap();
+        s.create("Termine").await.ok();
+        let html = "<p>Lange Zeile einer Einladung</p>\r\n".repeat(1200);
+        for (id, class) in [("google", "Sender: Google Calendar <calendar-notification@google.com>\r\n"), ("other", "")] {
+            let raw = format!("Message-ID: <{id}@x.example>\r\nFrom: Mira <mira@x.example>\r\n{class}Subject: Einladung\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=b\r\n\r\n--b\r\nContent-Type: text/html\r\n\r\n{html}\r\n--b\r\nContent-Type: text/calendar; method=REQUEST\r\n\r\nBEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nDTSTART:20270112T173000Z\r\nSUMMARY:Elternabend\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n--b--\r\n");
+            s.append("Termine", None, None, raw.as_bytes()).await.unwrap();
+        }
+        s.select("Termine").await.unwrap();
+        let origin = |uid| Origin { account_id: "t", account: "Test", uid_validity: 1, uid };
+        let found = fetch_summaries(&mut s, &[1, 2], &origin).await.unwrap();
+        assert_eq!(found[&1].invite, Some("request"), "looked further down");
+        assert_eq!(found[&2].invite, None, "only a calendar is read further");
+        let opened = parse::parse_content(&fetch_raw(&mut s, 2).await.unwrap());
+        assert_eq!(opened.invite.unwrap().title, "Elternabend");
+        s.logout().await.ok();
+    }
+
+    /// Needs the local Dovecot test server: `cargo test search_on -- --ignored`
+    #[tokio::test]
+    #[ignore]
+    async fn test_search_on_the_server_against_dovecot() {
+        let account = AccountConfig {
+            id: "t".into(),
+            label: "Test".into(),
+            server: "127.0.0.1".into(),
+            port: 31993,
+            allow_invalid_certs: true,
+            user: "test@maillet.example".into(),
+            pass: "testpass".into(),
+            ..Default::default()
+        };
+        let cmds = Commands::default();
+        let mut s = connect(&account).await.unwrap();
+        let put = async |s: &mut Session, folder: &str, subject: &str, id: &str| {
+            s.create(folder).await.ok();
+            let raw = format!("Message-ID: <{id}@x.example>\r\nFrom: Jörg <joerg@x.example>\r\nTo: test@maillet.example\r\nCc: Mira <mira@x.example>\r\nSubject: {subject}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nDas Kennwort lautet Zwiebelkuchen.\r\n");
+            s.append(folder, None, None, raw.as_bytes()).await.unwrap();
+        };
+        put(&mut s, "Suche.Tief", "Grüße aus dem Harz", "deep").await;
+        put(&mut s, "Trash", "Grüße aus dem Müll", "trash").await;
+        let find = async |words: &[&str], from: &[&str], in_text: bool| {
+            let list = |l: &[&str]| l.iter().map(|w| w.to_string()).collect::<Vec<_>>();
+            let (hits, _) = cmds.search(&account, &Query { words: list(words), from: list(from), before: None, in_text }, || true).await.unwrap();
+            hits.into_iter().map(|h| (h.mail.message_id.unwrap_or_default(), h.folder)).collect::<Vec<_>>()
+        };
+        let deep = vec![("deep@x.example".to_string(), Some("Suche.Tief".to_string()))];
+        assert_eq!(find(&["grüße", "harz"], &[], false).await, deep);
+        assert_eq!(find(&["mira", "Harz"], &["joerg"], false).await, deep);
+        assert!(find(&["Zwiebelkuchen"], &[], false).await.is_empty());
+        assert_eq!(find(&["Zwiebelkuchen"], &[], true).await, deep, "nothing from the trash");
+        assert!(find(&["harz"], &["mira"], false).await.is_empty());
+        // The inbox is searched too, and names no folder; both ways to send umlauts work.
+        assert!(find(&["Atlas"], &[], false).await.iter().any(|h| h.1.is_none()));
+        s.select("Suche.Tief").await.unwrap();
+        let q = Query { words: vec!["Grüße".into()], ..Default::default() };
+        for text in [Text::Literal, Text::Quoted] {
+            assert_eq!(s.uid_search(q.imap(text)).await.unwrap().len(), 1);
+        }
+        // Not wanted any more: nothing is asked.
+        assert!(cmds.search(&account, &q, || false).await.unwrap().0.is_empty());
+    }
+
     /// Needs a local Dovecot test server with the mails from the seed script
     /// (see DEVELOPMENT.md): `cargo test imap_commands -- --ignored`
     #[tokio::test]
@@ -1444,7 +1703,7 @@ mod tests {
         let (recent, older) = cmds.folder_mails_since(&account, "INBOX", Some(7), 500).await.unwrap();
         assert_eq!(recent.len(), all.len());
         assert!(!older);
-        let content = cmds.content(&account, jana.uid).await.unwrap();
+        let content = cmds.content(&account, at(jana.uid)).await.unwrap();
         assert!(content.text.contains("Login-Flow (v0.9)"));
         let names: Vec<_> = content.attachments.iter().map(|a| a.name.as_str()).collect();
         assert_eq!(names, vec!["Atlas-Spec-v0.9.pdf"]);
@@ -1452,15 +1711,28 @@ mod tests {
         assert_eq!(name, "Atlas-Spec-v0.9.pdf");
         assert_eq!(data.len(), content.attachments[0].size);
 
-        cmds.set_seen(&account, jana.uid, true).await.unwrap();
+        cmds.set_seen(&account, at(jana.uid), true).await.unwrap();
         s.noop().await.unwrap();
         assert!(!s.uid_search("UNSEEN").await.unwrap().contains(&jana.uid));
-        cmds.set_seen(&account, jana.uid, false).await.unwrap();
+        cmds.set_seen(&account, at(jana.uid), false).await.unwrap();
         s.noop().await.unwrap();
         assert!(s.uid_search("UNSEEN").await.unwrap().contains(&jana.uid));
 
+        // A number of an older numbering of the mailbox: nothing is touched, and the watchers are told.
+        let (_, right) = MailAt::of_id(&jana.id).unwrap();
+        assert_ne!(right.validity, 0);
+        let told = cmds.renumbered.notified();
+        let stale = MailAt { validity: right.validity + 1, ..right };
+        for e in [cmds.archive(&account, stale).await.unwrap_err(), cmds.delete(&account, stale).await.unwrap_err(), cmds.set_seen(&account, stale, true).await.unwrap_err()] {
+            assert!(e.is::<Renumbered>(), "{e:#}");
+        }
+        tokio::time::timeout(Duration::from_secs(1), told).await.expect("the watchers hear of it");
+        s.noop().await.unwrap();
+        assert!(s.uid_search("UNSEEN").await.unwrap().contains(&jana.uid), "untouched");
+        assert!(cmds.content(&account, right).await.unwrap().text.contains("Login-Flow (v0.9)"));
+
         // The reused command connection must keep working.
-        let folder = cmds.archive(&account, jana.uid).await.unwrap();
+        let folder = cmds.archive(&account, at(jana.uid)).await.unwrap();
         assert_eq!(folder, "Archive");
         s.noop().await.unwrap();
         assert!(!s.uid_search("ALL").await.unwrap().contains(&jana.uid));
@@ -1474,10 +1746,10 @@ mod tests {
         assert_eq!(jana_back.len(), 1);
         assert!(unseen_now.contains(jana_back.iter().next().unwrap()));
         // The command connection still works on the inbox afterwards.
-        cmds.set_seen(&account, *jana_back.iter().next().unwrap(), true).await.unwrap();
+        cmds.set_seen(&account, at(*jana_back.iter().next().unwrap()), true).await.unwrap();
 
         let tom = summaries.values().find(|m| m.subject == "Mittag heute?").unwrap();
-        assert_eq!(cmds.delete(&account, tom.uid).await.unwrap(), "Trash");
+        assert_eq!(cmds.delete(&account, at(tom.uid)).await.unwrap(), "Trash");
         s.noop().await.unwrap();
         assert!(!s.uid_search("ALL").await.unwrap().contains(&tom.uid));
         s.select("Trash").await.unwrap();
@@ -1489,6 +1761,17 @@ mod tests {
         s.noop().await.unwrap();
         assert!(s.uid_search("ALL").await.unwrap().is_empty());
         s.logout().await.ok();
+    }
+
+    #[test]
+    fn test_a_number_counts_only_in_its_numbering() {
+        let mail = |id: &str| parse::summarize(&Origin { account_id: id, account: "", uid_validity: 7, uid: 42 }, b"", b"");
+        // Account ids may hold a colon themselves.
+        assert_eq!(MailAt::of_id(&mail("a:b").id), Some(("a:b", MailAt { uid: 42, validity: 7 })));
+        assert_eq!(MailAt::of_id("42"), None);
+        assert!(same_numbering(&mail("a"), 7));
+        assert!(!same_numbering(&mail("a"), 8));
+        assert!(!is_connection_error(&Renumbered.into()), "not tried a second time");
     }
 
     #[test]
@@ -1575,10 +1858,10 @@ mod tests {
         let cmds = Commands::default();
 
         // Pin = \Flagged
-        cmds.set_flagged(&account, malte.uid, true).await.unwrap();
+        cmds.set_flagged(&account, at(malte.uid), true).await.unwrap();
         s.noop().await.unwrap();
         assert!(s.uid_search("FLAGGED").await.unwrap().contains(&malte.uid));
-        cmds.set_flagged(&account, malte.uid, false).await.unwrap();
+        cmds.set_flagged(&account, at(malte.uid), false).await.unwrap();
         s.noop().await.unwrap();
         assert!(!s.uid_search("FLAGGED").await.unwrap().contains(&malte.uid));
 
@@ -1586,7 +1869,7 @@ mod tests {
         assert_eq!(cmds.resolve_folder(&account, "Tasks", false).await.unwrap(), None);
         let folder = cmds.resolve_folder(&account, "Tasks", true).await.unwrap().unwrap();
         assert_eq!(folder, "Tasks");
-        cmds.move_to_folder(&account, malte.uid, &folder).await.unwrap();
+        cmds.move_to_folder(&account, at(malte.uid), &folder).await.unwrap();
         s.noop().await.unwrap();
         assert!(!s.uid_search("ALL").await.unwrap().contains(&malte.uid));
         let tasks = cmds.folder_mails(&account, "Tasks", 100).await.unwrap();
@@ -1635,7 +1918,7 @@ mod tests {
         cmds.move_by_message_id(&account, &progress, &mid, Some("INBOX")).await.unwrap();
         s.noop().await.unwrap();
         let back = s.uid_search(&mid_search).await.unwrap().into_iter().next().unwrap();
-        cmds.set_flagged(&account, back, true).await.unwrap();
+        cmds.set_flagged(&account, at(back), true).await.unwrap();
         let archive = cmds.move_by_message_id(&account, "INBOX", &mid, None).await.unwrap();
         s.select(&archive).await.unwrap();
         assert!(s.uid_search(format!("FLAGGED {mid_search}")).await.unwrap().is_empty(), "archived: no star");
@@ -1713,9 +1996,9 @@ mod tests {
             other.select("INBOX").await.unwrap();
             let uid = other.uid_search("ALL").await.unwrap().into_iter().max().unwrap();
             if action == "read" {
-                assert_eq!(cmds.content(&account, uid).await.expect("first opening").text.trim(), "Hello");
+                assert_eq!(cmds.content(&account, at(uid)).await.expect("first opening").text.trim(), "Hello");
             } else {
-                cmds.archive(&account, uid).await.unwrap();
+                cmds.archive(&account, at(uid)).await.unwrap();
                 other.noop().await.unwrap();
                 assert!(!other.uid_search("ALL").await.unwrap().contains(&uid), "left the inbox");
             }

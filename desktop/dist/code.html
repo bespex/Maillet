@@ -95,7 +95,7 @@ function remove(id) {
 function render() {
   const total = entries.length
   document.getElementById('list').innerHTML = entries.map((e, i) => {
-    const d = e.data, l = labels(e), canDestroy = d.uid != null
+    const d = e.data, l = labels(e), canDestroy = d.mail_id != null
     return `
     <div class="entry" data-id="${e.id}">
       <div class="top">
@@ -148,22 +148,28 @@ async function act(e) {
   else await core.invoke('copy_code', { code: e.data.code })
 }
 
+// A copied code is done with: the mail counts as read, so the phone takes its notification away.
+// The code is in the clipboard already; if this fails the mail merely stays unread.
+function used(e) {
+  if (!isLink(e) && e.data.mail_id != null) core.invoke('set_seen', { id: e.data.mail_id, seen: true }).catch(() => {})
+}
+
 async function primary(id) {
   const e = byId(id)
   if (!e || e.busy) return
-  try { await act(e); finish(e, 'primary') }
+  try { await act(e); used(e); finish(e, 'primary') }
   catch (err) { e.error = String(err); render() }
 }
 
 async function destroy(id) {
   const e = byId(id)
-  if (!e || e.busy || e.data.uid == null) return
+  if (!e || e.busy || e.data.mail_id == null) return
   try { await act(e) } catch (err) { e.error = String(err); render(); return }
   e.busy = true
   e.error = null
   render()
   try {
-    await core.invoke('delete_mail', { accountId: e.data.account_id, uid: e.data.uid })
+    await core.invoke('delete_mail', { id: e.data.mail_id })
     finish(e, 'destroy')
   } catch (err) {
     e.busy = false
@@ -181,7 +187,7 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape') remove(top.id)
   else if (ev.key === 'Enter') primary(top.id)
   else if ((ev.ctrlKey || ev.metaKey) && ev.key === 'c') {
-    core.invoke('copy_code', { code: top.data.code }).then(() => finish(top, 'primary'))
+    core.invoke('copy_code', { code: top.data.code }).then(() => { used(top); finish(top, 'primary') })
   }
 })
 

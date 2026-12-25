@@ -88,6 +88,9 @@ pub struct AccountConfig {
     /// Sender address when the login name is not one (e.g. iCloud). Empty = the login name.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub address: String,
+    /// The user's name as recipients see it. Empty = the address alone.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub display_name: String,
     /// Outgoing server; not set for Graph accounts (they only read and decide).
     #[serde(default, skip_serializing_if = "is_unset")]
     pub smtp: SmtpConfig,
@@ -145,6 +148,7 @@ impl Default for AccountConfig {
             client_id: String::new(),
             tenant: String::new(),
             address: String::new(),
+            display_name: String::new(),
             smtp: SmtpConfig::default(),
             tag: String::new(),
             old_asked: false,
@@ -210,6 +214,9 @@ pub struct AppConfig {
     /// Opening a mail marks it as read; missing means on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mark_read_on_open: Option<bool>,
+    /// How much a list shows of a mail: `compact`, `normal` or `full`; missing means `normal`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub density: Option<String>,
     /// Filing targets for the "File" action; missing means [`default_categories`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub categories: Option<Vec<Category>>,
@@ -552,6 +559,7 @@ fn apply_edit(existing: &mut AccountConfig, mut account: AccountConfig) {
     existing.archive_folder = account.archive_folder.trim().to_string();
     existing.smtp = account.smtp.clone();
     existing.address = account.address.trim().to_string();
+    existing.display_name = account.display_name.trim().to_string();
 }
 
 pub fn update_account(
@@ -783,6 +791,13 @@ pub fn set_send_wait(config: &SharedConfig, seconds: u32) -> Result<()> {
 pub fn set_mark_read_on_open(config: &SharedConfig, on: bool) -> Result<()> {
     let mut cfg = config.blocking_lock();
     cfg.mark_read_on_open = Some(on);
+    save_config(&cfg)
+}
+
+pub fn set_density(config: &SharedConfig, density: &str) -> Result<()> {
+    anyhow::ensure!(["compact", "normal", "full"].contains(&density), "Unknown density: {density}");
+    let mut cfg = config.blocking_lock();
+    cfg.density = Some(density.to_string());
     save_config(&cfg)
 }
 

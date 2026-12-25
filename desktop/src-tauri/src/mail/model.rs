@@ -33,6 +33,25 @@ pub struct Finding {
     pub label: String,
 }
 
+/// A mail of the watched mailbox by its number, with the numbering (UIDVALIDITY) the number belongs
+/// to: after the server renumbered the mailbox, the same number is another mail.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MailAt {
+    pub uid: u32,
+    /// 0: unknown (Microsoft Graph, servers that tell none); then it is not checked.
+    pub validity: u32,
+}
+
+impl MailAt {
+    /// Account and place out of a mail id (`account:uidvalidity:uid`).
+    pub fn of_id(id: &str) -> Option<(&str, Self)> {
+        let mut parts = id.rsplitn(3, ':');
+        let uid = parts.next()?.parse().ok()?;
+        let validity = parts.next()?.parse().ok()?;
+        Some((parts.next()?, Self { uid, validity }))
+    }
+}
+
 /// Everything the mail list needs, without the full text.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct MailSummary {
@@ -62,6 +81,12 @@ pub struct MailSummary {
     pub to: Vec<String>,
     /// Newsletter or other bulk mail (`List-Unsubscribe`, `Precedence: bulk`, …).
     pub bulk: bool,
+    /// What in its headers makes it bulk: `newsletter`, `list`, `bulk`, `auto` or `noreply`.
+    pub why: Option<&'static str>,
+    /// The ways out of the newsletter it offers.
+    pub unsubscribe: Option<super::unsubscribe::Offer>,
+    /// An appointment comes along: `request`, `publish` or `cancel`, see [`super::invite`].
+    pub invite: Option<&'static str>,
     pub findings: Vec<Finding>,
 }
 
@@ -93,6 +118,10 @@ pub struct MailContent {
     pub to: Vec<String>,
     /// Who got a copy (`Cc`), in the same form.
     pub cc: Vec<String>,
+    /// The appointment that comes with the mail.
+    pub invite: Option<super::invite::Invite>,
+    /// A one-time code in the text (set by the app layer).
+    pub code: Option<String>,
     /// Key of the raw mail in the app's attachment cache (set by the app layer).
     pub key: String,
     /// The raw mail, kept so attachments can be opened without fetching it again.

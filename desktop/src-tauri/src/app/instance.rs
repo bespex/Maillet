@@ -205,8 +205,8 @@ async fn handle(app: &AppHandle, request: Request) -> Result<Value, Failure> {
                     continue;
                 }
                 let summary = state.store.find(id).ok_or(("gone", id.clone()))?;
-                let (account, uid) = locate(&state, id).await.map_err(|e| ("offline", e))?;
-                let content = state.commands.content(&account, uid).await.map_err(|e| ("offline", format!("{e:#}")))?;
+                let (account, at) = locate(&state, id).await.map_err(|e| ("offline", e))?;
+                let content = state.commands.content(&account, at).await.map_err(|e| ("offline", format!("{e:#}")))?;
                 let mut mail = outline(&summary);
                 let text: String = hide::hide(&content.text, &secrets(&summary)).chars().take(LONGEST).collect();
                 mail["text"] = text.into();
@@ -308,6 +308,9 @@ mod tests {
             references: vec![],
             to: vec![],
             bulk: false,
+            why: None,
+            unsubscribe: None,
+            invite: None,
             findings: vec![],
         }
     }
