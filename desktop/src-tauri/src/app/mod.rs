@@ -1285,9 +1285,10 @@ pub fn run() {
         Some("--version") => return println!("maillet {}", env!("CARGO_PKG_VERSION")),
         _ => {}
     }
-    // The address of a mail, e.g. from a task in Tasqlet.
+    // The address of a mail (e.g. from Tasqlet) or a `mailto:` link.
     let wanted = argument.as_deref().and_then(links::message_id);
-    let lock = match instance::claim(wanted.as_deref()) {
+    let mailto = argument.as_deref().and_then(compose::parse_mailto);
+    let lock = match instance::claim(wanted.as_deref(), mailto.as_ref()) {
         instance::Start::First(lock) => lock,
         instance::Start::Running => return,
     };
@@ -1338,7 +1339,8 @@ pub fn run() {
         .manage(windows::MainWindowState::default())
         .manage(attachments::AttachmentCache::default())
         .manage(compose::ComposeFiles::default())
-        .manage(compose::Waiting::default())
+        .manage(compose::OutboxState::new(dirs::data_dir().map(|d| d.join("maillet").join("outbox"))))
+        .manage(compose::Waiting::new(mailto))
         .manage(links::Wanted::new(wanted))
         .manage(instance::Lock::default())
         .manage(shared_sync::SharedSync::default())
@@ -1347,7 +1349,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, get_autostart, set_autostart, set_notify_aside, trash_folder_mail, move_folder_mail, report_blick, set_sender_kind, unsubscribe, search_mails, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_density, set_window_form, trash_mail, set_actions, get_task_mail,
             get_accounts, add_account, update_account, remove_account, rename_tag, test_connection, find_provider, list_providers, empty_moments, restart_imap,
-            tidy::old_scan, tidy::old_archive, tidy::old_restore, tidy::old_choose, tidy::tidy_old_inbox, compose::send_mail, compose::take_given, compose::cancel_send, compose::start_answer, compose::save_draft, compose::read_draft, compose::discard_draft, compose::add_attachments, compose::pick_attachments, compose::forward_attachments, compose::forget_attachments, compose::known_addresses, compose::list_outgoing, compose::set_expected, compose::set_send_wait, shared_sync::set_settings_account, shared_sync::get_shared_status, shared_sync::get_focus, shared_sync::set_focus,
+            tidy::old_scan, tidy::old_archive, tidy::old_restore, tidy::old_choose, tidy::tidy_old_inbox, compose::send_mail, compose::take_given, compose::open_mailto, compose::cancel_send, compose::start_answer, compose::save_draft, compose::read_draft, compose::discard_draft, compose::add_attachments, compose::pick_attachments, compose::forward_attachments, compose::forget_attachments, compose::known_addresses, compose::list_outgoing, compose::set_expected, compose::set_send_wait, compose::list_outbox, compose::retry_outbox, compose::delete_outbox, compose::edit_outbox, shared_sync::set_settings_account, shared_sync::get_shared_status, shared_sync::get_focus, shared_sync::set_focus,
             contacts::contacts_status, contacts::contacts_providers, contacts::contacts_people, contacts::contacts_connect, contacts::contacts_password, contacts::contacts_take, contacts::contacts_remove, contacts::contacts_read,
             links::has_tasqlet, links::mail_to_task, links::take_wanted, links::find_by_address,
             spex::spex_status, spex::spex_ask, spex::spex_cards, spex::spex_inbox, spex::spex_cancel,
@@ -1372,10 +1374,11 @@ pub fn run() {
             shortcut::register(&handle, keys);
             autostart::refresh();
             instance::listen(&handle, lock);
-            if handle.state::<links::Wanted>().is_some() {
+            if handle.state::<links::Wanted>().is_some() || handle.state::<compose::Waiting>().is_some() {
                 windows::show_main(&handle, None);
             }
             compose::tell_left(&handle);
+            compose::spawn_outbox(handle.clone());
             updates::check_in_background(&handle);
             shared_sync::spawn(handle.clone());
             contacts::follow(handle.clone());

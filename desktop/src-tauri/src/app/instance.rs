@@ -87,19 +87,25 @@ pub enum Start {
     Running,
 }
 
-/// Be the running Maillet, or show the one that is; with a Message-ID, show that mail there.
-pub fn claim(wanted: Option<&str>) -> Start {
+/// Be the running Maillet, or show the one that is; with a Message-ID or a `mailto:` link, open it there.
+pub fn claim(wanted: Option<&str>, mailto: Option<&compose::Given>) -> Start {
     let path = place::socket("maillet", None);
     match instance::claim(&path) {
         Ok(instance::Start::First(first)) => Start::First(Some(first)),
         Ok(instance::Start::Running) => {
             let show = json!({ "cmd": "show" });
-            let request = wanted.map_or(show.clone(), |id| json!({ "cmd": "open_mail", "message_id": id }));
+            let request = if let Some(id) = wanted {
+                json!({ "cmd": "open_mail", "message_id": id })
+            } else if let Some(g) = mailto {
+                json!({ "cmd": "compose", "to": g.to, "cc": g.cc, "bcc": g.bcc, "subject": g.subject, "body": g.body, "ai": false })
+            } else {
+                show.clone()
+            };
             // It may still be starting.
             let starting = Duration::from_secs(3);
             match instance::ask(&path, &request, starting, QUICK) {
                 // Still the version from before an update: at least its window.
-                Ok(Err(e)) if wanted.is_some() && e.message.starts_with("unknown variant") => {
+                Ok(Err(e)) if (wanted.is_some() || mailto.is_some()) && e.message.starts_with("unknown variant") => {
                     let _ = instance::ask(&path, &show, starting, QUICK);
                 }
                 Ok(_) => {}

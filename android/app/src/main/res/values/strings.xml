@@ -357,6 +357,13 @@
     <string name="send_failed">Sending did not work: %1$s The draft is under “Drafts”. To be safe, look under “Sent” before you send it again.</string>
     <string name="send_maybe">The app was closed while this mail was being sent. Look under “Sent” before you send it again. The draft is under “Drafts”.</string>
     <string name="send_too_late">This mail could not be sent for a whole day. It is under “Drafts”.</string>
+    <string name="send_queued_offline">Offline – saved in Outbox. It will be sent when you are back online.</string>
+    <string name="outbox_title">Outbox</string>
+    <string name="outbox_waiting">Waiting for network</string>
+    <string name="outbox_send_all">Send all</string>
+    <string name="outbox_retry">Send now</string>
+    <string name="outbox_edit">Edit</string>
+    <string name="outbox_delete">Discard</string>
     <string name="send_no_account">The account of this mail is no longer set up on this phone.</string>
     <string name="ch_code">One-time codes</string>
     <string name="ch_code_hint">Codes for signing in and confirming, as soon as the mail is there</string>

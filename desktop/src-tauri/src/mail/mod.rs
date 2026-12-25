@@ -8,6 +8,7 @@ pub mod model;
 pub mod moments;
 pub mod parse;
 pub mod providers;
+pub mod queue;
 pub mod roles;
 pub mod sanitize;
 pub mod search;

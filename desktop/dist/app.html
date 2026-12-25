@@ -565,6 +565,13 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes blink{50%{opacity:.3}}
 @keyframes shimmer{to{background-position:-200% 0}}
+.dc.outbox{margin-bottom:10px;border-color:color-mix(in srgb,var(--sx-accent) 35%,var(--sx-line))}
+.ob-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-top:1px solid var(--sx-line);font-size:12.5px}
+.ob-info{flex:1;min-width:0}
+.ob-subj{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob-meta{font-size:11.5px;color:var(--sx-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob-err{font-size:11.5px;color:var(--sx-warn,#d97706);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob-acts{display:flex;gap:4px;flex-shrink:0}
 </style>
 </head>
 <body>
@@ -638,6 +645,7 @@ mark.mx-cand{background:none;color:inherit;text-decoration:underline dotted var(
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
     <symbol id="i-box" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v12h16V8M10 12h4"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></symbol>
     <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></symbol>
@@ -1313,6 +1321,26 @@ function glanceOpen(id, acc, folder) {
   if (!m) return;
   if (isDrafts(acc, folder) && m.message_id && sendable().some(a => a.id === acc)) writeOn(m); else showMail({ ...m, folder });
 }
+function outboxCard(sel) {
+  const all = S.outbox || [];
+  const items = sel === 'all' ? all : all.filter(x => x.account_id === sel);
+  if (!items.length) return '';
+  return `<div class="dc outbox">
+    <div class="dc-head" style="cursor:default">${ic('send')}<span class="nm">${t('outbox.title')}</span><span class="num live">${items.length}</span><span class="grow"></span><button class="link" data-act="obRetryAll">${t('outbox.retry_all')}</button></div>
+    <div class="dc-lines">${items.map(it => `<div class="ob-row">
+      <div class="ob-info">
+        <div class="ob-subj">${esc(it.subject || t('mail.no_subject'))}</div>
+        <div class="ob-meta">${esc((it.to || []).join(', '))}${sel === 'all' ? ` · ${esc(it.account_label)}` : ''}</div>
+        <div class="${it.last_error ? 'ob-err' : 'ob-meta'}">${esc(it.last_error || t('outbox.waiting'))}</div>
+      </div>
+      <div class="ob-acts">
+        <button class="ib sm" data-act="obRetry" data-id="${esc(it.id)}" title="${t('outbox.retry')}">${ic('refresh', 'sm')}</button>
+        <button class="ib sm" data-act="obEdit" data-id="${esc(it.id)}" title="${t('outbox.edit')}">${ic('pen', 'sm')}</button>
+        <button class="ib sm" data-act="obDelete" data-id="${esc(it.id)}" title="${t('outbox.delete')}">${ic('trash', 'sm')}</button>
+      </div>
+    </div>`).join('')}</div>
+  </div>`;
+}
 function boxesView(d) {
   // Keine Überschrift: der markierte Reiter sagt, wo man ist. Ein geöffneter Ordner behält seinen Kopf.
   const head = '';
@@ -1321,12 +1349,12 @@ function boxesView(d) {
   const sel = boxAccount(), multi = S.boxes.length > 1;
   const pills = multi ? `<div class="chips"><button class="chip ${sel === 'all' ? 'on' : ''}" data-act="boxAcc" data-acc="all">${t('boxes.all')}</button>${S.boxes.map(b => `<button class="chip ${sel === b.account_id ? 'on' : ''}" data-act="boxAcc" data-acc="${esc(b.account_id)}">${esc(b.account)}</button>`).join('')}</div>` : '';
   if (sel === 'all') {
-    return `${head}${pills}${S.boxes.filter(b => b.error).map(b => `<div class="folder-note">${esc(b.account)}: ${esc(t('boxes.error', { e: b.error }))}</div>`).join('')}
+    return `${head}${pills}${outboxCard('all')}${S.boxes.filter(b => b.error).map(b => `<div class="folder-note">${esc(b.account)}: ${esc(t('boxes.error', { e: b.error }))}</div>`).join('')}
       ${cardsOf(d, S.boxes, true)}
       <div class="more">${t('boxes.pick')}</div>`;
   }
   const box = S.boxes.find(b => b.account_id === sel);
-  if (box.error) return `${head}${pills}<div class="folder-note">${esc(t('boxes.error', { e: box.error }))}</div>`;
+  if (box.error) return `${head}${pills}${outboxCard(sel)}<div class="folder-note">${esc(t('boxes.error', { e: box.error }))}</div>`;
   const own = box.folders.filter(f => !f.role);
   const q = (S.boxQuery || '').trim().toLowerCase();
   const path = S.boxPath[box.account_id] || '';
@@ -1346,7 +1374,7 @@ function boxesView(d) {
   const newCard = S.newFolder === box.account_id
     ? `<div class="fcard new">${ic('folder', 'sm')}<input id="fnew" placeholder="${t('boxes.new_ph')}" spellcheck="false" maxlength="80"></div>`
     : `<button class="fcard new" data-act="boxNew" data-acc="${esc(box.account_id)}">+ <span class="nm">${t('boxes.new')}</span></button>`;
-  return `${head}${pills}
+  return `${head}${pills}${outboxCard(sel)}
     ${cardsOf(d, [box], false)}
     <div class="zone">${ic('folder', 'sm')}${t('boxes.my')}<span class="grow"></span><span class="faint">${own.length || ''}</span></div>
     ${own.length >= 8 ? `<input class="fsearch" id="fsearch" placeholder="${t('boxes.search')}" value="${esc(S.boxQuery || '')}" spellcheck="false">` : ''}
@@ -1772,7 +1800,14 @@ function mailDoc(html, images) {
   const csp = `default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:${images ? ' https: http:' : ''}`;
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank">
 <style>html,body{margin:0;background:#fff;color:#1a1a1a;font:14px/1.55 "Inter","Cantarell","Noto Sans",system-ui,sans-serif;overflow-wrap:anywhere}
-body{padding:14px}img{max-width:100%;height:auto}table{max-width:100%!important}a{color:#2563eb}pre{white-space:pre-wrap}</style></head><body>${html}</body></html>`;
+body{padding:14px}img{max-width:100%;height:auto}table{max-width:100%!important}a{color:#2563eb}pre{white-space:pre-wrap}.dc.outbox{margin-bottom:10px;border-color:color-mix(in srgb,var(--sx-accent) 35%,var(--sx-line))}
+.ob-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-top:1px solid var(--sx-line);font-size:12.5px}
+.ob-info{flex:1;min-width:0}
+.ob-subj{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob-meta{font-size:11.5px;color:var(--sx-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob-err{font-size:11.5px;color:var(--sx-warn,#d97706);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob-acts{display:flex;gap:4px;flex-shrink:0}
+</style></head><body>${html}</body></html>`;
 }
 /* Der Rahmen lädt sein Dokument neu, wenn er im DOM verschoben wird (Lesebereich neu aufgebaut).
    Die Verdrahtung hängt daher am jeweiligen Dokument und wird für jedes genau einmal angelegt –
@@ -1789,7 +1824,10 @@ function placeLinks(frame, doc) {
     wrap.appendChild(layer);
     layer.addEventListener('click', e => {
       const l = e.target.closest('[data-url]');
-      if (l) invoke('open_link', { url: l.dataset.url }).catch(err => toast(String(err), true));
+      if (!l) return;
+      const url = l.dataset.url || '';
+      if (/^mailto:/i.test(url)) invoke('open_mailto', { url }).catch(err => toast(String(err), true));
+      else invoke('open_link', { url }).catch(err => toast(String(err), true));
     });
   }
   layer.textContent = '';
@@ -1828,6 +1866,55 @@ function showHtml(html) {
   if (!frame) return;
   watchFrame(frame);
   frame.srcdoc = mailDoc(html, S.loadImages);
+}
+function printMail() {
+  const m = S.open, c = S.content;
+  if (!m || !c || c.error) return;
+  const old = document.getElementById('printframe');
+  if (old) old.remove();
+  const csp = `default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:${S.loadImages ? ' https: http:' : ''}`;
+  const from = m.from_name && m.from_addr && m.from_name !== m.from_addr ? `${m.from_name} <${m.from_addr}>` : (m.from_addr || m.from_name || '');
+  const meta = [
+    from && [t('reader.print_from'), from],
+    c.to && c.to.length && [t('reader.print_to'), c.to.join(', ')],
+    c.cc && c.cc.length && [t('reader.print_cc'), c.cc.join(', ')],
+    m.date && [t('reader.print_date'), when(m.date, true)],
+    c.attachments && c.attachments.length && [t('reader.print_attachments'), c.attachments.map(a => `${a.name} (${fileSize(a.size)})`).join(', ')],
+  ].filter(Boolean).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('');
+  const body = c.html && S.htmlMode ? c.html : `<pre class="plain">${esc((c.text || '').trim() || t('mail.no_text'))}</pre>`;
+  const docHtml = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><title>${esc(m.subject || t('mail.no_subject'))}</title>
+<style>@page{margin:16mm}html,body{margin:0;padding:0;background:#fff;color:#111;font:13px/1.5 "Inter","Cantarell","Noto Sans",system-ui,sans-serif;overflow-wrap:anywhere}
+header{border-bottom:1px solid #d4d4d8;padding-bottom:10px;margin-bottom:14px}
+h1{font-size:18px;line-height:1.3;margin:0 0 8px}
+table.meta{border-collapse:collapse;font-size:12px;color:#3f3f46;width:100%}
+table.meta th{text-align:left;vertical-align:top;padding:2px 10px 2px 0;white-space:nowrap;color:#71717a;font-weight:600;width:1%}
+table.meta td{padding:2px 0}
+pre.plain{white-space:pre-wrap;font:inherit;margin:0}
+img{max-width:100%;height:auto}table{max-width:100%!important}.dc.outbox{margin-bottom:10px;border-color:color-mix(in srgb,var(--sx-accent) 35%,var(--sx-line))}
+.ob-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-top:1px solid var(--sx-line);font-size:12.5px}
+.ob-info{flex:1;min-width:0}
+.ob-subj{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob-meta{font-size:11.5px;color:var(--sx-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob-err{font-size:11.5px;color:var(--sx-warn,#d97706);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob-acts{display:flex;gap:4px;flex-shrink:0}
+</style></head>
+<body><header><h1>${esc(m.subject || t('mail.no_subject'))}</h1><table class="meta">${meta}</table></header><main>${body}</main></body></html>`;
+  const frame = document.createElement('iframe');
+  frame.id = 'printframe';
+  frame.sandbox = 'allow-same-origin allow-modals';
+  frame.style.cssText = 'position:fixed;width:0;height:0;border:0;opacity:0;pointer-events:none';
+  frame.addEventListener('load', () => {
+    const doc = frame.contentDocument;
+    if (doc && S.loadImages) doc.querySelectorAll('img[data-remote-src]').forEach(img => { img.src = img.dataset.remoteSrc; });
+    const win = frame.contentWindow;
+    if (!win) { frame.remove(); return; }
+    const cleanup = () => setTimeout(() => frame.remove(), 500);
+    win.addEventListener('afterprint', cleanup, { once: true });
+    win.focus();
+    win.print();
+  }, { once: true });
+  frame.srcdoc = docHtml;
+  document.body.appendChild(frame);
 }
 function closeReader() { S.open = null; S.content = null; $('#reader').dataset.frameKey = ''; renderReader(); }
 
@@ -2081,7 +2168,7 @@ function openReaderMore(anchor, m = S.open) {
   const role = readerRole(m), waiting = waitingFor(m), rows = [];
   // Die Liste kennt nur „An“; Cc steht erst in der geöffneten Mail.
   const others = canWrite(m.account_id) && othersOf(m, m === S.open && S.content && !S.content.error ? S.content : { to: m.to || [], cc: [] }).length > 0;
-  const HINT = { replyAll: `${t('key.ctrl')}+Shift+R`, reply: KEYS.reply, forward: KEYS.forward, done: KEYS.archive, file: KEYS.file, delete: t('set.js.key_del'), keep: KEYS.keep, read: KEYS.read, noise: KEYS.noise, focus: KEYS.focus };
+  const HINT = { replyAll: `${t('key.ctrl')}+Shift+R`, reply: KEYS.reply, forward: KEYS.forward, done: KEYS.archive, file: KEYS.file, delete: t('set.js.key_del'), keep: KEYS.keep, read: KEYS.read, noise: KEYS.noise, focus: KEYS.focus, print: `${t('key.ctrl')}+P` };
   const row = (act, icon, key) => rows.push(`<div class="pk-opt" data-run="${act}">${ic(icon, 'sm')}<span>${esc(t(key))}</span>${HINT[act] ? `<kbd>${HINT[act]}</kbd>` : ''}</div>`);
   if (role === 'drafts') {
     row('writeOn', 'pen', 'reader.write_on');
@@ -2117,7 +2204,8 @@ function openReaderMore(anchor, m = S.open) {
     if (!waiting && !onCard && getFocusKey() !== mailKey(m)) row('focus', 'focus', 'reader.focus');
   }
   if (canHand(m)) { rows.push('<div class="pk-sep"></div>'); row('asTask', 'send', 'task.as'); }
-  if (inReader && !m.folder && !m.task) { if (rows.length) rows.push('<div class="pk-sep"></div>'); row('ruleFromMail', 'key', 'reader.rule_from_mail'); }
+  if (inReader && S.content && !S.content.error) { rows.push('<div class="pk-sep"></div>'); row('print', 'print', 'reader.print'); }
+  if (inReader && !m.folder && !m.task) { if (!S.content || S.content.error) rows.push('<div class="pk-sep"></div>'); row('ruleFromMail', 'key', 'reader.rule_from_mail'); }
   el.innerHTML = rows.join('');
   placeFloat(el, anchor);
   el.addEventListener('click', e => {
@@ -2140,6 +2228,7 @@ function openReaderMore(anchor, m = S.open) {
     else if (action === 'focus') m.folder ? toInbox(m) : takeFocus(id);
     else if (action === 'taskDone') taskMove(m.key, 'archive');
     else if (action === 'taskFocus') taskMove(m.key, 'inbox');
+    else if (action === 'print') printMail();
     else if (action === 'ruleFromMail') openRulePane();
   });
 }
@@ -2708,7 +2797,7 @@ async function takeGiven() {
   toggleStatus(false);
   // Die Antwort auf eine Mail, die Spex gelesen hat: Empfänger, Betreff und Zitat kommen von ihr.
   if (given.mail) { answer(given.mail, false, false, given.body.trim()); return; }
-  openCompose({ mode: 'new', acc: (list.find(x => x.id === S.filter) || list[0]).id, to: given.to || [], subject: given.subject, body: given.body, ai: true, dirty: true });
+  openCompose({ mode: 'new', acc: (list.find(x => x.id === S.filter) || list[0]).id, to: given.to || [], cc: given.cc || [], bcc: given.bcc || [], subject: given.subject || '', body: given.body || '', ai: given.ai !== false, dirty: !!(given.subject || given.body || (given.to && given.to.length)) });
 }
 async function loadContent(m) {
   if (S.open && S.content && !S.content.error && (S.open.key || S.open.id) === (m.key || m.id)) return S.content;
@@ -3150,6 +3239,14 @@ async function sendCompose(finish) {
   S.jobs[job] = { c, done };
   try {
     const q = await inTurn(() => invoke('send_mail', { accountId: c.acc, mail: outgoing(c), job, done: done && !done.task ? done.id : null }));
+    if (q.queued) {
+      delete S.jobs[job];
+      forgetFiles(c);
+      closeCompose(); closeReader();
+      refreshOutbox();
+      toast(t('send.queued_offline'));
+      return;
+    }
     await dropForeignDraft(c);
     c.draft = q.draft; c.draftAcc = c.acc;
     closeCompose(); closeReader();
@@ -3183,8 +3280,23 @@ listen('send-state', ev => {
     toast(t(st.uncertain ? 'send.uncertain' : 'send.failed', { e: st.error }), true, { label: t('send.open'), run: () => { if (!C) openCompose({ ...j.c, busy: false, dirty: false }); } }, 30000);
   } else if (st.state === 'incomplete') toast(t('send.incomplete', { e: st.error }), true, undefined, 15000);
 });
+async function refreshOutbox() {
+  try { S.outbox = await invoke('list_outbox'); } catch { S.outbox = []; }
+  if (S.view === 'boxes') render();
+}
+async function editOutboxItem(id) {
+  if (C && !await leaveCompose()) return;
+  try {
+    const res = await invoke('edit_outbox', { id });
+    const it = res.item;
+    openCompose({ mode: 'new', acc: it.account_id, to: it.to || [], cc: it.cc || [], bcc: it.bcc || [], subject: it.subject || '', body: it.body || '', in_reply_to: it.in_reply_to || null, references: it.references || [], expects: !!it.expects, draft: it.draft || null, files: res.attachments || [], dirty: true });
+    refreshOutbox();
+  } catch (e) { toast(String(e), true); }
+}
 // Entwürfe oder „Gesendet“ haben sich geändert.
 listen('outgoing-changed', () => { refreshOut(); if (S.view === 'boxes') refreshBoxes(true); else S.glanceAt = 0; scheduleInbox(); });
+listen('outbox-changed', () => refreshOutbox());
+refreshOutbox();
 listen('compose', () => { toggleStatus(false); newMail(); });
 listen('compose-given', takeGiven);
 listen('mail-wanted', takeWanted);
@@ -3251,6 +3363,10 @@ document.addEventListener('click', e => {
     case 'boxes': closeReader(); S.view = 'boxes'; S.newFolder = null; render(); refreshBoxes(); break;
     case 'boxAcc': S.boxAccount = el.dataset.acc; S.boxQuery = ''; render(); break;
     case 'boxOpen': openInbox(el.dataset.acc, el.dataset.folder); break;
+    case 'obRetryAll': invoke('retry_outbox', { id: null }).catch(err => toast(String(err), true)); break;
+    case 'obRetry': invoke('retry_outbox', { id }).catch(err => toast(String(err), true)); break;
+    case 'obEdit': editOutboxItem(id); break;
+    case 'obDelete': invoke('delete_outbox', { id }).catch(err => toast(String(err), true)); break;
     case 'boxIn': S.boxPath[el.dataset.acc] = el.dataset.folder; S.boxQuery = ''; render(); break;
     case 'boxUp': { const box = (S.boxes || []).find(b => b.account_id === el.dataset.acc), cur = (box && box.folders.find(f => f.path === S.boxPath[el.dataset.acc])); S.boxPath[el.dataset.acc] = (cur && cur.parent) || ''; render(); break; }
     case 'glanceOpen': glanceOpen(id, el.dataset.acc, el.dataset.folder); break;
@@ -3272,7 +3388,10 @@ document.addEventListener('click', e => {
     case 'trash': trashMail(id); break;
     case 'toInbox': toInbox(mailById(id) || (S.open && S.open.id === id ? S.open : null)); break;
     case 'rcpt': S.rcptOpen = !S.rcptOpen; renderReader(); break;
-    case 'textLink': invoke('open_link', { url: el.dataset.url }).catch(err => toast(String(err), true)); break;
+    case 'textLink':
+      if (/^mailto:/i.test(el.dataset.url || '')) invoke('open_mailto', { url: el.dataset.url }).catch(err => toast(String(err), true));
+      else invoke('open_link', { url: el.dataset.url }).catch(err => toast(String(err), true));
+      break;
     case 'openTask': openTask(el.dataset.key); break;
     case 'taskMove': taskMove(el.dataset.key, el.dataset.to); break;
     case 'asTask': asTask(S.open); break;
@@ -3385,6 +3504,7 @@ document.addEventListener('keydown', e => {
       return;
     }
     if (e.key.toLowerCase() === 'f') { e.preventDefault(); toggleSearch(); return; }
+    if (e.key.toLowerCase() === 'p' && S.open && S.content && !S.content.error) { e.preventDefault(); printMail(); return; }
     if (e.key.toLowerCase() === 'n') { e.preventDefault(); newMail(); return; }
     if (e.shiftKey && e.key.toLowerCase() === 'r') {
       e.preventDefault();

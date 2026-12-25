@@ -145,6 +145,9 @@ class MailModel(app: Application) : AndroidViewModel(app) {
     val unsent = UnsentStore(app)
     /** Mails that lie on the server as drafts and leave when the time to undo is over, whether the app lives until then or not. */
     private val queue = SendQueue(app)
+    /** Mails queued locally while offline (T14, T24); sent by [OutboxWorker] once network returns. */
+    val outboxStore = OutboxStore(app)
+    val outbox = MutableStateFlow(outboxStore.all())
     /**
      * What is open on top of the main places. Kept here so that it outlives a turn of the screen and a change of the scheme; a
      * mail left unsent by an earlier run opens in writing again.
@@ -216,6 +219,7 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                 refresh()
             }
         }
+        if (outbox.value.any { !it.stuck }) OutboxStore.schedule(app)
     }
 
     /**
@@ -875,6 +879,17 @@ class MailModel(app: Application) : AndroidViewModel(app) {
             val failure = runCatching { c.send(out, flagCopy = expectAnswer) }.exceptionOrNull()
             if (failure != null && failure !is MailClient.CopyFailed) {
                 unqueue()
+                if (isNetworkError(failure)) {
+                    val ends = listOfNotNull(chase?.mail, finish?.answerTo).map(MailRef::of)
+                    val draftRef = kept.get()?.let { (f, u) -> MailRef(f, u, null) }
+                    outboxStore.enqueue(id, account.id, out, expectAnswer, finish?.mail?.let(MailRef::of), ends, draftRef)
+                    unsent.remove(id)
+                    OutboxStore.schedule(getApplication())
+                    refreshOutbox()
+                    notSent()
+                    problem.value = getApplication<Application>().getString(R.string.send_queued_offline)
+                    return@launch
+                }
                 // The app was closed while it was sending: nobody is there to see it open in writing again.
                 if (!viewModelScope.isActive) {
                     if (kept.get() != null) Problems.tell(getApplication(), out.subject, getApplication<Application>().getString(R.string.send_failed, why(failure)))
@@ -915,6 +930,45 @@ class MailModel(app: Application) : AndroidViewModel(app) {
                     refresh()
                 } finally { pending.update { it - 1 } }
             }
+        }
+    }
+
+    fun refreshOutbox() {
+        outbox.value = outboxStore.all()
+    }
+
+    fun retryOutbox(id: String? = null) {
+        viewModelScope.launch(Dispatchers.IO) {
+            outboxStore.resetStuck(id)
+            OutboxStore.schedule(getApplication())
+            refreshOutbox()
+        }
+    }
+
+    fun deleteOutbox(id: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            outboxStore.remove(id)
+            refreshOutbox()
+        }
+    }
+
+    fun editOutbox(id: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val item = outboxStore.get(id) ?: return@launch
+            val files = runCatching { outboxStore.loadEnclosures(item) }.getOrDefault(emptyList())
+            outboxStore.remove(id)
+            refreshOutbox()
+            val w = Writing(item.id).apply {
+                account = accounts.value.firstOrNull { it.id == item.account }
+                to = item.to.joinToString(", "); cc = item.cc.joinToString(", "); bcc = item.bcc.joinToString(", ")
+                showCc = item.cc.isNotEmpty() || item.bcc.isNotEmpty()
+                subject = item.subject; tv = androidx.compose.ui.text.input.TextFieldValue(item.text)
+                inReplyTo = item.inReplyTo; references = item.references
+                expect = item.expect; this.files = files
+                note = item.error
+                ready = true; seeded = true
+            }
+            layers.update { it + Layer.Compose(Seed(Mode.NEW), w) }
         }
     }
 

@@ -105,8 +105,8 @@ Ziel: Ohne Netz geht keine Mail verloren.
 
 Voraussetzung: E9 (Aliase und Signatur gehören in den Postausgang)
 
-- [ ] T14 Senden ohne Netz, mit Postausgang
-- [ ] T24 Postausgang-Streifen in „Postfächer“
+- [x] T14 Senden ohne Netz, mit Postausgang
+- [x] T24 Postausgang-Streifen in „Postfächer“
 
 Prüfung: Im Flugmodus gesendet, geht die Mail nach der Rückkehr des Netzes hinaus und steht bis dahin im Postausgang.
 
@@ -236,7 +236,7 @@ Voraussetzung: keine
 - [ ] T135 Signatur je Konto
 - [x] T136 Bcc
 - [ ] T137 Mehrere Absenderadressen je Konto (Aliase)
-- [ ] T138 Maillet als Mail-Programm für `mailto:`-Links
+- [x] T138 Maillet als Mail-Programm für `mailto:`-Links
 
 Prüfung: Desktop-Vorschau, dann Testserver: Eine Antwort an alle mit Bcc, Signatur und Alias kommt richtig an; eine am Desktop geänderte Signatur steht danach auch am Handy.
 
@@ -251,7 +251,7 @@ Voraussetzung: keine
 - [ ] T140 Mehrere Mails auswählen und gemeinsam entscheiden
 - [x] T141 Suche auf dem Server
 - [ ] T142 Einladungen beantworten
-- [ ] T143 Drucken oder als PDF sichern
+- [x] T143 Drucken oder als PDF sichern
 
 Prüfung: Fünf Mails mit Strg-Klick gemeinsam erledigen und rückgängig machen; eine Einladung zusagen; die Suche findet eine Mail, die nicht geladen war.
 
@@ -277,7 +277,7 @@ Ziel: Ohne Netz geht keine Mail verloren (Android E12).
 
 Voraussetzung: P13 (Aliase und Signatur gehören in den Postausgang)
 
-- [ ] T148 Senden ohne Netz, mit Postausgang
+- [x] T148 Senden ohne Netz, mit Postausgang
 
 Prüfung: Ohne Netz gesendet, geht die Mail nach der Rückkehr des Netzes hinaus.
 

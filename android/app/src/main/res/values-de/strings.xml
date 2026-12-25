@@ -359,6 +359,13 @@
     <string name="send_failed">Senden hat nicht geklappt: %1$s Der Entwurf liegt unter „Entwürfe“. Sieh zur Sicherheit unter „Gesendet“ nach, bevor du ihn noch einmal sendest.</string>
     <string name="send_maybe">Die App wurde beendet, während diese Mail gesendet wurde. Sieh unter „Gesendet“ nach, bevor du sie noch einmal sendest. Der Entwurf liegt unter „Entwürfe“.</string>
     <string name="send_too_late">Diese Mail konnte einen Tag lang nicht gesendet werden. Sie liegt unter „Entwürfe“.</string>
+    <string name="send_queued_offline">Kein Netz – im Postausgang gespeichert. Wird gesendet, sobald wieder Netz da ist.</string>
+    <string name="outbox_title">Postausgang</string>
+    <string name="outbox_waiting">Wartet auf Netz</string>
+    <string name="outbox_send_all">Alle senden</string>
+    <string name="outbox_retry">Jetzt senden</string>
+    <string name="outbox_edit">Bearbeiten</string>
+    <string name="outbox_delete">Verwerfen</string>
     <string name="send_no_account">Das Konto dieser Mail ist auf diesem Handy nicht mehr eingerichtet.</string>
     <string name="ch_code">Einmal-Codes</string>
     <string name="ch_code_hint">Codes zum Anmelden und Bestätigen, sobald die Mail da ist</string>

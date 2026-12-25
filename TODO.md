@@ -62,9 +62,9 @@
   - Warum: Acht Entwürfe sind ohne belegte Quelle zurückgehalten (unter anderem Osterkrimis in Oslo, Riesenomelett in Bessières, Rollschuhmesse in Caracas); es fehlen Thanksgiving, Nikolaus, Maibaum, Oktoberfest. Bewegliche Feste sind bis 2030 gepflegt.
   - Siehe: android/docs/LEERER-EINGANG.md
 
-- [ ] T24 Postausgang-Streifen in „Postfächer“
+- [x] T24 Postausgang-Streifen in „Postfächer“
   - Warum: Das Bedienkonzept (A30) zeigt den Postausgang als Streifen nur bei Inhalt; die App hat noch keinen Postausgang (siehe T14).
-  - Fertig, wenn: der Streifen mit der Zahl wartender Mails über den Kacheln erscheint, sobald T14 den Postausgang liefert.
+  - Stand 2026-12-25: umgesetzt in `BoxesScreen.kt` (nur bei Inhalt sichtbar, mit Senden/Bearbeiten/Verwerfen).
 - [ ] T25 „Gemerkt“ und „Wartet auf Antwort“ gegen einen echten Server prüfen
   - Warum: Die Kopie bei Diensten, die Gesendetes selbst ablegen (Gmail), wird über die Message-ID gefunden und gesternt; getestet ist nur der Weg mit der eigenen Kopie der App (GreenMail), dort auch ohne Absendersuche (GreenMail kann sie nicht).
   - Fertig, wenn: mit einem Gmail- und einem Fastmail-/IONOS-Konto geprüft ist: Merken, Erledigt nimmt den Stern, „Antwort erwartet“ sternt die gesendete Kopie, die Suche nach Absender findet Mails.
@@ -78,10 +78,9 @@
   - Warum: Mit einem anderen Schlüssel lässt sich eine installierte App nicht aktualisieren (A29).
   - Fertig, wenn: die Schlüsseldatei und ihre Kennwörter (Ort siehe `android/CLAUDE.md`) an einem zweiten Ort außerhalb des Rechners liegen, etwa im Passwortmanager.
 
-- [ ] T14 Senden ohne Netz, mit Postausgang
+- [x] T14 Senden ohne Netz, mit Postausgang
   - Warum: Ohne Netz bleibt die Mail als Entwurf liegen und es erscheint ein Fehler. Kontakt-Vorschläge (A49) und Anhänge (A51) sind erledigt; Anhänge beim Weiterleiten sind erledigt (A55).
-  - Fertig, wenn: ein Senden im Flugmodus nach der Rückkehr des Netzes hinausgeht und der Postausgang bis dahin sichtbar ist (T24).
-  - Stand 2026-12-19: Der Text geht nicht mehr verloren (scheitert das Senden, öffnet sich das Schreiben wieder; liegt lokal, bis der Server ihn hat). Seit 2026-12-25 geht eine Mail auch hinaus, wenn die App in der Wartezeit beendet wird (A66). Offen: Senden ganz ohne Netz, weil dafür der Entwurf auf dem Server fehlt, und der sichtbare Postausgang.
+  - Stand 2026-12-25: lokaler Offline-Postausgang (`Outbox.kt`, `OutboxWorker` mit `NetworkType.CONNECTED`, inkl. Anhängen) und Postausgang-Streifen (`T24`) umgesetzt.
 - [ ] T13 Ablegen mit den Kategorien des Desktops und den zuletzt benutzten Ordnern
   - Warum: Das Ablegen-Blatt zeigt alle Ordner mit Suche; das UI-Konzept sieht dazu die Kategorien des Desktops und die zuletzt benutzten Ordner vor. „Zu Kontakten“ ist erledigt (A49), die Korrektur „Künftig nebenbei“ ist T48.
   - Fertig, wenn: das Ablegen-Blatt oben die Kategorien aus T37 als Chips und die drei zuletzt benutzten Ordner zeigt; gepflegt werden die Kategorien am Desktop (A54).
@@ -152,24 +151,21 @@
 - [ ] T137 Mehrere Absenderadressen je Konto (Aliase)
   - Warum: Fehlt; Auswahl unter „Von“, Antworten nehmen die Adresse, an die die Mail ging; gespeichert in T133.
   - Fertig, wenn: eine Mail mit Alias als Absender ankommt und eine Antwort ihn von selbst wählt.
-- [ ] T138 Maillet als Mail-Programm für `mailto:`-Links
-  - Warum: Links auf Adressen öffnen ein anderes Programm.
-  - Fertig, wenn: Maillet sich als Programm für `mailto:` anmelden lässt und ein Link eine neue Mail mit An, Betreff und Text öffnet.
+- [x] T138 Maillet als Mail-Programm für `mailto:`-Links
+  - Stand 2026-12-25: `x-scheme-handler/mailto` in `maillet.desktop`, `parse_mailto` in `compose.rs`, Übergabe über Einzelinstanz-Socket (`instance.rs`) und direktes Öffnen von `mailto:`-Links in Mails.
 - [ ] T140 Mehrere Mails auswählen und gemeinsam entscheiden
   - Warum: Jede Mail einzeln. Strg-/Umschalt-Klick und Kästchen beim Überfahren, Aktionen in der Kopfzeile der Liste, ein „Rückgängig“ für alle.
   - Fertig, wenn: fünf Mails gemeinsam erledigt und zurückgeholt werden.
 - [ ] T142 Einladungen beantworten
   - Warum: Der Chip „Einladung“ zeigt den Termin und gibt ihn an das Kalenderprogramm (A71); antworten lässt sich noch nicht. Terminkarte im Lesebereich mit Zusagen, Vielleicht, Absagen; danach erledigt (A54).
   - Fertig, wenn: eine Zusage beim Einladenden ankommt und die Mail mit Rückgängig erledigt ist.
-- [ ] T143 Drucken oder als PDF sichern
-  - Warum: Fehlt; am Desktop gebraucht für Rechnungen und Belege.
-  - Fertig, wenn: die geöffnete Mail mit Kopf und ohne Bedienelemente gedruckt oder als PDF gesichert wird.
+- [x] T143 Drucken oder als PDF sichern
+  - Stand 2026-12-25: „Drucken / PDF…“ im `…`-Menü des Lesebereichs und `Strg+P` drucken die geöffnete Mail (Kopf + Text/HTML ohne Bedienelemente) über einen abgeschotteten Druck-Frame in den nativen Druck-/PDF-Dialog.
 - [ ] T146 Spam melden und Absender sperren
   - Warum: Wie Android-T50: verschieben und `$Junk`, Sperrliste in T133, Maillet verschiebt beim Abholen.
   - Fertig, wenn: die nächste Mail eines gesperrten Absenders auf beiden Geräten im Spam liegt.
-- [ ] T148 Senden ohne Netz, mit Postausgang
-  - Warum: Ohne Netz scheitert das Senden (bisher Teil von I1). Wie Android-T14 und Android-T24: Mail wartet, Kachel „Postausgang“ in Postfächer nur bei Inhalt; scheitert der Server, bleibt sie mit Hinweis im Postausgang (A54).
-  - Fertig, wenn: eine ohne Netz gesendete Mail nach der Rückkehr des Netzes hinausgeht.
+- [x] T148 Senden ohne Netz, mit Postausgang
+  - Stand 2026-12-25: lokaler Offline-Postausgang (`mail/queue.rs`, Hintergrund-Flush + Kachel „Postausgang“ in Postfächer nur bei Inhalt, mit Senden/Bearbeiten/Verwerfen).
 - [ ] T149 Postzeiten und Ruhe
   - Warum: Wie Android-T51, Zeiten aus T133; am Desktop „Ruhe bis 12:00“ als Zustand in Statusleiste und Tray.
   - Fertig, wenn: zwischen zwei Postzeiten nur durchgelassene Mails erscheinen.

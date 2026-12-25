@@ -395,6 +395,65 @@ pub async fn send_plain(account: &AccountConfig, out: &Outgoing) -> Result<()> {
     deliver(account, &build(account, out)?).await.map_err(|(e, _)| anyhow::anyhow!(e))
 }
 
+/// Result of attempting to send a mail from the offline outbox.
+#[derive(Debug)]
+pub enum QueueError {
+    /// Network or temporary failure: keep waiting and retry automatically.
+    Transient(String),
+    /// Permanent server/auth/validation failure: keep in outbox for the user to inspect.
+    Permanent(String),
+    /// Connection broke mid-send: mail may have left; keep stuck so it is not sent twice.
+    Uncertain(String),
+}
+
+/// Sends a queued offline mail, files a copy in Sent, and removes any replaced draft.
+/// Returns `Ok(Some(warning))` if sent cleanly but Sent/draft housekeeping failed.
+pub async fn deliver_queued(commands: &Commands, account: &AccountConfig, out: &Outgoing) -> std::result::Result<Option<String>, QueueError> {
+    let built = build(account, out).map_err(|e| QueueError::Permanent(format!("{e:#}")))?;
+    let transport = super::smtp::transport(account).map_err(|e| QueueError::Permanent(format!("{e:#}")))?;
+    match transport.send(built.message.clone()).await {
+        Ok(_) => {}
+        Err(e) => {
+            let text = e.to_string();
+            if let Some(refused) = super::smtp::refused(account, &e) {
+                return Err(QueueError::Permanent(refused.to_string()));
+            }
+            if e.is_permanent() || e.is_client() {
+                return Err(QueueError::Permanent(text));
+            }
+            if e.is_transient() || e.is_tls() || text.starts_with("Connection error") || text.to_lowercase().contains("dns") || text.to_lowercase().contains("timed out") {
+                return Err(QueueError::Transient(text));
+            }
+            return Err(QueueError::Uncertain(text));
+        }
+    }
+    let housekeeping = async {
+        let sent = commands.role_folder(account, "sent").await?;
+        let mut found = false;
+        for attempt in 0..3 {
+            if attempt > 0 {
+                tokio::time::sleep(Duration::from_millis(1200)).await;
+            }
+            if commands.has_message_id(account, &sent, &built.message_id).await? {
+                found = true;
+                break;
+            }
+        }
+        if !found {
+            commands.append(account, &sent, if out.expects { "(\\Seen \\Flagged)" } else { "(\\Seen)" }, &built.raw).await?;
+        } else if out.expects {
+            commands.flag_message_id(account, &sent, &built.message_id, true).await?;
+        }
+        if let Some(old) = out.draft.as_deref().filter(|d| !d.trim().is_empty())
+            && let Ok(drafts) = commands.role_folder(account, "drafts").await {
+                let _ = commands.remove_message_id(account, &drafts, old).await;
+            }
+        anyhow::Ok(())
+    }
+    .await;
+    Ok(housekeeping.err().map(|e| format!("{e:#}")))
+}
+
 /// Hands the mail to the SMTP server. The error tells whether the mail may have left all the same.
 async fn deliver(account: &AccountConfig, built: &Built) -> Result<(), (String, bool)> {
     let transport = super::smtp::transport(account).map_err(|e| (format!("{e:#}"), false))?;

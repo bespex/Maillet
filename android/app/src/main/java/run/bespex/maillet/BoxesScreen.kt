@@ -52,6 +52,51 @@ import run.bespex.maillet.core.FolderInfo
 import run.bespex.maillet.core.FolderRole
 import run.bespex.maillet.core.FolderRoles
 
+@Composable
+private fun OutboxStrip(
+    items: List<OutboxItem>, accounts: List<Account>, showAccount: Boolean,
+    onRetryAll: () -> Unit, onRetry: (String) -> Unit, onEdit: (String) -> Unit, onDelete: (String) -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 14.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .border(1.dp, mq.accent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+            .background(mq.surface)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SymbolIcon(SendMark, mq.accent, size = 18.dp)
+            Text(stringResource(R.string.outbox_title), color = mq.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(num(items.size), color = mq.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.weight(1f))
+            Text(
+                stringResource(R.string.outbox_send_all), color = mq.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onRetryAll).padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+        items.forEach { item ->
+            val accLabel = accounts.firstOrNull { it.id == item.account }?.label
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(1.dp).background(mq.line))
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Text(item.subject.ifBlank { stringResource(R.string.no_subject) }, color = mq.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val dest = listOfNotNull(item.to.joinToString(", ").takeIf { it.isNotBlank() }, accLabel.takeIf { showAccount }).joinToString(" · ")
+                if (dest.isNotEmpty()) Text(dest, color = mq.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    item.error ?: stringResource(R.string.outbox_waiting),
+                    color = if (item.error != null) mq.amber else mq.muted,
+                    fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text(stringResource(R.string.outbox_retry), color = mq.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { onRetry(item.id) }.padding(vertical = 2.dp))
+                    Text(stringResource(R.string.outbox_edit), color = mq.ink, fontSize = 13.sp, modifier = Modifier.clickable { onEdit(item.id) }.padding(vertical = 2.dp))
+                    Text(stringResource(R.string.outbox_delete), color = mq.muted, fontSize = 13.sp, modifier = Modifier.clickable { onDelete(item.id) }.padding(vertical = 2.dp))
+                }
+            }
+        }
+    }
+}
+
 private fun roleSymbol(role: FolderRole?): Symbol = when (role) {
     FolderRole.INBOX -> InboxMark; FolderRole.SENT -> SendMark; FolderRole.DRAFTS -> DraftMark
     FolderRole.ARCHIVE -> ArchiveMark; FolderRole.TRASH -> TrashMark; FolderRole.JUNK -> SpamMark; null -> FolderMark
@@ -94,9 +139,12 @@ fun BoxesScreen(model: MailModel, covered: Boolean, onFolder: (Place) -> Unit, o
     val accounts = remember(known) { model.active() }
     val state by model.focus.collectAsState()
     val boxes by model.boxes.collectAsState()
+    val allOutbox by model.outbox.collectAsState()
+    val outboxTick by OutboxEvents.changed.collectAsState()
     val ctx = LocalContext.current
     var chosen by rememberSaveable { mutableStateOf(ALL) }
     val one = if (accounts.size == 1) accounts.first() else accounts.firstOrNull { it.id == chosen }
+    LaunchedEffect(outboxTick) { model.refreshOutbox() }
     LaunchedEffect(covered, state.checked, accounts) { if (!covered) model.loadBoxes() }
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = model::refresh, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
@@ -120,6 +168,8 @@ fun BoxesScreen(model: MailModel, covered: Boolean, onFolder: (Place) -> Unit, o
                 }
             }
             val shown = if (one != null) listOf(one) else accounts
+            val shownOutbox = remember(allOutbox, one?.id) { if (one != null) allOutbox.filter { it.account == one.id } else allOutbox }
+            if (shownOutbox.isNotEmpty()) OutboxStrip(shownOutbox, accounts, showAccount = one == null, onRetryAll = { model.retryOutbox(null) }, onRetry = model::retryOutbox, onEdit = model::editOutbox, onDelete = model::deleteOutbox)
             shown.forEach { a -> boxes.errors[a.id]?.let { Notice("${a.label}: $it") } }
             if (shown.none { it.id in boxes.folders }) {
                 if (shown.none { it.id in boxes.errors }) Text(stringResource(R.string.loading), color = mq.muted, modifier = Modifier.padding(8.dp))

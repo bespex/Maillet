@@ -9,11 +9,31 @@ use crate::base::i18n::t;
 use crate::base::notify;
 use crate::mail::model::MailSummary;
 use crate::mail::parse::{self, Draft};
-use crate::mail::send::{self, Enclosure, Outgoing, SendState};
+use crate::mail::queue::{LocalOutbox, QueuedMail};
+use crate::mail::send::{self, Enclosure, Outgoing, QueueError, SendState};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri_plugin_dialog::DialogExt;
+
+/// Local offline outbox state, managed by Tauri.
+pub struct OutboxState {
+    pub queue: Arc<LocalOutbox>,
+    pub wake: Arc<tokio::sync::Notify>,
+    flushing: tokio::sync::Mutex<()>,
+}
+
+impl OutboxState {
+    pub fn new(dir: Option<PathBuf>) -> Self {
+        Self {
+            queue: Arc::new(LocalOutbox::in_dir(dir)),
+            wake: Arc::new(tokio::sync::Notify::new()),
+            flushing: tokio::sync::Mutex::new(()),
+        }
+    }
+}
 
 /// Drafts and waiting mails listed per account.
 const LIMIT: usize = 100;
@@ -32,20 +52,52 @@ pub struct Queued {
     wait: u32,
     /// Message-ID of the draft on the server.
     draft: String,
+    /// True when saved in the local offline outbox because the server could not be reached.
+    queued: bool,
 }
 
 /// Sends a mail: once this returns it lies on the server as a draft and leaves when the wait set by
-/// the user is over; before that every mistake comes back as an error. `job` is chosen by the window,
-/// which hears the rest as `send-state` events. `done` is the id of the inbox mail this answers: it is
-/// archived once the mail has left.
+/// the user is over; before that every mistake comes back as an error. If the mail server cannot be
+/// reached, the mail is kept in the local offline outbox and sent automatically once online again.
 #[tauri::command]
 pub async fn send_mail(app: AppHandle, state: State<'_, AppState>, files: State<'_, ComposeFiles>, account_id: String, mut mail: Outgoing, job: String, done: Option<String>) -> Result<Queued, String> {
     let account = sending_account(&state, &account_id).await?;
     files.fill(&mut mail)?;
+    // Validate addresses and SMTP config before attempting network I/O.
+    send::build(&account, &mail).map_err(err)?;
+    crate::mail::smtp::transport(&account).map_err(err)?;
     let wait = state.config.lock().await.send_wait.unwrap_or(config::SEND_WAIT).min(config::MAX_SEND_WAIT);
     let (commands, outbox) = (state.commands.clone(), state.outbox.clone());
-    let prepared = outbox.prepare(&commands, &account, &mail, &job).await.map_err(err)?;
-    let queued = Queued { wait, draft: prepared.message_id().to_string() };
+    let prepared = match outbox.prepare(&commands, &account, &mail, &job).await {
+        Ok(p) => p,
+        Err(e) => {
+            tracing::warn!("[{}] offline send, queuing in local outbox: {e:#}", account.label);
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+            let item = QueuedMail {
+                id: uuid::Uuid::new_v4().to_string(),
+                account_id: account.id.clone(),
+                account_label: account.label.clone(),
+                to: mail.to.clone(),
+                cc: mail.cc.clone(),
+                bcc: mail.bcc.clone(),
+                subject: mail.subject.clone(),
+                body: mail.body.clone(),
+                in_reply_to: mail.in_reply_to.clone(),
+                references: mail.references.clone(),
+                draft: mail.draft.clone(),
+                expects: mail.expects,
+                done,
+                attachments: vec![],
+                created_at: now,
+                last_error: None,
+                stuck: false,
+            };
+            app.state::<OutboxState>().queue.enqueue(item, &mail.files).map_err(err)?;
+            let _ = app.emit("outbox-changed", ());
+            return Ok(Queued { wait: 0, draft: String::new(), queued: true });
+        }
+    };
+    let queued = Queued { wait, draft: prepared.message_id().to_string(), queued: false };
     async_runtime::spawn(async move {
         let emit = |st: SendState| {
             // The window may be closed by now: what went wrong is told on the desktop too.
@@ -146,14 +198,27 @@ pub fn open(app: &AppHandle) {
     let _ = app.emit("compose", ());
 }
 
-/// A text from Spex to go on writing with.
-#[derive(Debug, serde::Deserialize, serde::Serialize)]
+fn default_true() -> bool {
+    true
+}
+
+/// A text from Spex or a `mailto:` link to go on writing with.
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct Given {
-    subject: String,
-    body: String,
-    /// Receivers the user has seen in Spex; can be changed here like any.
     #[serde(default)]
-    to: Vec<String>,
+    pub subject: String,
+    #[serde(default)]
+    pub body: String,
+    /// Receivers the user has seen in Spex or from a `mailto:` link; can be changed here like any.
+    #[serde(default)]
+    pub to: Vec<String>,
+    #[serde(default)]
+    pub cc: Vec<String>,
+    #[serde(default)]
+    pub bcc: Vec<String>,
+    /// True when the text was written by an assistant (warns on `[placeholder]` before sending).
+    #[serde(default = "default_true")]
+    pub ai: bool,
     /// The id of a listed mail this answers; its subject, receiver and quote come from that mail then.
     #[serde(default)]
     pub reply: Option<String>,
@@ -162,9 +227,65 @@ pub struct Given {
     pub mail: Option<serde_json::Value>,
 }
 
+/// Parses a `mailto:` URI (RFC 6068) into a compose prefill.
+pub fn parse_mailto(url: &str) -> Option<Given> {
+    let scheme = url.get(..7)?;
+    if !scheme.eq_ignore_ascii_case("mailto:") {
+        return None;
+    }
+    let rest = &url[7..];
+    let (path, query) = match rest.split_once('?') {
+        Some((p, q)) => (p, Some(q)),
+        None => (rest, None),
+    };
+    let split_addrs = |raw: &str| -> Vec<String> {
+        crate::base::percent_decode(raw)
+            .split([',', ';'])
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect()
+    };
+    let mut to = split_addrs(path);
+    let mut cc = Vec::new();
+    let mut bcc = Vec::new();
+    let mut subject = String::new();
+    let mut body = String::new();
+    if let Some(q) = query {
+        for pair in q.split('&') {
+            let Some((k, v)) = pair.split_once('=') else { continue };
+            match k.to_ascii_lowercase().as_str() {
+                "to" => to.extend(split_addrs(v)),
+                "cc" => cc.extend(split_addrs(v)),
+                "bcc" => bcc.extend(split_addrs(v)),
+                "subject" => subject = crate::base::percent_decode(v),
+                "body" => body = crate::base::percent_decode(v),
+                _ => {}
+            }
+        }
+    }
+    Some(Given { subject, body, to, cc, bcc, ai: false, reply: None, mail: None })
+}
+
 /// It waits here until the page takes it: right after the start the page is not there yet.
 #[derive(Default)]
 pub struct Waiting(std::sync::Mutex<Option<Given>>);
+
+impl Waiting {
+    pub fn new(given: Option<Given>) -> Self {
+        Self(std::sync::Mutex::new(given))
+    }
+
+    pub fn is_some(&self) -> bool {
+        self.0.lock().unwrap().is_some()
+    }
+}
+
+#[tauri::command]
+pub fn open_mailto(app: AppHandle, url: String) -> bool {
+    let Some(given) = parse_mailto(&url) else { return false };
+    open_given(&app, given);
+    true
+}
 
 pub fn open_given(app: &AppHandle, given: Given) {
     *app.state::<Waiting>().0.lock().unwrap() = Some(given);
@@ -413,4 +534,149 @@ pub async fn set_send_wait(app: AppHandle, seconds: u32) -> Result<(), String> {
     async_runtime::spawn_blocking(move || config::set_send_wait(&shared, seconds)).await.map_err(|e| e.to_string())?.map_err(err)?;
     let _ = app.emit("settings-changed", ());
     Ok(())
+}
+
+// ---------------------------------------------------------------- Offline outbox
+
+/// Starts the background task that retries queued offline mails periodically and on wake-up.
+pub fn spawn_outbox(app: AppHandle) {
+    async_runtime::spawn(async move {
+        // Give watchers and keyring a moment on startup.
+        tokio::time::sleep(Duration::from_secs(10)).await;
+        loop {
+            flush_outbox(&app).await;
+            let wake = app.state::<OutboxState>().wake.clone();
+            tokio::select! {
+                _ = wake.notified() => {}
+                _ = tokio::time::sleep(Duration::from_secs(60)) => {}
+            }
+        }
+    });
+}
+
+async fn flush_outbox(app: &AppHandle) {
+    let local = app.state::<OutboxState>();
+    let Ok(_guard) = local.flushing.try_lock() else { return };
+    let items: Vec<QueuedMail> = local.queue.list().into_iter().filter(|m| !m.stuck).collect();
+    if items.is_empty() {
+        return;
+    }
+    let state = app.state::<AppState>();
+    let mut changed = false;
+    let mut sent_any = false;
+    for item in items {
+        let account = match sending_account(&state, &item.account_id).await {
+            Ok(a) => a,
+            Err(e) => {
+                local.queue.mark_error(&item.id, e.clone(), true);
+                notify::show(format!("Maillet – {}", item.subject), t("send.failed", &[("e", &e)]));
+                changed = true;
+                continue;
+            }
+        };
+        let files = match local.queue.load_enclosures(&item) {
+            Ok(f) => f,
+            Err(e) => {
+                let msg = format!("{e:#}");
+                local.queue.mark_error(&item.id, msg.clone(), true);
+                notify::show(format!("Maillet – {}", item.subject), t("send.failed", &[("e", &msg)]));
+                changed = true;
+                continue;
+            }
+        };
+        let out = item.to_outgoing(files);
+        match send::deliver_queued(&state.commands, &account, &out).await {
+            Ok(warn) => {
+                local.queue.remove(&item.id);
+                changed = true;
+                sent_any = true;
+                if let Some(w) = warn {
+                    notify::show(format!("Maillet – {}", item.subject), t("send.incomplete", &[("e", &w)]));
+                }
+                if let Some(mail_id) = &item.done
+                    && let Ok((acc, at)) = locate(&state, mail_id).await
+                    && state.commands.archive(&acc, at).await.is_ok()
+                {
+                    state.store.remove(&acc.id, at.uid);
+                }
+            }
+            Err(QueueError::Transient(e)) => {
+                local.queue.mark_error(&item.id, e, false);
+                changed = true;
+            }
+            Err(QueueError::Permanent(e)) => {
+                local.queue.mark_error(&item.id, e.clone(), true);
+                notify::show(format!("Maillet – {}", item.subject), t("send.failed", &[("e", &e)]));
+                changed = true;
+            }
+            Err(QueueError::Uncertain(e)) => {
+                local.queue.mark_error(&item.id, e.clone(), true);
+                notify::show(format!("Maillet – {}", item.subject), t("send.uncertain", &[("e", &e)]));
+                changed = true;
+            }
+        }
+    }
+    if changed {
+        let _ = app.emit("outbox-changed", ());
+    }
+    if sent_any {
+        let _ = app.emit("outgoing-changed", ());
+    }
+}
+
+#[tauri::command]
+pub fn list_outbox(local: State<'_, OutboxState>) -> Vec<QueuedMail> {
+    local.queue.list()
+}
+
+#[tauri::command]
+pub fn retry_outbox(app: AppHandle, local: State<'_, OutboxState>, id: Option<String>) {
+    local.queue.reset_stuck(id.as_deref());
+    let _ = app.emit("outbox-changed", ());
+    local.wake.notify_one();
+}
+
+#[tauri::command]
+pub fn delete_outbox(app: AppHandle, local: State<'_, OutboxState>, id: String) {
+    local.queue.remove(&id);
+    let _ = app.emit("outbox-changed", ());
+}
+
+#[derive(serde::Serialize)]
+pub struct OutboxEdit {
+    item: QueuedMail,
+    attachments: Vec<FileInfo>,
+}
+
+#[tauri::command]
+pub fn edit_outbox(app: AppHandle, local: State<'_, OutboxState>, files: State<'_, ComposeFiles>, id: String) -> Result<OutboxEdit, String> {
+    let item = local.queue.get(&id).ok_or_else(|| t("outbox.gone", &[]))?;
+    let enclosures = local.queue.load_enclosures(&item).map_err(err)?;
+    let attachments = enclosures.into_iter().map(|f| files.put(f)).collect();
+    local.queue.remove(&id);
+    let _ = app.emit("outbox-changed", ());
+    Ok(OutboxEdit { item, attachments })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_mailto_links() {
+        let g = parse_mailto("mailto:anna+tag@example.org,bob@example.org?cc=c@example.org&bcc=d@example.org&subject=Hello%20World&body=Line%201%0ALine%202").unwrap();
+        assert_eq!(g.to, ["anna+tag@example.org", "bob@example.org"]);
+        assert_eq!(g.cc, ["c@example.org"]);
+        assert_eq!(g.bcc, ["d@example.org"]);
+        assert_eq!(g.subject, "Hello World");
+        assert_eq!(g.body, "Line 1\nLine 2");
+        assert!(!g.ai);
+
+        let g2 = parse_mailto("MAILTO:?to=x@example.org&SUBJECT=Hi").unwrap();
+        assert_eq!(g2.to, ["x@example.org"]);
+        assert_eq!(g2.subject, "Hi");
+
+        assert!(parse_mailto("https://example.org").is_none());
+        assert!(parse_mailto("mid:abc@example.org").is_none());
+    }
 }
