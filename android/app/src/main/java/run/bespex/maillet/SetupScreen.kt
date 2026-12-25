@@ -47,7 +47,7 @@ import java.util.UUID
 
 /** Set up or change an account: address and password are enough for known services; server and ports can be changed. */
 @Composable
-fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
+fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit, pendingShare: Boolean = false, onSaved: () -> Unit = onDone) {
     BackHandler(onBack = onDone)
     val s = existing?.settings
     var address by remember { mutableStateOf(s?.address ?: "") }
@@ -101,16 +101,19 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
 
     val ok = address.contains('@') && imapHost.isNotBlank() && smtpHost.isNotBlank() && (password.isNotEmpty() || existing != null)
     if (picking) {
-        ProviderPicker(list.offered, onDone, onPick = { p -> chosen = p; if (p != null) apply(p, address); picking = false })
+        ProviderPicker(list.offered, onDone, onPick = { p -> chosen = p; if (p != null) apply(p, address); picking = false }, pendingShare = pendingShare)
         return
     }
     SubFrame(stringResource(if (existing == null) R.string.add_account else R.string.edit_account), onDone) {
     Column(Modifier.formWidth().fillMaxSize().background(mq.page).statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
-        Header(stringResource(if (existing == null) R.string.add_account else R.string.edit_account), null, onDone, below = { HeadHint(stringResource(R.string.setup_hint)) })
+        Header(stringResource(if (existing == null) R.string.add_account else R.string.edit_account), null, onDone, below = {
+            HeadHint(stringResource(if (pendingShare) R.string.setup_pending_share else R.string.setup_hint))
+        })
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Field(address, ::onAddress, stringResource(R.string.f_address), KeyboardType.Email)
             // An address of one's own at Google (Workspace) is known by the server only.
-            if (Errors.isGoogle(imapHost)) GoogleCard() else provider?.let { p -> ProviderCard(p) }
+            val isGmailAddress = address.trim().lowercase().let { it.endsWith("@gmail.com") || it.endsWith("@googlemail.com") }
+            if (Errors.isGoogle(imapHost) || isGmailAddress) GoogleCard() else provider?.let { p -> ProviderCard(p) }
             Field(password, { password = it }, stringResource(if (existing == null) R.string.f_password else R.string.f_password_keep), KeyboardType.Password, secret = true)
             Field(name, { name = it }, stringResource(R.string.f_name))
             Field(label, { label = it }, stringResource(R.string.f_label))
@@ -145,7 +148,7 @@ fun SetupScreen(model: MailModel, existing: Account?, onDone: () -> Unit) {
             PrimaryButton(stringResource(R.string.save), {
                 val st = settings()
                 model.saveAccount(Account(existing?.id ?: UUID.randomUUID().toString(), label.ifBlank { address.substringAfter('@') }, st, archive.trim(), existing?.disabled ?: false))
-                onDone()
+                onSaved()
             }, enabled = ok)
             if (existing != null) {
                 // The settings account (A61): said so, or offered; removing it first names where the shared settings go.

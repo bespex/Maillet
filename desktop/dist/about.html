@@ -12,11 +12,16 @@
 html, body { height:100%; }
 body { font-family:"Inter","Segoe UI",Roboto,"Noto Sans",sans-serif; background:var(--sx-bg); color:var(--sx-ink);
        display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; padding:20px; }
-img { width:96px; height:96px; margin-bottom:10px; }
+img { width:84px; height:84px; margin-bottom:8px; }
 h1 { font-size:20px; font-weight:650; }
 .short { color:var(--sx-ink-2); font-size:13px; font-style:italic; }
 .version { margin-top:8px; font-size:13px; padding:3px 10px; border:1px solid var(--sx-line); border-radius:999px; }
-p { margin-top:12px; font-size:12px; color:var(--sx-ink-2); max-width:280px; line-height:1.45; }
+p { margin-top:10px; font-size:12px; color:var(--sx-ink-2); max-width:300px; line-height:1.45; }
+.actions { margin-top:14px; display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+button { font:inherit; font-size:12.5px; padding:6px 12px; border-radius:8px; border:1px solid var(--sx-line);
+         background:var(--sx-surface); color:var(--sx-ink); cursor:pointer; }
+button:hover { background:var(--sx-surface-2, var(--sx-line)); }
+.note { margin-top:6px; font-size:11px; color:var(--sx-ink-2); opacity:0.85; max-width:300px; }
 </style>
 </head>
 <body>
@@ -25,6 +30,11 @@ p { margin-top:12px; font-size:12px; color:var(--sx-ink-2); max-width:280px; lin
   <div class="short" id="tagline"></div>
   <div class="version">Version <span id="version">–</span></div>
   <p id="about-text">Mail in your tray: a quick look, a clear decision.</p>
+  <div class="actions">
+    <button id="btn-diag" type="button">Copy diagnostics</button>
+    <button id="btn-issue" type="button">Report a problem</button>
+  </div>
+  <div class="note" id="diag-note">Contains no passwords, tokens or mail contents.</div>
 <script>
 (async () => {
   const core = window.__TAURI__ && window.__TAURI__.core
@@ -34,8 +44,29 @@ p { margin-top:12px; font-size:12px; color:var(--sx-ink-2); max-width:280px; lin
   const info = await core.invoke('get_app_info')
   document.getElementById('name').textContent = info.name
   document.getElementById('tagline').textContent = info.tagline
-  document.getElementById('version').textContent = info.version
-  try { const r = await core.invoke('get_i18n'); document.documentElement.lang = r.language; document.getElementById('about-text').textContent = r.strings['about.text'] || '' } catch {}
+  document.getElementById('version').textContent = info.package ? `${info.version} · ${info.package}` : info.version
+  let strings = {}
+  try {
+    const r = await core.invoke('get_i18n')
+    strings = r.strings || {}
+    document.documentElement.lang = r.language
+    document.getElementById('about-text').textContent = strings['about.text'] || ''
+    document.getElementById('btn-diag').textContent = strings['about.copy_diagnostics'] || 'Copy diagnostics'
+    document.getElementById('btn-issue').textContent = strings['about.report_issue'] || 'Report a problem'
+    document.getElementById('diag-note').textContent = strings['about.privacy_note'] || ''
+  } catch {}
+  const btnDiag = document.getElementById('btn-diag')
+  btnDiag.addEventListener('click', async () => {
+    try {
+      await core.invoke('copy_diagnostics')
+      const orig = btnDiag.textContent
+      btnDiag.textContent = strings['about.copied'] || 'Copied'
+      setTimeout(() => { btnDiag.textContent = orig }, 2000)
+    } catch {}
+  })
+  document.getElementById('btn-issue').addEventListener('click', () => {
+    core.invoke('open_issue_tracker').catch(() => {})
+  })
 })().finally(() => window.__TAURI__ && window.__TAURI__.core.invoke('window_ready'))
 </script>
 </body>

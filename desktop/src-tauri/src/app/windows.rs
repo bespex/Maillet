@@ -172,7 +172,7 @@ pub fn show(app: &AppHandle, label: &str) {
         }
         "about" => WebviewWindowBuilder::new(app, "about", WebviewUrl::App("about.html".into()))
             .title(crate::base::i18n::t("win.about", &[]))
-            .inner_size(360.0, 340.0)
+            .inner_size(380.0, 420.0)
             .resizable(false)
             .visible(false)
             .build(),

@@ -248,6 +248,12 @@
     <string name="set_aside_hint">Newsletter und Massenmails melden sich in einem eigenen Kanal ohne Ton und Vibration.</string>
     <string name="ch_aside">Nebenbei-Mails</string>
     <string name="version">Version %1$s</string>
+    <string name="label_about">Über &amp; Diagnose</string>
+    <string name="about_copy_diagnostics">Diagnose kopieren</string>
+    <string name="about_copied">Kopiert</string>
+    <string name="about_share_diagnostics">Teilen</string>
+    <string name="about_report_issue">Problem melden</string>
+    <string name="about_privacy_note">Der Diagnose-Block enthält Version, Android-Infos und aktuelle Fehler – keine Passwörter, Tokens oder Mail-Inhalte.</string>
     <string name="act_to_inbox">In den Eingang</string>
     <string name="act_not_spam">Kein Spam</string>
     <string name="act_restore">Wiederherstellen</string>
@@ -422,4 +428,5 @@
     </plurals>
     <string name="act_unread">Als ungelesen markieren</string>
     <string name="set_density">Mails in Listen</string>
+    <string name="setup_pending_share">Erst kurz ein Postfach verbinden – dein geteilter Inhalt wartet solange.</string>
 </resources>

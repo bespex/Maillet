@@ -54,6 +54,7 @@ private val PATHS: Map<String, List<String>> = mapOf(
     "chev" to listOf("M6 9l6 6 6-6"),
     "refresh" to listOf("M20 11a8 8 0 0 0-14.6-4.5L4 8", "M4 3v5h5", "M4 13a8 8 0 0 0 14.6 4.5L20 16", "M20 21v-5h-5"),
     "download" to listOf("M12 3v12", "M7 10l5 5 5-5", "M4 21h16"),
+    "info" to listOf("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", "M12 16v-4", "M12 8h.01"),
 )
 
 private val cache = HashMap<String, ImageVector>()

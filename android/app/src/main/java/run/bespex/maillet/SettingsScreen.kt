@@ -1,5 +1,6 @@
 package run.bespex.maillet
 
+import run.bespex.maillet.kit.Diagnostics
 import run.bespex.maillet.kit.formWidth
 
 import run.bespex.maillet.kit.LocalWide
@@ -49,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** The parts of the settings (A44): the overview lists them, each opens a page of its own. */
-enum class SettingsPage { ACCOUNTS, DISPLAY, ACTIONS, NOTIFY, CONTACTS }
+enum class SettingsPage { ACCOUNTS, DISPLAY, ACTIONS, NOTIFY, CONTACTS, ABOUT }
 
 /**
  * Settings: an overview of the parts, each with a line of how it stands now; a tap opens its page, whose logo leads back
@@ -71,6 +72,7 @@ fun SettingsScreen(model: MailModel, page: SettingsPage?, onPage: (SettingsPage?
                         SettingsPage.ACTIONS -> SettingsPageFrame(stringResource(R.string.set_cat_actions), null) { ActionsPart(model) }
                         SettingsPage.NOTIFY -> SettingsPageFrame(stringResource(R.string.label_notify), null) { NotifyPart(model) }
                         SettingsPage.CONTACTS -> SettingsPageFrame(stringResource(R.string.label_contacts), null) { ContactsPart(model) }
+                        SettingsPage.ABOUT -> SettingsPageFrame(stringResource(R.string.label_about), null) { AboutPart(model) }
                     }
                 }
             }
@@ -84,6 +86,7 @@ fun SettingsScreen(model: MailModel, page: SettingsPage?, onPage: (SettingsPage?
         SettingsPage.ACTIONS -> SettingsPageFrame(stringResource(R.string.set_cat_actions), { onPage(null) }) { ActionsPart(model) }
         SettingsPage.NOTIFY -> SettingsPageFrame(stringResource(R.string.label_notify), { onPage(null) }) { NotifyPart(model) }
         SettingsPage.CONTACTS -> SettingsPageFrame(stringResource(R.string.label_contacts), { onPage(null) }) { ContactsPart(model) }
+        SettingsPage.ABOUT -> SettingsPageFrame(stringResource(R.string.label_about), { onPage(null) }) { AboutPart(model) }
     }
 }
 
@@ -121,8 +124,13 @@ private fun SettingsOverview(model: MailModel, onPage: (SettingsPage?) -> Unit, 
             if (Contacts.active(ctx)) pluralStringResource(R.plurals.sum_contacts, contacts.size, contacts.size) else stringResource(R.string.sum_contacts_off),
             on = open == SettingsPage.CONTACTS,
         ) { onPage(SettingsPage.CONTACTS) }
-        val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() }
-        if (version != null) Text(stringResource(R.string.version, version), color = mq.muted, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(top = 24.dp, start = 6.dp))
+        val version = remember { Diagnostics.versionLabel(ctx) }
+        PartRow(
+            "info",
+            stringResource(R.string.label_about),
+            stringResource(R.string.version, version),
+            on = open == SettingsPage.ABOUT,
+        ) { onPage(SettingsPage.ABOUT) }
     }
 }
 
@@ -341,6 +349,46 @@ private fun ContactsPart(model: MailModel) {
         })
     }
     Text(stringResource(R.string.contacts_where), color = mq.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, top = 12.dp))
+}
+
+@Composable
+private fun AboutPart(model: MailModel) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val accounts by model.accounts.collectAsState()
+    val errors by model.accountErrors.collectAsState()
+    val version = remember { Diagnostics.versionLabel(ctx) }
+    var copied by remember { mutableStateOf(false) }
+
+    fun buildReport(): String {
+        val active = accounts.count { !it.disabled }
+        val errCount = accounts.count { !it.disabled && errors[it.id] != null }
+        val extras = listOf(
+            "Accounts" to "$active active ($errCount with error)",
+            "Notify" to model.prefs.notifyMode,
+        )
+        return Diagnostics.formatReport(ctx, "Maillet", extras)
+    }
+
+    Text(stringResource(R.string.version, version), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp, top = 12.dp))
+    Text(stringResource(R.string.about_privacy_note), color = mq.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, top = 6.dp, bottom = 16.dp))
+
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
+        SecondaryButton(stringResource(if (copied) R.string.about_copied else R.string.about_copy_diagnostics), {
+            Diagnostics.copyToClipboard(ctx, "Maillet diagnostics", buildReport())
+            copied = true
+        })
+        SecondaryButton(stringResource(R.string.about_share_diagnostics), {
+            val intent = Diagnostics.shareIntent("Maillet diagnostics", buildReport())
+            runCatching { ctx.startActivity(android.content.Intent.createChooser(intent, null)) }
+        })
+    }
+    Box(Modifier.height(10.dp))
+    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
+        SecondaryButton(stringResource(R.string.about_report_issue), {
+            val uri = android.net.Uri.parse("https://github.com/bespex/Maillet/issues/new?template=bug_report.yml")
+            runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
+        })
+    }
 }
 
 @Composable

@@ -27,11 +27,13 @@ import androidx.compose.ui.unit.sp
 
 /** First step of "Add account": choose a known service, or "Other" for servers entered by hand. */
 @Composable
-fun ProviderPicker(providers: List<MailProvider>, onBack: () -> Unit, onPick: (MailProvider?) -> Unit) {
+fun ProviderPicker(providers: List<MailProvider>, onBack: () -> Unit, onPick: (MailProvider?) -> Unit, pendingShare: Boolean = false) {
     BackHandler(onBack = onBack)
     SubFrame(stringResource(R.string.add_account), onBack) {
     Column(Modifier.formWidth().fillMaxSize().background(mq.page).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
-        Header(stringResource(R.string.add_account), null, onBack, below = { HeadHint(stringResource(R.string.pick_hint)) })
+        Header(stringResource(R.string.add_account), null, onBack, below = {
+            HeadHint(stringResource(if (pendingShare) R.string.setup_pending_share else R.string.pick_hint))
+        })
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             providers.sortedBy { it.name.lowercase() }.forEach { p ->
                 Row(

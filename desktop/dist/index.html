@@ -881,7 +881,7 @@ async function onUserInput() {
     showNote(t('acc.not_supported', { name: esc(p.name) })); return
   }
   if (p && (!provPicked || provPicked.id !== p.id)) { sel.value = p.id; applyProvider(p) }
-  else if (!p) { sel.value = ''; provPicked = null; showNote('') }
+  else if (!p) { sel.value = ''; provPicked = null; showNote(/@(gmail|googlemail)\.com$/i.test(v.trim()) ? googleNote() : '') }
 }
 
 function smtpHead(text) {

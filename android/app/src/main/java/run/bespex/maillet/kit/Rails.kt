@@ -1,4 +1,4 @@
-// Generated from be spex kit, android/src/Rails.kt (kit android 0.2.0). Do not edit: change it in the kit and run android/sync.sh.
+// Generated from be spex kit, android/src/Rails.kt (kit android 0.3.0). Do not edit: change it in the kit and run android/sync.sh.
 package run.bespex.maillet.kit
 
 import androidx.compose.animation.core.animateFloatAsState

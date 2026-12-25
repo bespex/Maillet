@@ -419,9 +419,10 @@ dependencies = [
 
 [[package]]
 name = "bespex-desktop"
-version = "0.1.0"
-source = "git+https://github.com/bespex/kit?tag=desktop-v0.1.0#b2e7516eb81deedbd6c2894ff3145ab7fb9a6eae"
+version = "0.2.0"
+source = "git+https://github.com/bespex/kit?tag=desktop-v0.2.0#2c01fedc29b30dfd4d9e80d81b46e74c6cd9c4d6"
 dependencies = [
+ "chrono",
  "dirs",
  "serde",
  "serde_json",
@@ -430,6 +431,8 @@ dependencies = [
  "tauri-plugin-global-shortcut",
  "tauri-plugin-updater",
  "tokio",
+ "tracing",
+ "tracing-subscriber",
  "x11rb",
  "zbus",
 ]

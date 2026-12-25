@@ -63,7 +63,14 @@ fun inView(items: List<Item>, focusKey: String?): InView {
  * left there is no card: a quiet note, "clear all" as the main button, and the list in the chosen density.
  */
 @Composable
-fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> Unit, onAddAccount: () -> Unit, onOlder: () -> Unit = {}) {
+fun FocusScreen(
+    model: MailModel,
+    onOpen: (Item) -> Unit,
+    onCompose: (Seed) -> Unit,
+    onAddAccount: () -> Unit,
+    onOlder: () -> Unit = {},
+    onEditAccount: (Account) -> Unit = {},
+) {
     val state by model.focus.collectAsState()
     val accounts by model.accounts.collectAsState()
     val wish by model.focusKey.collectAsState()
@@ -140,8 +147,11 @@ fun FocusScreen(model: MailModel, onOpen: (Item) -> Unit, onCompose: (Seed) -> U
                 return@Column
             }
             errors.forEach { (id, msg) ->
-                val label = accounts.firstOrNull { it.id == id }?.label ?: id
-                Notice("$label: $msg")
+                val acc = accounts.firstOrNull { it.id == id }
+                val label = acc?.label ?: id
+                Box(Modifier.clip(RoundedCornerShape(14.dp)).clickable(enabled = acc != null) { acc?.let(onEditAccount) }) {
+                    Notice("$label: $msg")
+                }
             }
             // Centred on the screen below the head, also vertically.
             if (empty) EmptyInbox(remember { EmptyMoments.pick(ctx, model.prefs) }, animate = moment && !reduced, modifier = Modifier.heightIn(min = (screen - headHeight - 24.dp).coerceAtLeast(0.dp)))

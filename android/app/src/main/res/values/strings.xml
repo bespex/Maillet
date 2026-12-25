@@ -248,6 +248,12 @@
     <string name="set_aside_hint">Newsletters and bulk mail announce themselves in a channel of their own, without sound or vibration.</string>
     <string name="ch_aside">Aside mail</string>
     <string name="version">Version %1$s</string>
+    <string name="label_about">About &amp; diagnostics</string>
+    <string name="about_copy_diagnostics">Copy diagnostics</string>
+    <string name="about_copied">Copied</string>
+    <string name="about_share_diagnostics">Share</string>
+    <string name="about_report_issue">Report a problem</string>
+    <string name="about_privacy_note">The diagnostic block contains version, Android info and recent errors – no passwords, tokens or mail contents.</string>
     <string name="act_to_inbox">To inbox</string>
     <string name="act_not_spam">Not spam</string>
     <string name="act_restore">Restore</string>
@@ -420,4 +426,5 @@
     </plurals>
     <string name="act_unread">Mark as unread</string>
     <string name="set_density">Mails in lists</string>
+    <string name="setup_pending_share">Connect a mailbox first – your shared content is waiting.</string>
 </resources>

@@ -1,5 +1,7 @@
 package run.bespex.maillet
 
+import run.bespex.maillet.kit.AppLog
+import run.bespex.maillet.kit.CrashRecorder
 import run.bespex.maillet.kit.LocalRailColors
 import run.bespex.maillet.kit.LocalWide
 import run.bespex.maillet.kit.MAIN_RAIL
@@ -62,7 +64,7 @@ internal sealed interface Layer {
     data class Reader(val item: Item, val inRow: Boolean = false, val follows: Boolean = false) : Layer
     data class Compose(val seed: Seed, val writing: Writing = Writing()) : Layer
     data class Folder(val place: Place) : Layer
-    data class Setup(val account: Account?) : Layer
+    data class Setup(val account: Account?, val pendingPrefill: Prefill? = null) : Layer
 }
 
 class MainActivity : ComponentActivity() {
@@ -70,6 +72,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppLog.init(this)
+        CrashRecorder.install(this)
         enableEdgeToEdge()
         FolderRolesData.install(this)
         setContent {
@@ -112,7 +116,7 @@ class MainActivity : ComponentActivity() {
         }
         val prefill = prefillOf(intent) ?: return
         if (first) model.outside = true
-        val layer = if (model.accounts.value.isNotEmpty()) Layer.Compose(Seed(Mode.NEW, prefill = prefill)) else Layer.Setup(null)
+        val layer = if (model.accounts.value.isNotEmpty()) Layer.Compose(Seed(Mode.NEW, prefill = prefill)) else Layer.Setup(null, pendingPrefill = prefill)
         model.layers.value = model.layers.value + layer
     }
 
@@ -226,7 +230,15 @@ private fun App(model: MailModel, leave: () -> Unit = {}) {
                     ComposeScreen(model, top) { model.layers.value = model.layers.value - top; if (model.outside && top.seed.prefill != null) closing = true }
                 }
                 is Layer.Folder -> FolderScreen(model, top.place, { push(Layer.Reader(it)) }, ::pop)
-                is Layer.Setup -> SetupScreen(model, top.account, ::pop)
+                is Layer.Setup -> SetupScreen(
+                    model, top.account,
+                    pendingShare = top.pendingPrefill != null,
+                    onDone = ::pop,
+                    onSaved = {
+                        val next = top.pendingPrefill?.let { Layer.Compose(Seed(Mode.NEW, prefill = it)) }
+                        model.layers.value = model.layers.value - top + listOfNotNull(next)
+                    },
+                )
                 null -> {}
             }
         }
@@ -247,7 +259,7 @@ private fun Views(
 ) {
     androidx.compose.runtime.CompositionLocalProvider(LocalOpenSearch provides openSearch) {
         when (tab) {
-            Tab.FOCUS -> FocusScreen(model, onOpen = { push(Layer.Reader(it, inRow = true)) }, onCompose = { push(Layer.Compose(it)) }, onAddAccount = { push(Layer.Setup(null)) }, onOlder = {
+            Tab.FOCUS -> FocusScreen(model, onOpen = { push(Layer.Reader(it, inRow = true)) }, onCompose = { push(Layer.Compose(it)) }, onAddAccount = { push(Layer.Setup(null)) }, onEditAccount = { push(Layer.Setup(it)) }, onOlder = {
                 // The inbox of every account, under "Postfächer": there the older mails load page by page.
                 val inboxes = model.active().map { it to run.bespex.maillet.core.FolderInfo("INBOX", run.bespex.maillet.core.FolderRole.INBOX) }
                 if (inboxes.isNotEmpty()) { onTab(Tab.BOXES); push(Layer.Folder(Place(inboxes))) }

@@ -64,7 +64,36 @@ impl AppState {
 }
 
 fn err(e: anyhow::Error) -> String {
-    format!("{e:#}")
+    let raw = format!("{e:#}");
+    tracing::warn!("operation failed: {raw}");
+    friendly_error(&raw)
+}
+
+/// Maps common technical mail/network/keyring errors to actionable localized messages (T160).
+fn friendly_error(raw: &str) -> String {
+    let lower = raw.to_ascii_lowercase();
+    let has = |words: &[&str]| words.iter().any(|w| lower.contains(w));
+
+    if has(&["keyring", "secret service", "prompt dismissed", "collection is locked"]) {
+        return crate::base::i18n::t("err.keyring", &[]);
+    }
+    if has(&["authenticationfailed", "invalid credentials", "login failed", "auth failed", "bad credentials", "username and password not accepted"]) {
+        let key = if has(&["gmail", "googlemail", "google"]) { "err.auth_google" } else { "err.auth" };
+        return crate::base::i18n::t(key, &[]);
+    }
+    if has(&["certificate", "tls", "ssl", "handshake"]) {
+        return crate::base::i18n::t("err.tls", &[]);
+    }
+    if has(&["timed out", "timeout", "deadline has elapsed"]) {
+        return crate::base::i18n::t("err.timeout", &[]);
+    }
+    if has(&["failed to lookup", "connection refused", "network is unreachable", "no route to host", "connection reset", "broken pipe", "unexpected eof"]) {
+        return crate::base::i18n::t("err.no_network", &[]);
+    }
+    if has(&["nonexistent", "mailbox doesn't exist", "no such mailbox", "folder not found", "trycreate"]) {
+        return crate::base::i18n::t("err.no_folder", &[]);
+    }
+    raw.to_string()
 }
 
 // ---------------------------------------------------------------- Mails
@@ -1102,13 +1131,54 @@ fn hide_window(window: tauri::WebviewWindow) {
     let _ = window.close();
 }
 
+struct LogPathsState(Option<bespex_desktop::logging::LogPaths>);
+struct TrayAvailable(std::sync::atomic::AtomicBool);
+
 #[tauri::command]
-fn get_app_info(app: AppHandle) -> serde_json::Value {
+fn get_app_info(app: AppHandle, tray_avail: State<'_, TrayAvailable>) -> serde_json::Value {
     serde_json::json!({
         "name": "Maillet",
         "tagline": crate::base::i18n::t("status.tagline", &[]),
         "version": app.package_info().version.to_string(),
+        "package": bespex_desktop::diagnostics::PackageKind::detect().label(),
+        "tray_available": tray_avail.0.load(std::sync::atomic::Ordering::Relaxed),
     })
+}
+
+#[tauri::command]
+async fn copy_diagnostics(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    statuses: State<'_, status::StatusStore>,
+    log_paths: State<'_, LogPathsState>,
+    tray_avail: State<'_, TrayAvailable>,
+) -> Result<String, String> {
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+    let total = state.config.lock().await.accounts.iter().filter(|a| !a.disabled && !a.is_retired()).count();
+    let status_list = statuses.all();
+    let errors = status_list.iter().filter(|s| s.state == "error").count();
+    let extras = vec![("Accounts".into(), format!("{total} active ({errors} with error)"))];
+    let config_dir = config::config_dir().ok();
+    let report = bespex_desktop::diagnostics::format_report(
+        &bespex_desktop::diagnostics::ReportInput {
+            app_name: "Maillet".into(),
+            version: app.package_info().version.to_string(),
+            data_dir: config_dir,
+            log_file: log_paths.0.as_ref().map(|p| p.log_file.clone()),
+            crash_file: log_paths.0.as_ref().map(|p| p.crash_file.clone()),
+            tray_host: Some(tray_avail.0.load(std::sync::atomic::Ordering::Relaxed)),
+            extras,
+        },
+        None,
+    );
+    app.clipboard().write_text(report.clone()).map_err(|e| e.to_string())?;
+    Ok(report)
+}
+
+#[tauri::command]
+fn open_issue_tracker() -> Result<(), String> {
+    crate::base::open::xdg_open("https://github.com/bespex/Maillet/issues/new?template=bug_report.yml")
+        .map_err(|e| e.to_string())
 }
 
 // ---------------------------------------------------------------- Watchers
@@ -1295,10 +1365,8 @@ pub fn run() {
     // Identifier until 0.6 was net.speckels.maillet (only the webview's data depends on it).
     #[cfg(target_os = "linux")]
     crate::base::migrate::from_old_identifiers("net.spex.maillet", &["net.speckels.maillet"]);
-    // `RUST_LOG=maillet=debug` shows IDLE wake-ups.
-    tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")))
-        .init();
+    // `RUST_LOG=maillet=debug` shows IDLE wake-ups; logs also rotate to `$XDG_STATE_HOME/maillet/maillet.log`.
+    let log_paths = bespex_desktop::logging::init("maillet", "info", None);
 
     let accounts = config::load_accounts_with_passwords().unwrap_or_default();
     let config = config::load_config().unwrap_or_default();
@@ -1346,6 +1414,8 @@ pub fn run() {
         .manage(shared_sync::SharedSync::default())
         .manage(address_book)
         .manage(spex::Running::default())
+        .manage(LogPathsState(log_paths))
+        .manage(TrayAvailable(std::sync::atomic::AtomicBool::new(true)))
         .invoke_handler(tauri::generate_handler![
             list_mails, get_app_status, get_mail, set_seen, archive_mail, delete_mail, check_now, open_window, hide_main, set_notifications, get_autostart, set_autostart, set_notify_aside, trash_folder_mail, move_folder_mail, report_blick, set_sender_kind, unsubscribe, search_mails, archive_mails, unarchive_mails, set_shortcut, get_i18n, set_language, get_appearance, set_appearance, set_kept, list_mailboxes, glance_folders, create_folder, list_tasks, list_inbox, set_inbox_days, move_task, file_mail, unfile_mail, set_categories, list_folders, get_folder_mail, set_mark_read_on_open, set_density, set_window_form, trash_mail, set_actions, get_task_mail,
             get_accounts, add_account, update_account, remove_account, rename_tag, test_connection, find_provider, list_providers, empty_moments, restart_imap,
@@ -1356,7 +1426,7 @@ pub fn run() {
             get_status, get_log, clear_log,
             get_rules, save_rule, delete_rule, move_rule, assign_rules, unassign_rules, export_rules, preview_import, apply_import, test_rule, suggest_code_rule, test_rule_on_mail,
             get_catalog, get_api_settings, set_api_settings, regenerate_api_token,
-            save_json_file, open_json_file, attachments::view_attachment, attachments::open_invite, attachments::save_attachment, show_about, hide_window, window_ready, get_app_info,
+            save_json_file, open_json_file, attachments::view_attachment, attachments::open_invite, attachments::save_attachment, show_about, hide_window, window_ready, get_app_info, copy_diagnostics, open_issue_tracker,
             windows::pin_main, popup::get_last_code, popup::copy_code, popup::open_link, popup::hide_code_popup, popup::resize_code_popup,
         ])
         .setup(move |app| {
@@ -1398,6 +1468,8 @@ pub fn run() {
             async_runtime::spawn(async move {
                 let tray = tray::spawn(handle.clone()).await;
                 if tray.is_none() {
+                    handle.state::<TrayAvailable>().0.store(false, std::sync::atomic::Ordering::Relaxed);
+                    let _ = handle.emit("tray-missing", ());
                     tray::no_tray_fallback(&handle);
                 }
                 spawn_store_listener(handle.clone(), tray);
