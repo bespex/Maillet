@@ -1,9 +1,10 @@
-# Tests the mail core and builds the debug app on every push and pull request.
 name: Android
 
+# Every push and every pull request that touches the Android app or shared files: checks and builds
+# it, unsigned. The steps are shared by all be spex apps: https://github.com/bespex/.github
 on:
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "android/**"
       - "desktop/src-tauri/data/**"
@@ -29,31 +30,16 @@ on:
 permissions:
   contents: read
 
+# A newer push makes the check of the older one pointless
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: android
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 21
-      # The runner comes with the Android SDK (ANDROID_HOME); add what the app needs.
-      - name: Android platform
-        run: |
-          sdkmanager="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | sort -V | tail -1)/sdkmanager"
-          yes | "$sdkmanager" --licenses > /dev/null
-          "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
-      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
-      - name: Shared files are the same on both apps
-        working-directory: .
-        run: tools/check-shared.sh
-      - name: Mail core tests and app
-        run: ./gradlew :mailcore:test lintDebug assembleDebug --console=plain
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: maillet-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+    uses: bespex/.github/.github/workflows/android-check.yml@v1
+    with:
+      name: maillet
+      tasks: :mailcore:test testDebugUnitTest lintDebug assembleDebug
+      check-script: tools/check-shared.sh
+      kit-package: run.bespex.maillet.kit

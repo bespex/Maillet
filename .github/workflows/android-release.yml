@@ -1,72 +1,29 @@
 name: Android Release
 
-# A tag android-v<versionName> builds the signed APK and publishes it as a release (A29).
-# It is never marked "latest": that is the desktop release, which its updater reads.
-# workflow_dispatch only builds (artifact, no release).
-# Secrets: MAILLET_KEYSTORE_B64 (the release keystore, base64), MAILLET_KEYSTORE_PASSWORD,
-# MAILLET_KEY_ALIAS, MAILLET_KEY_PASSWORD. The key itself is never in the repository.
+# A tag android-v<versionName> builds the signed APK and publishes it as a release, never marked
+# "latest": that is the desktop's. Started by hand it builds, signs and checks everything without
+# publishing. What is new stands in release-notes/android-<versionName>.md.
+# The steps are shared by all be spex apps: https://github.com/bespex/.github
 on:
   push:
     tags: ["android-v*"]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: android
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Check tag matches app version
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-          if [ "android-v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match versionName $version in app/build.gradle.kts" >&2
-            exit 1
-          fi
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 21
-      - name: Android platform
-        run: |
-          sdkmanager="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | sort -V | tail -1)/sdkmanager"
-          yes | "$sdkmanager" --licenses > /dev/null
-          "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
-      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
-
-      - name: Release key
-        run: |
-          echo "${{ secrets.MAILLET_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
-          echo "MAILLET_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-      - name: Test and build
-        env:
-          MAILLET_KEYSTORE_PASSWORD: ${{ secrets.MAILLET_KEYSTORE_PASSWORD }}
-          MAILLET_KEY_ALIAS: ${{ secrets.MAILLET_KEY_ALIAS }}
-          MAILLET_KEY_PASSWORD: ${{ secrets.MAILLET_KEY_PASSWORD }}
-        run: ./gradlew :mailcore:test assembleRelease --console=plain
-      - name: Name and verify the APK
-        run: |
-          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-          cp app/build/outputs/apk/release/app-release.apk "maillet-$version.apk"
-          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose "maillet-$version.apk"
-          sha256sum "maillet-$version.apk" > "maillet-$version.apk.sha256"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: maillet-apk
-          path: android/maillet-*.apk*
-
-      - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" maillet-*.apk maillet-*.apk.sha256 \
-            --title "Maillet Android ${GITHUB_REF_NAME#android-v}" --generate-notes --latest=false
+  release:
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: bespex/.github/.github/workflows/android-release.yml@v1
+    with:
+      name: maillet
+      title: Maillet
+      test-tasks: :mailcore:test testDebugUnitTest lintDebug
+      check-script: tools/check-shared.sh
+      kit-package: run.bespex.maillet.kit
+    secrets:
+      KEYSTORE_B64: ${{ secrets.MAILLET_KEYSTORE_B64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.MAILLET_KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.MAILLET_KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.MAILLET_KEY_PASSWORD }}
